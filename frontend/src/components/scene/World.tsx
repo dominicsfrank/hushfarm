@@ -8,6 +8,7 @@ import { runtime } from "@/three/shared";
 import { DayNight } from "./DayNight";
 import { Farm } from "./Farm";
 import { Cutscene } from "./Cutscene";
+import { Guide } from "./Guide";
 import { Player } from "./Player";
 import { Terrain } from "./Terrain";
 import { Ambient } from "./Ambient";
@@ -87,6 +88,7 @@ export default function World() {
         <Ambient />
         <Player />
         <Cutscene />
+        <Guide />
         <ShaderWarmup />
         <ShadowThrottle />
       </Suspense>

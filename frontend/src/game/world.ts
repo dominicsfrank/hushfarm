@@ -532,3 +532,28 @@ export function isBlocked(x: number, z: number): boolean {
   if (inRiver(x, z, 0.3)) return true;
   return SOLIDS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 }
+
+/* --------------------------------------------------------------- places */
+
+/** Destinations you can pin on the map (positions are where the road meets them). */
+export interface Place { id: string; name: string; icon: string; pos: [number, number] }
+export const PLACES: Place[] = [
+  { id: "home", name: "Your Homestead", icon: "🏡", pos: [0, -42] },
+  { id: "bin", name: "Shipping Bin", icon: "📦", pos: [SHIPPING_BIN[0], SHIPPING_BIN[1] + 1.4] },
+  ...FARMS.filter((f) => f.id !== "player").map((f): Place => ({ id: f.id, name: f.name, icon: "🌾", pos: f.route[0] })),
+  { id: "square", name: "Festival Square", icon: "🎪", pos: [4, 22] },
+  { id: "store", name: "General Store", icon: "🛒", pos: STORE_COUNTER },
+  { id: "inn", name: "Inn", icon: "🍺", pos: [18, 24] },
+  { id: "smith", name: "Blacksmith", icon: "⚒️", pos: [-18, 24] },
+  { id: "clinic", name: "Clinic", icon: "🩺", pos: [-18, 20] },
+  { id: "bakery", name: "Bakery", icon: "🥖", pos: [2.2, 40] },
+  { id: "library", name: "Library", icon: "📚", pos: [-2.2, 40] },
+  { id: "chapel", name: "Chapel", icon: "⛪", pos: [-14, 47.4] },
+  { id: "fair", name: "Pumpkin Fair", icon: "🎃", pos: [32.5, 58] },
+  { id: "lake", name: "Lake Jetty", icon: "🎣", pos: [29.5, 86] },
+  { id: "pond", name: "Duck Pond", icon: "🦆", pos: [-36, -46.5] },
+  { id: "windmill", name: "Windmill Hill", icon: "🌬️", pos: [-80, 38] },
+  { id: "pasture", name: "Sheep Pasture", icon: "🐑", pos: [70, 37] },
+  { id: "beekeeper", name: "Beekeeper's House", icon: "🐝", pos: [17.5, -84] },
+];
+export const PLACE_BY_ID = Object.fromEntries(PLACES.map((p) => [p.id, p])) as Record<string, Place>;

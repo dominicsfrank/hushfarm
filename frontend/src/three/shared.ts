@@ -11,6 +11,10 @@ export const runtime = {
   player: new THREE.Vector3(FARM_BY_ID.player.center[0] - 4.2, 0, FARM_BY_ID.player.center[1] + 1.5),
   /** 0 = full daylight, 1 = deep night. Smoothly animated by <DayNight/>. */
   night: 0,
+  /** Camera heading (radians, like the player's yaw) so the HUD compass can point at the pin. */
+  camYaw: Math.PI / 4,
+  /** Current guide route to the pinned place (world x, z), maintained by <Guide/>. */
+  route: [] as [number, number][],
 };
 
 export const voxelMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });

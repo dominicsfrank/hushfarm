@@ -145,6 +145,12 @@ interface GameState {
   whispers: Whisper[];
   gazette: Gazette | null;
 
+  /** Place id pinned on the map: a trail along the roads leads there. */
+  pinned: string | null;
+  mapOpen: boolean;
+  setPin: (id: string | null) => void;
+  toggleMap: (open?: boolean) => void;
+
   cutscene: CutsceneId | null;
   beat: number;
   festival: FestivalResult | null;
@@ -242,6 +248,11 @@ export const useGame = create<GameState>((set, get) => ({
     mkWhisper("Welcome to **Hushfarm**. Your board is encrypted onchain — only you can see what grows here.", "system"),
   ],
   gazette: null,
+
+  pinned: null,
+  mapOpen: false,
+  setPin: (pinned) => set({ pinned, mapOpen: false }),
+  toggleMap: (open) => set((s) => ({ mapOpen: open ?? !s.mapOpen })),
 
   cutscene: null,
   beat: 0,

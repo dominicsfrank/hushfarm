@@ -366,3 +366,30 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .wallet__cusdt { padding: 0; text-align: left; }
 .wallet__cusdt:hover { color: var(--gold-300); }
 .board__prize { margin-top: 6px; padding: 4px; text-align: center; font-family: var(--font-display); font-size: 14px; color: var(--gold-300); }
+
+/* ------------------------------------------------------------------------- map */
+.map-svg { display: block; width: 100%; height: 100%; }
+.minimap { position: absolute; right: 12px; bottom: 74px; width: 168px; height: 168px; padding: 0; overflow: hidden; cursor: pointer; }
+.minimap .map-svg { border-radius: 4px; }
+.minimap__hint { position: absolute; right: 4px; bottom: 2px; font-size: 9.5px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
+.map-backdrop { position: absolute; inset: 0; z-index: 85; display: grid; place-items: center; background: rgba(15, 9, 4, 0.55); pointer-events: auto; animation: fade-in 0.25s ease; }
+.map-modal { width: min(900px, 94vw); height: min(640px, 88vh); display: flex; flex-direction: column; padding: 0 4px 4px; }
+.map-modal__head { display: flex; align-items: center; gap: 12px; padding-bottom: 6px; font-size: 12px; color: var(--muted); }
+.map-modal__head .panel__title { padding: 0; }
+.map-modal__close { width: auto; margin: 0 0 0 auto; padding: 0 10px; }
+.map-modal__body { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.map-modal__body .map-svg { flex: 1; min-width: 0; height: 100%; background: #23140b; border-radius: 6px; }
+.map-list { list-style: none; width: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+.map-list button { width: 100%; padding: 4px 6px; text-align: left; font-size: 12px; font-weight: 800; border-radius: 6px; background: var(--wood-800); border: 1px solid var(--wood-500); }
+.map-list button:hover { border-color: var(--gold-500); }
+.map-list button.on { background: linear-gradient(180deg, #8a6418, #5a3e0c); border-color: var(--gold-300); color: var(--gold-300); }
+.map-pin { cursor: pointer; }
+.map-pin:hover circle { fill: #ffe9a3; }
+.map-pin__label { fill: #fff; font-family: var(--font-display); paint-order: stroke; stroke: #2a160a; stroke-width: 0.6px; }
+.pin-chip { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-radius: 10px; background: rgba(35, 20, 11, 0.85); border: 2px solid var(--gold-500); font-size: 13px; font-weight: 800; box-shadow: var(--panel-shadow); }
+.pin-chip b { color: var(--gold-300); }
+.pin-chip__arrow { display: inline-block; font-size: 18px; color: var(--gold-400); transition: transform 0.15s linear; }
+/* town pins are packed tight: their names show on hover (and when pinned) */
+.map-pin--town .map-pin__label { opacity: 0; transition: opacity 0.15s; }
+.map-pin--town:hover .map-pin__label, .map-pin--town.map-pin--on .map-pin__label { opacity: 1; }
+.map-pin:hover { filter: drop-shadow(0 0 1px #fff); }

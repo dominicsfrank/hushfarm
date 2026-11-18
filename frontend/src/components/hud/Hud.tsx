@@ -7,6 +7,7 @@ import { FARMS, type FarmId, farmArrival, HOME_DOOR, SHIPPING_BIN, STORE_COUNTER
 import { runtime } from "@/three/shared";
 import { type AssetName, previewUrl } from "@/three/assets";
 import { ICONS, PixelIcon } from "./PixelIcon";
+import { MapModal, Minimap, PinChip } from "./MapView";
 import { Logo } from "./StartScreen";
 
 /** Head-and-shoulders crop of the BlockImagine preview render, so portraits match the 3D model. */
@@ -33,6 +34,9 @@ export function Hud() {
       <Crosshair />
       <WhispersBar />
       <ContextPanel />
+      <PinChip />
+      <Minimap />
+      <MapModal />
       <GazetteModal />
     </div>
   );

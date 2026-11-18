@@ -258,6 +258,7 @@ export function Player() {
     if (k.has("q")) yaw.current += dt * 1.8;
     if (k.has("e")) yaw.current -= dt * 1.8;
     const camYaw = m === "iso" ? Math.PI / 4 : yaw.current;
+    runtime.camYaw = camYaw;
     const dir = tmp.dir.set(0, 0, 0);
     if (ix || iz) {
       dir.set(ix, 0, iz).normalize().applyAxisAngle(UP, camYaw);
