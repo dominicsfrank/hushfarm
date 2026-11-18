@@ -20,28 +20,55 @@ export function Baked({ name, ...props }: { name: AssetName } & GroupProps) {
   );
 }
 
-export type Placement = [x: number, z: number, rotY: number, scale?: number];
+/** Scale may be per-axis (in the model's own frame) to stretch wall pieces. */
+export type Placement = [x: number, z: number, rotY: number, scale?: number | [number, number, number]];
 
-/** Many copies of one static GLB (fences, trees, hay bales...) in one draw call per material. */
+const CHUNK = 32;
+
+/**
+ * Split placements into CHUNK x CHUNK tiles, so each tile is its own instanced
+ * mesh and the camera (and the shadow camera) can cull what it doesn't see.
+ */
+export function chunked(placements: Placement[]): Placement[][] {
+  const tiles = new Map<string, Placement[]>();
+  for (const p of placements) {
+    const k = `${Math.floor(p[0] / CHUNK)},${Math.floor(p[1] / CHUNK)}`;
+    const list = tiles.get(k) ?? [];
+    list.push(p);
+    tiles.set(k, list);
+  }
+  return [...tiles.values()];
+}
+
+/** Many copies of one static GLB (fences, trees, hay bales...): one draw call per material per tile. */
 export function BakedInstances({ name, placements, shadows = true }: { name: AssetName; placements: Placement[]; shadows?: boolean }) {
   const parts = useBaked(name);
+  const tiles = useMemo(() => chunked(placements), [placements]);
   return (
     <>
-      {parts.map((p, i) => (
-        <InstancedPart key={i} geometry={p.geometry} material={p.material} placements={placements} shadows={shadows} />
-      ))}
+      {tiles.map((tile, t) =>
+        parts.map((p, i) => <InstancedPart key={`${t}-${i}`} geometry={p.geometry} material={p.material} placements={tile} shadows={shadows} />),
+      )}
     </>
   );
 }
 
-function InstancedPart({ geometry, material, placements, shadows }: { geometry: THREE.BufferGeometry; material: THREE.Material; placements: Placement[]; shadows: boolean }) {
+/** A voxel geometry instanced at many placements, tiled like BakedInstances. */
+export function VoxelInstances({ geometry, material, placements, shadows = true }: { geometry: THREE.BufferGeometry; material: THREE.Material; placements: Placement[]; shadows?: boolean }) {
+  const tiles = useMemo(() => chunked(placements), [placements]);
+  return <>{tiles.map((tile, t) => <InstancedPart key={t} geometry={geometry} material={material} placements={tile} shadows={shadows} />)}</>;
+}
+
+/** One geometry + material instanced at many placements (also used for voxel props). */
+export function InstancedPart({ geometry, material, placements, shadows }: { geometry: THREE.BufferGeometry; material: THREE.Material; placements: Placement[]; shadows: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     placements.forEach(([x, z, r, s = 1], i) => {
-      ref.current!.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, r), new THREE.Vector3(s, s, s)));
+      const scale = typeof s === "number" ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s);
+      ref.current!.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, r), scale));
     });
     ref.current!.instanceMatrix.needsUpdate = true;
     ref.current!.computeBoundingSphere();
@@ -79,7 +106,18 @@ export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, ...
     return a;
   }, [animations, mixer, name, phase]);
 
-  useFrame((_, dt) => {
+  const root = useRef<THREE.Group>(null);
+  const lod = useRef({ acc: 0, frame: Math.floor(Math.random() * 4) });
+  const wp = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }, dt) => {
+    // animation LOD: full rate up close, every 3rd frame in the middle distance, frozen far away
+    const l = lod.current;
+    l.acc += dt;
+    l.frame++;
+    const d = root.current ? root.current.getWorldPosition(wp).distanceTo(camera.position) : 0;
+    if (d > 70 || (d > 32 && l.frame % 3 !== 0)) return;
+    const step = Math.min(l.acc, 0.15);
+    l.acc = 0;
     if (action && motion) {
       const sp = motion.current.speed;
       if (sp < 0.01) {
@@ -90,12 +128,12 @@ export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, ...
         action.timeScale = sp;
       }
     }
-    mixer.update(Math.min(dt, 0.05));
+    mixer.update(step);
     afterAnimate?.(scene);
   });
 
   return (
-    <group {...props}>
+    <group ref={root} {...props}>
       <primitive object={scene} />
       {/* bone space is in Blockbench pixels (1/16 unit): scale back to world units at the fist */}
       {hand && hold && createPortal(<group position={[0, -4.5, 0]} scale={16}>{hold}</group>, hand)}
