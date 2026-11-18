@@ -579,7 +579,7 @@ export function bird() {
 
 /* ------------------------------------------------------------ hand tools */
 
-export type ToolKind = "hoe" | "can" | "hammer" | "lantern" | "basket";
+export type ToolKind = "hoe" | "can" | "hammer" | "lantern" | "basket" | "seeds" | "sickle";
 
 /**
  * Hand-held tools, modelled with the grip at the origin and the business end
@@ -615,6 +615,28 @@ export function handTool(kind: ToolKind) {
         for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) g.box(x, -6, z, x, -3, z, 0x3a3a3a);
         glow.box(-1, -6, -1, 1, -3, 1, PAL.glass);
         break;
+      case "seeds": {
+        // burlap seed pouch hanging from its tied neck, a few seeds peeking out
+        const burlap = (x: number, y: number, z: number) => (hash3(x, y, z, 4) > 0.5 ? 0xc9a46a : 0xb48d55);
+        g.box(-3, -9, -3, 3, -3, 3, (x, y, z) => (Math.abs(x) === 3 && Math.abs(z) === 3 ? null : burlap(x, y, z)));
+        g.box(-2, -2, -2, 2, -2, 2, burlap);
+        g.box(-1, -1, -1, 1, 0, 1, 0x7a4a24); // the tie
+        g.box(-2, -7, 4, 2, -5, 4, 0x8a6a3e); // stitched label
+        g.set(-1, -2, 0, 0xf0d26a);
+        g.set(1, -2, 1, 0x7cb342);
+        break;
+      }
+      case "sickle": {
+        handle(6);
+        const metal = 0xc9d1da, edge = 0xf1f5f9;
+        for (let a = -Math.PI / 2; a < Math.PI * 0.85; a += 0.1) {
+          const y = Math.round(4 + 4 * Math.sin(a)), z = Math.round(9 + 4 * Math.cos(a));
+          g.set(0, y, z, metal);
+          g.set(0, Math.round(4 + 3 * Math.sin(a)), Math.round(9 + 3 * Math.cos(a)), edge); // the sharp inner edge
+        }
+        g.box(0, -1, 6, 0, 0, 8, 0x6f7780); // ferrule
+        break;
+      }
       case "basket":
         g.box(-4, -9, -1, 4, -5, 5, (x, y, z) => ((x + y + z) % 2 ? 0xc8964f : 0xa8773a));
         g.box(-3, -5, 0, 3, -5, 4, () => null);

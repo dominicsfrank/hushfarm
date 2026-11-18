@@ -8,13 +8,15 @@
  * In tps/fps a click locks the mouse; clicking then interacts with whatever
  * bed is under the crosshair.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { type Phase, type Tool, useGame } from "@/game/store";
-import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
+import { sfx } from "@/game/audio";
+import { type ActionKind, Crop, type GameState, isRipe, useGame } from "@/game/store";
+import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, isDirt, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
 import { handTool, type ToolKind } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
+import { ActionFx } from "./ActionFx";
 import { AnimatedModel, type Motion } from "./Assets3D";
 
 const WALK = 5.2;
@@ -63,28 +65,53 @@ function collide(p: THREE.Vector3) {
   p.z = THREE.MathUtils.clamp(p.z, -WORLD_HALF, WORLD_HALF);
 }
 
-/** What the farmer carries: a lantern at night, the hammer when hiding traps, the watering can otherwise. */
-export const heldTool = (phase: Phase, tool: Tool | null): ToolKind => (phase === "NIGHT" ? "lantern" : tool === "trap" ? "hammer" : "can");
-const SWING_TIME = 0.55;
+/**
+ * What the farmer carries: a lantern at night, the hammer when hiding traps, and
+ * by day the tool the bed under the cursor needs (seeds, watering can or sickle).
+ */
+function idleTool(s: GameState): ToolKind {
+  if (s.phase === "NIGHT") return "lantern";
+  if (s.tool === "trap") return "hammer";
+  const h = s.hovered;
+  if (h?.farm === "player") {
+    const p = s.plots[h.index];
+    return p.crop === Crop.Empty ? "seeds" : isRipe(p) ? "sickle" : "can";
+  }
+  return "can";
+}
+const ACTION_TOOL: Record<ActionKind, ToolKind> = { plant: "seeds", water: "can", harvest: "sickle", trap: "hammer", steal: "lantern", ship: "basket" };
+/** How long each action's animation runs (seconds). */
+const ACTION_TIME: Record<ActionKind, number> = { plant: 1, water: 1.3, harvest: 0.8, trap: 0.9, steal: 0.9, ship: 0.7 };
 
-/** The tool in the farmer's hand (the lantern's glow is the persistent hand light in <Player/>). */
-function HeldTool({ kind }: { kind: ToolKind }) {
+/** The tool in the farmer's hand. The hand bone's forward is the model's back, hence the half turn. */
+function HeldTool({ kind, inHand = true }: { kind: ToolKind; inHand?: boolean }) {
   const t = handTool(kind);
   return (
-    <group rotation-x={kind === "hoe" || kind === "hammer" ? -0.5 : 0}>
-      <mesh geometry={t.main} material={voxelMaterial} castShadow />
-      {t.glow && <mesh geometry={t.glow} material={glowMaterial} />}
+    <group name="held-tool" rotation-y={inHand ? Math.PI : 0}>
+      <group name="held-tool-tilt" rotation-x={kind === "hoe" || kind === "hammer" ? -0.5 : 0}>
+        <mesh geometry={t.main} material={voxelMaterial} castShadow />
+        {t.glow && <mesh geometry={t.glow} material={glowMaterial} />}
+      </group>
     </group>
   );
 }
-const TOOL_KINDS: ToolKind[] = ["can", "hammer", "lantern", "basket"];
+const TOOL_KINDS: ToolKind[] = ["can", "hammer", "lantern", "basket", "seeds", "sickle"];
+const env = (k: number, edge = 0.18) => Math.max(0, Math.min(1, k / edge, (1 - k) / edge)); // ease in, hold, ease out
 
 export function Player() {
-  const phase = useGame((s) => s.phase);
-  const tool = useGame((s) => s.tool);
-  const held = heldTool(phase, tool);
+  const idle = useGame(idleTool);
+  const lastAction = useGame((s) => s.lastAction);
+  const [acting, setActing] = useState<ActionKind | null>(null);
+  useEffect(() => {
+    if (!lastAction) return;
+    setActing(lastAction.kind);
+    const id = setTimeout(() => setActing(null), ACTION_TIME[lastAction.kind] * 1000);
+    return () => clearTimeout(id);
+  }, [lastAction]);
+  const held = acting ? ACTION_TOOL[acting] : idle;
   const mode = useGame((s) => s.cameraMode);
-  const swingAt = useRef(-10);
+  const action = useRef<{ kind: ActionKind; start: number; pos: [number, number] } | null>(null);
+  const stepAcc = useRef(0);
   const clock = useRef(0);
   const group = useRef<THREE.Group>(null);
   const viewModel = useRef<THREE.Group>(null);
@@ -209,25 +236,73 @@ export function Player() {
   const lookAt = useRef(new THREE.Vector3().copy(runtime.player));
   const introAt = useRef<number | null>(null);
 
-  // swing the tool arm whenever an action is performed
+  // start the matching animation whenever an action is performed
   useEffect(() => {
-    let last = useGame.getState().lastActionAt;
+    let last = useGame.getState().lastAction;
     return useGame.subscribe((st) => {
-      if (st.lastActionAt !== last) {
-        last = st.lastActionAt;
-        swingAt.current = clock.current;
+      if (st.lastAction && st.lastAction !== last) {
+        last = st.lastAction;
+        action.current = { kind: last.kind, start: clock.current, pos: last.pos };
       }
     });
   }, []);
-  const swing = () => {
-    const k = (clock.current - swingAt.current) / SWING_TIME;
-    return k < 0 || k > 1 ? 0 : Math.sin(k * Math.PI);
+  /** 0..1 progress of the running action, or -1. */
+  const progress = () => {
+    const a = action.current;
+    if (!a) return -1;
+    const k = (clock.current - a.start) / ACTION_TIME[a.kind];
+    if (k > 1) action.current = null;
+    return k > 1 ? -1 : k;
   };
+  const swing = () => {
+    const k = progress();
+    return k < 0 ? 0 : Math.sin(k * Math.PI);
+  };
+  /** Rest pose of every bone we bend, captured when an action starts and put back when it ends. */
+  const rest = useRef<Map<THREE.Object3D, THREE.Euler> | null>(null);
+  /** Per-tool arm poses, added on top of the rest pose. */
   const afterAnimate = (model: THREE.Object3D) => {
-    const s = swing();
-    if (!s) return;
+    const k = progress();
+    const a = action.current;
     const arm = model.getObjectByName("arm_upper_right_bone");
-    if (arm) arm.rotation.x = -s * 2.2; // raise and strike
+    const fore = model.getObjectByName("arm_lower_right_bone");
+    const tilt = model.getObjectByName("held-tool-tilt");
+    if (!a || k < 0 || !arm) {
+      if (rest.current) {
+        rest.current.forEach((e, bone) => bone.rotation.copy(e));
+        rest.current = null;
+      }
+      return;
+    }
+    if (!rest.current) {
+      rest.current = new Map();
+      for (const b of [arm, fore, tilt]) if (b) rest.current.set(b, b.rotation.clone());
+    }
+    const base = (b: THREE.Object3D | undefined) => rest.current!.get(b!)!;
+    const pose = (b: THREE.Object3D | undefined, dx: number, dz = 0) => {
+      if (!b) return;
+      b.rotation.x = base(b).x + dx;
+      b.rotation.z = base(b).z + dz;
+    };
+    const e = env(k);
+    switch (a.kind) {
+      case "plant": // reach out over the bed and scatter seeds with little flicks
+        pose(arm, -(0.95 + Math.sin(k * Math.PI * 6) * 0.18) * e);
+        pose(fore, -0.4 * e);
+        break;
+      case "water": // hold the can out and tip it so the spout points at the bed
+        pose(arm, -1.15 * e);
+        pose(tilt, 0.95 * e + Math.sin(k * Math.PI * 8) * 0.05 * e);
+        break;
+      case "harvest": // raise the sickle, then sweep it across the crop
+        pose(arm, -1.35 * e, (0.9 - 1.9 * k) * e);
+        break;
+      case "trap": // two hammer taps to drive the stake in
+        pose(arm, -2.1 * Math.abs(Math.sin(k * Math.PI * 2)));
+        break;
+      default: // steal / ship: reach down and grab or drop
+        pose(arm, -1.3 * Math.sin(k * Math.PI));
+    }
   };
 
   useFrame((state, rawDt) => {
@@ -283,7 +358,19 @@ export function Player() {
     motion.current.speed = speed === 0 ? 0 : running ? 1.7 : 1.1;
 
     // face where we walk (fps: always face where we look)
-    const targetHeading = m === "fps" ? camYaw + Math.PI : speed > 0 ? Math.atan2(dir.x, dir.z) : heading.current;
+    // during an action, turn to face the bed being worked on
+    const act = action.current;
+    const facing = act && speed === 0 && Math.hypot(act.pos[0] - pos.x, act.pos[1] - pos.z) > 0.2 ? Math.atan2(act.pos[0] - pos.x, act.pos[1] - pos.z) : null;
+    const targetHeading = m === "fps" ? camYaw + Math.PI : speed > 0 ? Math.atan2(dir.x, dir.z) : facing ?? heading.current;
+    // footsteps, by surface
+    if (speed > 0) {
+      stepAcc.current += speed * dt;
+      if (stepAcc.current > (running ? 1.5 : 1.15)) {
+        stepAcc.current = 0;
+        const surface = onBridge(pos.x) || onDock(pos.x, pos.z) ? "step-wood" : isDirt(pos.x, pos.z) ? "step-dirt" : "step-grass";
+        sfx(surface, { volume: running ? 0.32 : 0.22, jitter: 0.12 });
+      }
+    }
     let diff = targetHeading - heading.current;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     heading.current += diff * Math.min(1, dt * 12);
@@ -381,15 +468,16 @@ export function Player() {
       <group ref={group}>
         <AnimatedModel name="farmer" motion={motion} hold={<HeldTool kind={held} />} afterAnimate={afterAnimate} lod={false} />
       </group>
+      <ActionFx />
       <group ref={viewModel} visible={false}>
         <group scale={1.3}>
-          <HeldTool kind={held} />
+          <HeldTool kind={held} inHand={false} />
         </group>
       </group>
       <pointLight ref={handLight} color="#ffb04a" intensity={0} distance={7} decay={1.6} />
       {/* hidden rack of every tool, so the shader warm-up compiles them before they're first held */}
       <group visible={false} position={[0, -5, 0]}>
-        {TOOL_KINDS.map((k) => <HeldTool key={k} kind={k} />)}
+        {TOOL_KINDS.map((k) => <HeldTool key={k} kind={k} inHand={false} />)}
       </group>
       <mesh ref={marker} rotation-x={-Math.PI / 2} visible={false}>
         <ringGeometry args={[0.28, 0.4, 20]} />

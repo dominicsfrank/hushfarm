@@ -15,7 +15,8 @@
  * locally in the `mock*` / `overnight` helpers — the seam for the Relayer SDK.
  */
 import { create } from "zustand";
-import { FARMS, type FarmId, PLOT_COUNT, plotLabel } from "./world";
+import { sfx } from "./audio";
+import { FARMS, type FarmId, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
 
 export type Phase = "MORNING" | "DAY" | "DUSK" | "NIGHT";
 export const PHASES: Phase[] = ["MORNING", "DAY", "DUSK", "NIGHT"];
@@ -78,6 +79,10 @@ export interface Whisper {
   kind: "rumor" | "raid" | "alert" | "system";
 }
 
+/** What the farmer just did (drives the tool animation, particles and sound). */
+export type ActionKind = "plant" | "water" | "harvest" | "trap" | "steal" | "ship";
+export interface LastAction { kind: ActionKind; at: number; pos: [number, number] }
+
 export interface PendingAction {
   farm: FarmId;
   index: number;
@@ -96,7 +101,7 @@ export interface FestivalResult { season: number; standings: Standing[]; reveals
 type Counts = Record<Crop, number>;
 const counts = (c = 0, p = 0, g = 0): Counts => ({ [Crop.Empty]: 0, [Crop.Carrot]: c, [Crop.Pumpkin]: p, [Crop.Golden]: g });
 
-interface GameState {
+export interface GameState {
   /** False while the title screen is up (camera orbits, clock stopped). */
   started: boolean;
   start: () => void;
@@ -134,8 +139,7 @@ interface GameState {
   seasonLog: string[];
 
   hovered: PendingAction | null;
-  /** Timestamp of the last action (drives the tool swing animation). */
-  lastActionAt: number;
+  lastAction: LastAction | null;
   /** Click on a plot = walk there, then run the tool action on arrival. */
   pendingAction: PendingAction | null;
   moveTarget: [number, number] | null;
@@ -237,7 +241,7 @@ export const useGame = create<GameState>((set, get) => ({
   raidTarget: null,
 
   hovered: null,
-  lastActionAt: 0,
+  lastAction: null,
   pendingAction: null,
   moveTarget: null,
   teleportTo: null,
@@ -294,14 +298,22 @@ export const useGame = create<GameState>((set, get) => ({
     const s = get();
     if (c === Crop.Empty || c === Crop.Golden) return;
     const cost = CROPS[c].seedCost;
-    if (s.gold < cost) return s.whisper("Not enough gold for that.", "system");
+    if (s.gold < cost) {
+      sfx("not-enough-money");
+      return s.whisper("Not enough gold for that.", "system");
+    }
+    sfx("buy");
     set({ gold: s.gold - cost, seeds: { ...s.seeds, [c]: s.seeds[c] + 1 } });
   },
   buyTrap: (d) => {
     const s = get();
     if (d === Defense.None) return;
     const cost = DEFENSES[d].cost;
-    if (s.gold < cost) return s.whisper("Not enough gold for that.", "system");
+    if (s.gold < cost) {
+      sfx("not-enough-money");
+      return s.whisper("Not enough gold for that.", "system");
+    }
+    sfx("buy");
     set({ gold: s.gold - cost, traps: { ...s.traps, [d]: s.traps[d] + 1 } });
   },
   shipBag: () => {
@@ -311,8 +323,9 @@ export const useGame = create<GameState>((set, get) => ({
     set({
       shipping: counts(s.shipping[Crop.Carrot] + s.bag[Crop.Carrot], s.shipping[Crop.Pumpkin] + s.bag[Crop.Pumpkin], s.shipping[Crop.Golden] + s.bag[Crop.Golden]),
       bag: counts(),
-      lastActionAt: Date.now(),
+      lastAction: { kind: "ship", at: Date.now(), pos: SHIPPING_BIN },
     });
+    sfx("sell-coins");
     s.whisper(`Dropped **${n} crop${n > 1 ? "s" : ""}** in the shipping bin. They sell overnight.`, "system");
   },
 
@@ -358,29 +371,34 @@ function farmPlot(index: number) {
   const s = useGame.getState();
   const plot = s.plots[index];
   if (plot.pending) return;
-  useGame.setState({ lastActionAt: Date.now() });
+  const act = (kind: ActionKind) => useGame.setState({ lastAction: { kind, at: Date.now(), pos: plotPosition("player", index) } });
   if (plot.crop === Crop.Empty) {
     const crop = s.seed;
     if (crop === Crop.Empty || s.seeds[crop] <= 0) {
       return s.whisper(crop === Crop.Golden ? "You only get **1 Golden Seed** per season." : "Out of seeds! Buy more at the **General Store** in town.", "system");
     }
     useGame.setState({ seeds: { ...s.seeds, [crop]: s.seeds[crop] - 1 }, seed: crop === Crop.Golden ? Crop.Carrot : crop });
+    act("plant");
     updatePlot(index, { crop, stage: 0, watered: false, pending: true });
     return later(1100, () => updatePlot(index, { pending: false }));
   }
   if (isRipe(plot)) {
+    act("harvest");
     useGame.setState({ bag: { ...s.bag, [plot.crop]: s.bag[plot.crop] + 1 } });
     updatePlot(index, { crop: Crop.Empty, stage: 0, watered: false });
     return s.whisper(`Harvested a **${CROPS[plot.crop as Exclude<Crop, Crop.Empty>].name}**! Drop it in the shipping bin to sell it.`, "system");
   }
-  if (!plot.watered) updatePlot(index, { watered: true });
+  if (!plot.watered) {
+    act("water");
+    updatePlot(index, { watered: true });
+  } else s.whisper("Already watered today. It will grow overnight.", "system");
 }
 
 function mockDefend(index: number) {
   const s = useGame.getState();
   const plot = s.plots[index];
   if (plot.pending) return;
-  useGame.setState({ lastActionAt: Date.now() });
+  useGame.setState({ lastAction: { kind: "trap", at: Date.now(), pos: plotPosition("player", index) } });
   if (plot.defense !== Defense.None) {
     // pick it back up
     useGame.setState({ traps: { ...s.traps, [plot.defense]: s.traps[plot.defense] + 1 } });
@@ -396,7 +414,7 @@ function mockRaid(farm: FarmId, index: number) {
   const s = useGame.getState();
   if (s.raidUsed) return s.whisper("You already sneaked once tonight. Get home before sunrise!", "system");
   const owner = OWNER[farm];
-  useGame.setState({ raidUsed: true, raidTarget: { farm, index }, lastActionAt: Date.now() });
+  useGame.setState({ raidUsed: true, raidTarget: { farm, index }, lastAction: { kind: "steal", at: Date.now(), pos: plotPosition(farm, index) } });
   s.whisper(`Encrypted raid on __${owner}__ submitted. Decrypting your private outcome...`, "raid");
   later(2200, () => {
     const roll = Math.random();
