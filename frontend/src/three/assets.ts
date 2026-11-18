@@ -30,11 +30,32 @@ export const HARVEST_ASSETS = [
   "turkey_poult", "lantern_candle", "leaf_pile_mixed", "wheelbarrow_pumpkins", "apple_basket_red", "apple_basket_green",
 ] as const;
 
-export type AssetName = (typeof ASSETS)[number] | (typeof HARVEST_ASSETS)[number];
+/** Felix Strefter "Medieval Voxel Assets" (CC0): town walls, towers, gates, houses, stalls, lamps, flags. */
+export const MEDIEVAL_ASSETS = [
+  "house-1", "house-2", "house-3", "shop-simple", "shop-closed", "kiosk", "tower-simple", "tower-complex", "wall-simple",
+  "wall-simple-windows", "wall-entrance", "wall-stairs", "lamp-ground-large", "cart-straight", "sing-post",
+  "flag-large-red", "flag-large-blue", "flag-large-green", "base-banner-red", "base-banner-blue",
+] as const;
+/** The medieval pack is modelled smaller than the farm pack; this brings doors up to farmer height. */
+export const MEDIEVAL_SCALE = 1.35;
 
-const HARVEST_SET = new Set<string>(HARVEST_ASSETS);
-export const assetUrl = (name: AssetName) =>
-  HARVEST_SET.has(name) ? `/models/harvest/glb/${name}.glb` : `/models/blockimagine/glb/${name}.glb`;
+/** BlockImagine "Cozy Winter" (CC0): townsfolk who aren't farmers, and a street lamp. */
+export const WINTER_ASSETS = ["lumberjack", "baker", "carol-singer", "lamp-post"] as const;
+/** BlockImagine "Pirate Cove" (CC0): harbour folk, the timber tavern used as country houses, lake props. */
+export const PIRATE_ASSETS = [
+  "tavern", "merchant", "cook", "navigator", "quartermaster", "deckhand", "lantern-post", "barrels", "rowboat", "seagull",
+] as const;
+
+export type AssetName =
+  | (typeof ASSETS)[number] | (typeof HARVEST_ASSETS)[number] | (typeof MEDIEVAL_ASSETS)[number]
+  | (typeof WINTER_ASSETS)[number] | (typeof PIRATE_ASSETS)[number];
+
+const PACKS: [readonly string[], string][] = [
+  [HARVEST_ASSETS, "harvest"], [MEDIEVAL_ASSETS, "medieval"], [WINTER_ASSETS, "winter"], [PIRATE_ASSETS, "pirate"],
+];
+const PACK_OF = new Map<string, string>(PACKS.flatMap(([names, dir]) => names.map((n) => [n, dir] as [string, string])));
+const MEDIEVAL_SET = new Set<string>(MEDIEVAL_ASSETS);
+export const assetUrl = (name: AssetName) => `/models/${PACK_OF.get(name) ?? "blockimagine"}/glb/${name}.glb`;
 export const previewUrl = (name: AssetName) => `/models/blockimagine/previews/${name}.png`;
 
 /** Main looping clip of each animated asset. */
@@ -44,10 +65,13 @@ export const CLIPS: Partial<Record<AssetName, string>> = {
   hen: "walk_peck_loop", horse: "walk_loop", mailbox: "flag_swing_loop", milkmaid: "walk_loop", pig: "trot_loop",
   rancher: "walk_loop", sheep: "walk_loop", sheepdog: "trot_loop", shepherd: "walk_loop", tractor: "idle_loop",
   "vegetable-bed": "sway_loop", well: "crank_loop", windmill: "spin_loop",
+  lumberjack: "walk_loop", baker: "walk_loop", "carol-singer": "sing_loop", "lamp-post": "swing_loop", tavern: "sign_swing_loop",
+  merchant: "walk_loop", cook: "walk_loop", navigator: "spyglass_look_loop", quartermaster: "walk_loop", deckhand: "walk_loop",
+  "lantern-post": "swing_loop", rowboat: "rock_loop", seagull: "fly_loop",
 };
 
 export function preloadAssets() {
-  [...ASSETS, ...HARVEST_ASSETS].forEach((a) => useGLTF.preload(assetUrl(a)));
+  [...ASSETS, ...HARVEST_ASSETS, ...MEDIEVAL_ASSETS, ...WINTER_ASSETS, ...PIRATE_ASSETS].forEach((a) => useGLTF.preload(assetUrl(a)));
 }
 
 /** Keep the pixel-art textures crisp and the surfaces matte. */
@@ -97,6 +121,16 @@ export function useBaked(name: AssetName): BakedPart[] {
       const geometry = mergeGeometries(geos);
       if (geometry) parts.push({ geometry, material: pixelate(material) });
     });
+    if (MEDIEVAL_SET.has(name)) {
+      // these were exported off-origin: centre on x/z, stand on y = 0, and scale up
+      const box = new THREE.Box3();
+      parts.forEach((p) => {
+        p.geometry.computeBoundingBox();
+        box.union(p.geometry.boundingBox!);
+      });
+      const c = box.getCenter(new THREE.Vector3());
+      parts.forEach((p) => p.geometry.translate(-c.x, -box.min.y, -c.z).scale(MEDIEVAL_SCALE, MEDIEVAL_SCALE, MEDIEVAL_SCALE));
+    }
     bakedCache.set(name, parts);
     return parts;
   }, [gltf, name]);
