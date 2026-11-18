@@ -65,7 +65,7 @@ export function pixelTexture(
 }
 
 export const GRASS_PALETTE: [string, number][] = [
-  ["#5da93c", 5], ["#67b444", 4], ["#559e36", 3], ["#4c9230", 2], ["#74c04e", 1],
+  ["#62b23b", 5], ["#6fbf43", 4], ["#58a634", 3], ["#4f9a2f", 2], ["#82cc4f", 2],
 ];
 export const DIRT_PALETTE: [string, number][] = [
   ["#a77a4c", 5], ["#b58757", 3], ["#946a40", 3], ["#c49766", 1],

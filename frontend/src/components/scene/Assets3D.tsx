@@ -1,0 +1,149 @@
+"use client";
+/** React components on top of `three/assets.ts`: static, instanced and animated GLB models. */
+import { type MutableRefObject, useLayoutEffect, useMemo, useRef } from "react";
+import { type ThreeElements, useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { type AssetName, CLIPS, useAnimatedModel, useBaked } from "@/three/assets";
+import { rng } from "@/three/voxel";
+
+type GroupProps = ThreeElements["group"];
+
+/** A static GLB prop flattened to 1–2 draw calls. */
+export function Baked({ name, ...props }: { name: AssetName } & GroupProps) {
+  const parts = useBaked(name);
+  return (
+    <group {...props}>
+      {parts.map((p, i) => (
+        <mesh key={i} geometry={p.geometry} material={p.material} castShadow receiveShadow />
+      ))}
+    </group>
+  );
+}
+
+export type Placement = [x: number, z: number, rotY: number, scale?: number];
+
+/** Many copies of one static GLB (fences, trees, hay bales...) in one draw call per material. */
+export function BakedInstances({ name, placements, shadows = true }: { name: AssetName; placements: Placement[]; shadows?: boolean }) {
+  const parts = useBaked(name);
+  return (
+    <>
+      {parts.map((p, i) => (
+        <InstancedPart key={i} geometry={p.geometry} material={p.material} placements={placements} shadows={shadows} />
+      ))}
+    </>
+  );
+}
+
+function InstancedPart({ geometry, material, placements, shadows }: { geometry: THREE.BufferGeometry; material: THREE.Material; placements: Placement[]; shadows: boolean }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    placements.forEach(([x, z, r, s = 1], i) => {
+      ref.current!.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, r), new THREE.Vector3(s, s, s)));
+    });
+    ref.current!.instanceMatrix.needsUpdate = true;
+    ref.current!.computeBoundingSphere();
+  }, [placements]);
+  return <instancedMesh ref={ref} args={[geometry, material, placements.length]} castShadow={shadows} receiveShadow />;
+}
+
+export interface Motion {
+  /** 0 = idle (clip frozen on its first frame), 1 = normal walk, >1 = faster. */
+  speed: number;
+}
+
+/**
+ * Animated GLB. With `motion`, the clip only plays while moving (walk cycles);
+ * without it the clip loops forever (windmill, beehive, gardener digging...).
+ */
+export function AnimatedModel({ name, motion, phase = 0, ...props }: { name: AssetName; motion?: MutableRefObject<Motion>; phase?: number } & GroupProps) {
+  const { scene, animations } = useAnimatedModel(name);
+  const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
+  const action = useMemo(() => {
+    const clip = THREE.AnimationClip.findByName(animations, CLIPS[name] ?? "") ?? animations[0];
+    if (!clip) return null;
+    const a = mixer.clipAction(clip);
+    a.play();
+    a.time = phase * clip.duration;
+    return a;
+  }, [animations, mixer, name, phase]);
+
+  useFrame((_, dt) => {
+    if (action && motion) {
+      const sp = motion.current.speed;
+      if (sp < 0.01) {
+        action.time = 0;
+        action.paused = true;
+      } else {
+        action.paused = false;
+        action.timeScale = sp;
+      }
+    }
+    mixer.update(Math.min(dt, 0.05));
+  });
+
+  return (
+    <group {...props}>
+      <primitive object={scene} />
+    </group>
+  );
+}
+
+/**
+ * Animal / villager that ambles between random points inside `area`
+ * ([x0, z0, x1, z1]), pausing now and then.
+ */
+export function Wanderer({ name, area, speed = 1, seed = 1, scale = 1, pause = [1.5, 5] }: {
+  name: AssetName;
+  area: [number, number, number, number];
+  speed?: number;
+  seed?: number;
+  scale?: number;
+  pause?: [number, number];
+}) {
+  const rand = useMemo(() => rng(seed * 9301 + 17), [seed]);
+  const pick = (): [number, number] => [area[0] + rand() * (area[2] - area[0]), area[1] + rand() * (area[3] - area[1])];
+  const group = useRef<THREE.Group>(null);
+  const motion = useRef<Motion>({ speed: 0 });
+  const pos = useRef<[number, number]>(pick());
+  const target = useRef<[number, number]>(pick());
+  const wait = useRef(rand() * pause[1]);
+  const yaw = useRef(rand() * Math.PI * 2);
+  const clipPhase = useMemo(() => rand(), [rand]);
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
+    const g = group.current;
+    if (!g) return;
+    const p = pos.current;
+    if (wait.current > 0) {
+      wait.current -= dt;
+      motion.current.speed = 0;
+    } else {
+      const dx = target.current[0] - p[0], dz = target.current[1] - p[1];
+      const d = Math.hypot(dx, dz);
+      if (d < 0.15) {
+        wait.current = pause[0] + rand() * (pause[1] - pause[0]);
+        target.current = pick();
+      } else {
+        const step = Math.min(d, speed * dt);
+        p[0] += (dx / d) * step;
+        p[1] += (dz / d) * step;
+        motion.current.speed = Math.max(0.6, speed * 0.9);
+        let diff = Math.atan2(dx, dz) - yaw.current;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        yaw.current += diff * Math.min(1, dt * 6);
+      }
+    }
+    g.position.set(p[0], 0, p[1]);
+    g.rotation.y = yaw.current;
+  });
+
+  return (
+    <group ref={group} scale={scale}>
+      <AnimatedModel name={name} motion={motion} phase={clipPhase} />
+    </group>
+  );
+}

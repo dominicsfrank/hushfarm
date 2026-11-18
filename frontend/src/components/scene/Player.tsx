@@ -7,19 +7,16 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useGame } from "@/game/store";
-import { FARMS, type Collider, farmColliders, WORLD_HALF } from "@/game/world";
+import { FARMS, type Collider, farmColliders, VILLAGE_COLLIDERS, WORLD_HALF } from "@/game/world";
 import { runtime } from "@/three/shared";
-import { Character, type Motion } from "./Character";
+import { AnimatedModel, type Motion } from "./Assets3D";
 
 const WALK = 5.2;
 const RUN = 8.5;
 const RADIUS = 0.45;
-const ISO_OFFSET = new THREE.Vector3(12.5, 10, 12.5);
+const ISO_OFFSET = new THREE.Vector3(12.5, 11, 12.5);
 
-const COLLIDERS: Collider[] = [
-  ...FARMS.flatMap(farmColliders),
-  [24.6, 24.6, 27.4, 27.4], // town well
-];
+const COLLIDERS: Collider[] = [...FARMS.flatMap(farmColliders), ...VILLAGE_COLLIDERS];
 
 function collide(p: THREE.Vector3) {
   for (const [x0, z0, x1, z1] of COLLIDERS) {
@@ -136,7 +133,7 @@ export function Player() {
     const speed = dir.lengthSq() > 0 ? (running ? RUN : WALK) : 0;
     pos.addScaledVector(dir, speed * dt);
     collide(pos);
-    motion.current.speed = speed === 0 ? 0 : running ? 1.4 : 1;
+    motion.current.speed = speed === 0 ? 0 : running ? 1.7 : 1.1;
 
     if (speed > 0) {
       const target = Math.atan2(dir.x, dir.z);
@@ -175,7 +172,7 @@ export function Player() {
   return (
     <>
       <group ref={group}>
-        <Character id="player" motion={motion} />
+        <AnimatedModel name="farmer" motion={motion} />
       </group>
       <mesh ref={marker} rotation-x={-Math.PI / 2} visible={false}>
         <ringGeometry args={[0.28, 0.4, 20]} />

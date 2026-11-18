@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { Crop, Defense, PHASE_INFO, PHASE_SECONDS, type Phase, type Tool, useGame } from "@/game/store";
 import { FARM_BY_ID, FARMS, type FarmId } from "@/game/world";
-import { ICONS, PixelIcon, portrait } from "./PixelIcon";
+import { type AssetName, previewUrl } from "@/three/assets";
+import { ICONS, PixelIcon } from "./PixelIcon";
+
+/** Head-and-shoulders crop of the BlockImagine preview render, so portraits match the 3D model. */
+function Portrait({ name, size }: { name: AssetName; size: number }) {
+  return <span className="portrait" style={{ width: size, height: size, backgroundImage: `url(${previewUrl(name)})` }} />;
+}
 
 export function Hud() {
   return (
@@ -65,7 +71,7 @@ function TopRight() {
   return (
     <div className="hud-topright">
       <div className="panel wallet">
-        <PixelIcon sprite={portrait("player")} size={34} className="wallet__avatar" />
+        <Portrait name="farmer" size={38} />
         <div>
           <div className="wallet__name">FarmerNeo.eth <i className="dot" /></div>
           <div className="wallet__net">Zama · Sepolia Testnet</div>
@@ -172,7 +178,7 @@ function RightPanel() {
         <h2 className="panel__title">Opponent Farms (AI)</h2>
         {opponents.map((f) => (
           <button key={f.id} className="opponent" onClick={() => goTo(f.id)} title="Teleport to this farm">
-            <span className="opponent__portrait"><PixelIcon sprite={portrait(f.id)} size={40} /></span>
+            <Portrait name={f.avatar} size={46} />
             <span className="opponent__info">
               <b>{f.owner}</b>
               <small>{f.direction} · {STATUS[phase]}</small>

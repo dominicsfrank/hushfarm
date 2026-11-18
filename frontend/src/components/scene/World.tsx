@@ -3,11 +3,14 @@ import { Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
 import { FARMS } from "@/game/world";
+import { preloadAssets } from "@/three/assets";
 import { DayNight } from "./DayNight";
 import { Farm } from "./Farm";
 import { Player } from "./Player";
 import { Terrain } from "./Terrain";
-import { Lanterns, TownSquare, Villagers } from "./Town";
+import { Village } from "./Village";
+
+preloadAssets();
 
 export default function World() {
   return (
@@ -17,7 +20,9 @@ export default function World() {
       dpr={[1, 2]}
       camera={{ fov: 38, near: 0.5, far: 1200, position: [11, 12.5, 15] }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
-      onCreated={({ gl }) => {
+      onCreated={(state) => {
+        const { gl } = state;
+        if (process.env.NODE_ENV !== "production") Object.assign(window, { __r3f: state });
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.05;
       }}
@@ -28,9 +33,7 @@ export default function World() {
         {FARMS.map((f) => (
           <Farm key={f.id} def={f} />
         ))}
-        <TownSquare />
-        <Lanterns />
-        <Villagers />
+        <Village />
         <Player />
       </Suspense>
     </Canvas>

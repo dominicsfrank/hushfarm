@@ -12,8 +12,9 @@ import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { Crop, Defense, useGame } from "@/game/store";
 import { type FarmId, PLOT_SIZE, plotLabel, plotPosition } from "@/game/world";
-import { carrotPatch, decoySign, dog, goldenPlant, padlock, pumpkinPatch, scarecrow, soilBed, sprouts } from "@/three/models";
+import { carrotPatch, decoySign, goldenPlant, padlock, pumpkinPatch, scarecrow, soilBed, sprouts } from "@/three/models";
 import { goldMaterial, voxelMaterial } from "@/three/shared";
+import { Baked } from "./Assets3D";
 
 const CROP_NAME = ["Empty", "Carrot", "Pumpkin", "Golden Seed"];
 const DEFENSE_NAME = ["", "Scarecrow", "Guard Dog", "Decoy"];
@@ -95,7 +96,8 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
 });
 
 function DefenseMarker({ defense }: { defense: Defense }) {
-  const geo = defense === Defense.Scarecrow ? scarecrow() : defense === Defense.GuardDog ? dog() : decoySign();
+  if (defense === Defense.GuardDog) return <Baked name="sheepdog" position={[0.5, 0.2, 0.45]} rotation-y={Math.PI / 5} scale={0.75} />;
+  const geo = defense === Defense.Scarecrow ? scarecrow() : decoySign();
   const s = defense === Defense.Scarecrow ? 0.55 : 0.7;
   return (
     <mesh geometry={geo} material={voxelMaterial} position={[0.55, 0.15, 0.55]} rotation-y={Math.PI / 5} scale={s} castShadow />
