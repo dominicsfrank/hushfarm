@@ -1,0 +1,9 @@
+Hushfarm audio credits
+
+music/*: "Farming Game Music Pack" by Sirental - https://sirental.itch.io/farming-game-music
+  CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  menu = Spring Farm, morning = Summer Farm, farm = Fall Farm, town = Town Theme,
+  night = Night Time, festival = Festival Music (loop). Converted from WAV to MP3.
+
+sfx/*: "Cozy Farm SFX" by Bramble & Byte - https://aquumgifts.itch.io - CC-BY 4.0 (see sfx/LICENSE.txt)
+  Converted from WAV to MP3, otherwise unchanged.

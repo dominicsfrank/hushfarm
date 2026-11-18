@@ -12,3 +12,5 @@
 Crops, padlocks, shops, cottages, the chapel, bridge, jetty, tools, clouds, birds and the biplane are procedural voxel models in `src/three/models.ts`.
 
 The Zama logos in `public/brand/zama/` come from the official [Zama Brand Kit](https://www.zama.org/zama-brand-kit) and appear only as attribution for this Zama hackathon entry.
+
+Audio lives in `public/audio/` (credits in `public/audio/CREDITS.txt`): music from the [Farming Game Music Pack](https://sirental.itch.io/farming-game-music) by Sirental and sound effects from [Cozy Farm SFX](https://opengameart.org/content/cozy-farm-sfx-50-farming-game-sound-effects-tools-harvest-shop-ui-jingles) by Bramble & Byte, both CC-BY 4.0.

@@ -1,0 +1,144 @@
+/**
+ * Music and sound effects.
+ *
+ * - Music: looping tracks decoded into WebAudio buffers and looped at their
+ *   exact length (no gap), cross-faded when the place or time of day changes
+ *   (see <AudioDirector/>). Each track is fetched the first time it's needed.
+ * - SFX: short clips decoded once into WebAudio buffers, played with a little
+ *   random pitch so repeated sounds (footsteps, coins) don't feel robotic.
+ *
+ * Browsers only allow sound after a user gesture, so `unlockAudio()` runs on
+ * the first click / key press. Credits: public/audio/CREDITS.txt.
+ */
+export const SFX = [
+  "seed-plant", "watering", "harvest-pop", "scythe-swish", "hoe-dig", "step-grass", "step-dirt", "step-wood", "sell-coins", "buy",
+  "not-enough-money", "shop-bell", "ui-click", "ui-confirm", "ui-back", "ui-error", "menu-open", "menu-close", "notification",
+  "dialogue-blip", "sleep", "jingle-new-day", "jingle-good-night", "jingle-festival", "jingle-fail", "jingle-quest-complete",
+  "pickup-item", "pickup-rare", "place-item", "gate", "splash", "bush-rustle", "chest-open",
+] as const;
+export type Sfx = (typeof SFX)[number];
+
+export const TRACKS = ["menu", "farm", "morning", "town", "night", "festival"] as const;
+export type Track = (typeof TRACKS)[number];
+/** Exact loop length of each track in seconds (MP3 decoding adds padding after it). */
+const LOOP_SECONDS: Record<Track, number> = { menu: 47.995646, morning: 47.995646, farm: 39.996372, town: 47.995646, night: 53.998005, festival: 42.144218 };
+
+const MUSIC_VOLUME = 0.32;
+const SFX_VOLUME = 0.75;
+const FADE_S = 1.6;
+
+let ctx: AudioContext | null = null;
+let sfxGain: GainNode | null = null;
+const buffers = new Map<Sfx, AudioBuffer>();
+const musicBuffers = new Map<Track, Promise<AudioBuffer>>();
+let musicGain: GainNode | null = null;
+let playing: { track: Track; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+let current: Track | null = null;
+let wanted: Track | null = null;
+let muted = readMuted();
+const listeners = new Set<(m: boolean) => void>();
+
+function readMuted() {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem("hushfarm-muted") === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Create the audio context and start loading every clip. Safe to call repeatedly. */
+export function unlockAudio() {
+  if (typeof window === "undefined") return;
+  if (ctx) {
+    if (ctx.state === "suspended") void ctx.resume();
+    return;
+  }
+  ctx = new AudioContext();
+  sfxGain = ctx.createGain();
+  sfxGain.gain.value = muted ? 0 : SFX_VOLUME;
+  sfxGain.connect(ctx.destination);
+  musicGain = ctx.createGain();
+  musicGain.gain.value = muted ? 0 : MUSIC_VOLUME;
+  musicGain.connect(ctx.destination);
+  for (const name of SFX) {
+    fetch(`/audio/sfx/${name}.mp3`)
+      .then((r) => r.arrayBuffer())
+      .then((b) => ctx!.decodeAudioData(b))
+      .then((buf) => buffers.set(name, buf))
+      .catch(() => {});
+  }
+  if (wanted) playMusic(wanted); // a track was asked for before the first click
+}
+
+export function sfx(name: Sfx, { volume = 1, rate = 1, jitter = 0.06 }: { volume?: number; rate?: number; jitter?: number } = {}) {
+  if (!ctx || !sfxGain || muted) return;
+  const buf = buffers.get(name);
+  if (!buf) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jitter);
+  const g = ctx.createGain();
+  g.gain.value = volume;
+  src.connect(g).connect(sfxGain);
+  src.start();
+}
+
+function loadTrack(track: Track) {
+  let p = musicBuffers.get(track);
+  if (!p) {
+    p = fetch(`/audio/music/${track}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b));
+    musicBuffers.set(track, p);
+  }
+  return p;
+}
+
+/** Cross-fade to `track` (null = silence). */
+export function playMusic(track: Track | null) {
+  wanted = track;
+  if (!ctx || !musicGain || track === current) return;
+  current = track;
+  const now = ctx.currentTime;
+  if (playing) {
+    const { src, gain } = playing;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(0, now + FADE_S);
+    src.stop(now + FADE_S + 0.05);
+    playing = null;
+  }
+  if (!track) return;
+  void loadTrack(track).then((buffer) => {
+    if (!ctx || !musicGain || current !== track) return; // something else was asked for meanwhile
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.loopStart = 0;
+    src.loopEnd = Math.min(LOOP_SECONDS[track], buffer.duration);
+    const gain = ctx.createGain();
+    const t = ctx.currentTime;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + FADE_S);
+    src.connect(gain).connect(musicGain);
+    src.start(t);
+    playing = { track, src, gain };
+  });
+}
+
+export const isMuted = () => muted;
+
+export function setMuted(m: boolean) {
+  muted = m;
+  try {
+    localStorage.setItem("hushfarm-muted", m ? "1" : "0");
+  } catch {}
+  if (sfxGain) sfxGain.gain.value = m ? 0 : SFX_VOLUME;
+  if (musicGain && ctx) musicGain.gain.setTargetAtTime(m ? 0 : MUSIC_VOLUME, ctx.currentTime, 0.2);
+  listeners.forEach((l) => l(m));
+}
+
+export function onMuteChange(l: (m: boolean) => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}

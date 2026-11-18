@@ -2,6 +2,7 @@
 /** Letterbox bars, the dialogue box (typewriter), the festival scoreboard and reveals. */
 import { useEffect, useState } from "react";
 import { CUTSCENES, SPEAKERS } from "@/game/cutscenes";
+import { sfx } from "@/game/audio";
 import { PRIZE_CUSDT, useGame } from "@/game/store";
 import { previewUrl } from "@/three/assets";
 
@@ -22,7 +23,11 @@ export function CutsceneOverlay() {
     const start = performance.now();
     const t = setInterval(() => {
       const n = Math.floor(((performance.now() - start) / 1000) * CPS);
-      setShown(Math.min(n, text.length));
+      setShown((prev) => {
+        const next = Math.min(n, text.length);
+        if (Math.floor(next / 4) > Math.floor(prev / 4)) sfx("dialogue-blip", { volume: 0.35, jitter: 0.15 }); // talking blips
+        return next;
+      });
       if (n >= text.length) clearInterval(t);
     }, 30);
     return () => clearInterval(t);
