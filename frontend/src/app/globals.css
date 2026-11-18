@@ -381,3 +381,5 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 /* town pins are packed tight: their names show on hover (and when pinned) */
 .map-pin--town .map-pin__label { opacity: 0; transition: opacity 0.15s; }
 .map-pin--town:hover .map-pin__label, .map-pin--town.map-pin--on .map-pin__label { opacity: 1; }
+.mute-btn { position: absolute; z-index: 95; right: 12px; bottom: 232px; width: 30px; height: 30px; border-radius: 50%; font-size: 15px; background: rgba(35, 20, 11, 0.85); border: 2px solid var(--gold-500); box-shadow: var(--panel-shadow); }
+.mute-btn:hover { background: var(--wood-600); }

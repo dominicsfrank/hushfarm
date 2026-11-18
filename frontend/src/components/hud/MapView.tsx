@@ -9,7 +9,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { pathLength } from "@/game/nav";
 import { useGame } from "@/game/store";
 import {
-  BUILDINGS, type Building, buildingHalf, FAIRGROUND, FARM_RING, FARMS, GARDEN, HILL_WINDMILL, HOUSE_OFFSET, inTown, isWild,
+  BACK_WINDMILL, BUILDINGS, type Building, buildingHalf, FAIRGROUND, FARM_RING, FARMS, GARDEN, HILL_WINDMILL, HOUSE_OFFSET, inTown, isWild,
   KITCHEN_GARDEN, LAKE, ORCHARD, PADDOCK, PASTURE, type Place, PLACE_BY_ID, PLACES, POND, ROADS, riverZ, SQUARE_RADIUS, STREETS, TOWN,
   TOWN_GATES, TOWN_SQUARE, TOWN_WALL, VEG_GARDEN, WALKWAYS, WHEAT, WORLD_HALF,
 } from "@/game/world";
@@ -176,10 +176,12 @@ const StaticLayers = memo(function StaticLayers() {
         </g>
       ))}
       {BUILDINGS.map((b, i) => <Roof key={`b${i}`} b={b} />)}
-      <g transform={`translate(${HILL_WINDMILL[0]} ${HILL_WINDMILL[1]})`}>
-        <circle r={2.2} fill="#d9cdb2" stroke="#5d5548" strokeWidth={0.5} />
-        <path d="M0 0L-4 -4M0 0L4 4M0 0L4 -4M0 0L-4 4" stroke="#6b4a2a" strokeWidth={0.9} />
-      </g>
+      {[HILL_WINDMILL, BACK_WINDMILL].map(([x, z]) => (
+        <g key={x} transform={`translate(${x} ${z})`}>
+          <circle r={2.2} fill="#d9cdb2" stroke="#5d5548" strokeWidth={0.5} />
+          <path d="M0 0L-4 -4M0 0L4 4M0 0L4 -4M0 0L-4 4" stroke="#6b4a2a" strokeWidth={0.9} />
+        </g>
+      ))}
       {/* the valley's outer wall + parchment vignette */}
       <rect x={-H} y={-H} width={H * 2} height={H * 2} fill="none" stroke="#7d7466" strokeWidth={4} />
       <rect x={-H} y={-H} width={H * 2} height={H * 2} fill="url(#m-vignette)" pointerEvents="none" />

@@ -71,6 +71,8 @@ export const KITCHEN_GARDEN: [number, number, number, number] = [23, -81.2, 35, 
 /** Pumpkin fair in the south-east corner of the town. */
 export const FAIRGROUND: [number, number, number, number] = [34, 50, 51, 63];
 export const HILL_WINDMILL: [number, number] = [-84, 42];
+/** A second big windmill right behind your house, between your back fence and the back lane. */
+export const BACK_WINDMILL: [number, number] = [-7.5, -69];
 /** Around the homestead, so the starting view is as busy as a real farm. */
 export const PADDOCK: [number, number, number, number] = [PX - 26, PZ - 15, PX - 14, PZ - 4.5];
 export const WHEAT: [number, number, number, number] = [PX + 12.5, PZ - 14.5, PX + 22, PZ - 4.5];
@@ -419,7 +421,7 @@ function layout() {
     for (const f of FARMS) if (overlaps([f.center[0] - 12.5, f.center[1] - 13.5, f.center[0] + 12.5, f.center[1] + 11.5], bb, 0.5)) return false;
     for (const r of [PASTURE, ORCHARD, GARDEN, KITCHEN_GARDEN, PADDOCK, WHEAT, VEG_GARDEN]) if (overlaps(r, bb, 1.5)) return false;
     for (const [wx, wz, r] of [POND, LAKE]) if (clearOf(bb, wx, wz, r + 2.5)) return false;
-    if (clearOf(bb, ...FARM_VIDEOTRON.pos, 4) || clearOf(bb, ...HILL_WINDMILL, 5)) return false;
+    if (clearOf(bb, ...FARM_VIDEOTRON.pos, 4) || clearOf(bb, ...HILL_WINDMILL, 5) || clearOf(bb, ...BACK_WINDMILL, 5)) return false;
     for (let x = bb[0]; x <= bb[2]; x += 1) if (Math.abs(riverZ(x) - (bb[1] + bb[3]) / 2) < RIVER_HALF_WIDTH + 2 + (bb[3] - bb[1]) / 2) return false;
     return offRoads(bb, onRoad);
   };
@@ -479,6 +481,7 @@ function gateColliders(): Collider[] {
 
 export const VILLAGE_COLLIDERS: Collider[] = [
   [HILL_WINDMILL[0] - 2.3, HILL_WINDMILL[1] - 1.2, HILL_WINDMILL[0] + 2.3, HILL_WINDMILL[1] + 1.2],
+  [BACK_WINDMILL[0] - 2.2, BACK_WINDMILL[1] - 2.2, BACK_WINDMILL[0] + 2.2, BACK_WINDMILL[1] + 2.2],
   [SHIPPING_BIN[0] - 0.6, SHIPPING_BIN[1] - 0.45, SHIPPING_BIN[0] + 0.6, SHIPPING_BIN[1] + 0.45],
   ...[VIDEOTRON, FARM_VIDEOTRON].map(({ pos: [x, z] }): Collider => [x - 2.4, z - 2.4, x + 2.4, z + 2.4]),
   ...BUILDINGS.map(box),
@@ -521,6 +524,7 @@ export function isWild(x: number, z: number, margin = 0): boolean {
   for (const [wx, wz, r] of WATERS) if (Math.hypot(x - wx, z - wz) < r + 2 + margin) return false;
   for (const r of [PASTURE, ORCHARD, PADDOCK, GARDEN, KITCHEN_GARDEN]) if (inRect(x, z, r, 1 + margin)) return false;
   if (Math.hypot(x - HILL_WINDMILL[0], z - HILL_WINDMILL[1]) < 5 + margin) return false;
+  if (Math.hypot(x - BACK_WINDMILL[0], z - BACK_WINDMILL[1]) < 5 + margin) return false;
   if (inRiver(x, z, 1.2 + margin)) return false;
   const m = 1.5 + margin;
   return !SOLIDS.some(([x0, z0, x1, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);

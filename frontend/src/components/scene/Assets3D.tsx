@@ -113,7 +113,7 @@ export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, lod
   const wp = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, dt) => {
     // LOD: a character is 10-20 meshes, so distance decides how much of it we pay for.
-    // near: animated + shadow | mid: animated every 3rd frame, no shadow | far: hidden
+    // near: animated + shadow | mid: no shadow (characters every 2nd frame) | far: hidden
     const l = lodState.current;
     l.acc += dt;
     l.frame++;
@@ -127,7 +127,9 @@ export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, lod
       root.current.visible = level < 2;
       scene.traverse((o) => { o.castShadow = level === 0 && (o as THREE.Mesh).isMesh; });
     }
-    if (level === 2 || (level === 1 && l.frame % 3 !== 0)) return;
+    // ambient loops (windmills, beehives, wells...) are one or two bones: always smooth.
+    // Walking characters in the middle distance step every other frame.
+    if (level === 2 || (motion && level === 1 && l.frame % 2 !== 0)) return;
     const step = Math.min(l.acc, 0.15);
     l.acc = 0;
     if (action && motion) {

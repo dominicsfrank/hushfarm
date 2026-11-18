@@ -12,7 +12,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useGame } from "@/game/store";
 import {
-  BEEKEEPER_HOUSE, BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, KITCHEN_GARDEN, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
+  BACK_WINDMILL, BEEKEEPER_HOUSE, BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, KITCHEN_GARDEN, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
   isBlocked, isDirt, LAKE, ORCHARD, PADDOCK, PASTURE, POND, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, TOWN_GATES, TOWN_SQUARE, TOWN_WALL, VEG_GARDEN,
   VIDEOTRON, WHEAT, type WallPiece,
 } from "@/game/world";
@@ -49,6 +49,8 @@ export function Village() {
       <Videotron position={[FARM_VIDEOTRON.pos[0], 0, FARM_VIDEOTRON.pos[1]]} rotationY={FARM_VIDEOTRON.rotY} />
       <PondLife />
       <AnimatedModel name="windmill" position={[HILL_WINDMILL[0], 0, HILL_WINDMILL[1]]} rotation-y={0.5} />
+      <AnimatedModel name="windmill" position={[BACK_WINDMILL[0], 0, BACK_WINDMILL[1]]} rotation-y={0.35} phase={0.4} />
+      <BakedInstances name="hay-bale" placements={[[BACK_WINDMILL[0] + 3.4, BACK_WINDMILL[1] + 1.6, 0.3], [BACK_WINDMILL[0] + 4.2, BACK_WINDMILL[1] + 0.2, -0.4]]} />
       <mesh geometry={signpost()} material={voxelMaterial} position={[hx + 2.6, 0, hz + 12.4]} rotation-y={0.3} castShadow />
       <mesh geometry={signpost()} material={voxelMaterial} position={[-2.6, 0, -36.5]} rotation-y={-0.4} castShadow />
       <mesh geometry={signpost()} material={voxelMaterial} position={[2.6, 0, 80.5]} rotation-y={-0.2} castShadow />
