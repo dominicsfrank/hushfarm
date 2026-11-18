@@ -25,7 +25,7 @@ export function CutsceneOverlay() {
       const n = Math.floor(((performance.now() - start) / 1000) * CPS);
       setShown((prev) => {
         const next = Math.min(n, text.length);
-        if (Math.floor(next / 4) > Math.floor(prev / 4)) sfx("dialogue-blip", { volume: 0.35, jitter: 0.15 }); // talking blips
+        if (Math.floor(next / 3) > Math.floor(prev / 3)) sfx("ui-click", { volume: 0.16, jitter: 0.03 }); // soft typing ticks
         return next;
       });
       if (n >= text.length) clearInterval(t);
