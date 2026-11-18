@@ -11,9 +11,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { sfx } from "@/game/audio";
 import { type ActionKind, Crop, type GameState, isRipe, useGame } from "@/game/store";
-import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, isDirt, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
+import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
 import { handTool, type ToolKind } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { ActionFx } from "./ActionFx";
@@ -111,7 +110,6 @@ export function Player() {
   const held = acting ? ACTION_TOOL[acting] : idle;
   const mode = useGame((s) => s.cameraMode);
   const action = useRef<{ kind: ActionKind; start: number; pos: [number, number] } | null>(null);
-  const stepAcc = useRef(0);
   const clock = useRef(0);
   const group = useRef<THREE.Group>(null);
   const viewModel = useRef<THREE.Group>(null);
@@ -362,15 +360,6 @@ export function Player() {
     const act = action.current;
     const facing = act && speed === 0 && Math.hypot(act.pos[0] - pos.x, act.pos[1] - pos.z) > 0.2 ? Math.atan2(act.pos[0] - pos.x, act.pos[1] - pos.z) : null;
     const targetHeading = m === "fps" ? camYaw + Math.PI : speed > 0 ? Math.atan2(dir.x, dir.z) : facing ?? heading.current;
-    // footsteps, by surface
-    if (speed > 0) {
-      stepAcc.current += speed * dt;
-      if (stepAcc.current > (running ? 1.5 : 1.15)) {
-        stepAcc.current = 0;
-        const surface = onBridge(pos.x) || onDock(pos.x, pos.z) ? "step-wood" : isDirt(pos.x, pos.z) ? "step-dirt" : "step-grass";
-        sfx(surface, { volume: running ? 0.32 : 0.22, jitter: 0.12 });
-      }
-    }
     let diff = targetHeading - heading.current;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     heading.current += diff * Math.min(1, dt * 12);

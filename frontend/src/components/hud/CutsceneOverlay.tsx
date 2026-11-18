@@ -7,6 +7,7 @@ import { PRIZE_CUSDT, useGame } from "@/game/store";
 import { previewUrl } from "@/three/assets";
 
 const CPS = 55; // typewriter characters per second
+const TYPE_KEYS = ["typewriter-1", "typewriter-2", "typewriter-3", "typewriter-4"] as const;
 
 export function CutsceneOverlay() {
   const id = useGame((s) => s.cutscene);
@@ -25,7 +26,8 @@ export function CutsceneOverlay() {
       const n = Math.floor(((performance.now() - start) / 1000) * CPS);
       setShown((prev) => {
         const next = Math.min(n, text.length);
-        if (Math.floor(next / 3) > Math.floor(prev / 3)) sfx("ui-click", { volume: 0.16, jitter: 0.03 }); // soft typing ticks
+        // a typewriter key every couple of letters (four recorded keys, picked at random)
+        if (Math.floor(next / 2) > Math.floor(prev / 2) && text[next - 1] !== " ") sfx(TYPE_KEYS[Math.floor(Math.random() * TYPE_KEYS.length)], { volume: 0.4, jitter: 0.04 });
         return next;
       });
       if (n >= text.length) clearInterval(t);

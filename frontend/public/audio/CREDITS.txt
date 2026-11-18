@@ -7,3 +7,6 @@ music/*: "Farming Game Music Pack" by Sirental - https://sirental.itch.io/farmin
 
 sfx/*: "Cozy Farm SFX" by Bramble & Byte - https://aquumgifts.itch.io - CC-BY 4.0 (see sfx/LICENSE.txt)
   Converted from WAV to MP3, otherwise unchanged.
+
+sfx/typewriter-1..4: "Typewriter sounds" by Cassie-OrbitGames - https://opengameart.org/content/typewriter-sounds - CC0
+  Single keystrokes trimmed from typewriter4/6/8/2.wav, loudness-normalised, converted to MP3.

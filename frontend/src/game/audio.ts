@@ -11,9 +11,9 @@
  * the first click / key press. Credits: public/audio/CREDITS.txt.
  */
 export const SFX = [
-  "seed-plant", "watering", "harvest-pop", "scythe-swish", "hoe-dig", "step-grass", "step-dirt", "step-wood", "sell-coins", "buy",
+  "seed-plant", "watering", "harvest-pop", "scythe-swish", "hoe-dig", "sell-coins", "buy",
   "not-enough-money", "shop-bell", "ui-click", "ui-confirm", "ui-back", "ui-error", "menu-open", "menu-close", "notification",
-  "dialogue-blip", "sleep", "jingle-new-day", "jingle-good-night", "jingle-festival", "jingle-fail", "jingle-quest-complete",
+  "typewriter-1", "typewriter-2", "typewriter-3", "typewriter-4", "sleep", "jingle-new-day", "jingle-good-night", "jingle-festival", "jingle-fail", "jingle-quest-complete",
   "pickup-item", "pickup-rare", "place-item", "gate", "splash", "bush-rustle", "chest-open",
 ] as const;
 export type Sfx = (typeof SFX)[number];
