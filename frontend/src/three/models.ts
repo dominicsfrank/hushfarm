@@ -255,21 +255,7 @@ export function shop(wall: number, roof: number, awning: number) {
       g.box(1, 9 - k, D + k, W - 2, 9 - k, D + k, (x) => (Math.floor(x / 2) % 2 ? awning : PAL.white));
     // sign board above the door
     g.box(8, 8, D, 15, 9, D, PAL.wood);
-    // gable roof along x
-    for (let k = 0; k <= Math.ceil(D / 2) + 1; k++) {
-      const y = H + 1 + k, z0 = -1 + k, z1 = D - k;
-      if (z0 > z1) break;
-      for (let x = -1; x <= W; x++) {
-        const c = (x + k) % 3 === 0 ? shade(roof, 0.8) : roof;
-        g.set(x, y, z0, c);
-        g.set(x, y, z1, c);
-        if (z1 - z0 <= 1) for (let z = z0; z <= z1; z++) g.set(x, y, z, shade(roof, 0.7));
-      }
-      for (let z = z0 + 1; z < z1; z++) {
-        g.set(0, y, z, wall);
-        g.set(W - 1, y, z, wall);
-      }
-    }
+    gableRoof(g, W, D, H, roof, wall);
     g.box(18, H + 1, 4, 19, H + 11, 5, (x, y, z) => (hash3(x, y, z, 6) > 0.4 ? PAL.stone : PAL.stoneDark));
     const offset = new THREE.Vector3((-W / 2) * 0.25, 0, (-D / 2) * 0.25);
     return {
@@ -279,6 +265,195 @@ export function shop(wall: number, roof: number, awning: number) {
       /** Chimney top in local coordinates (for smoke). */
       chimney: new THREE.Vector3(18.5 * 0.25, (H + 12) * 0.25, 4.5 * 0.25).add(offset),
     };
+  });
+}
+
+/** Gable roof along x over a W x D box whose walls end at height H (shared by shops and cottages). */
+function gableRoof(g: VoxelGrid, W: number, D: number, H: number, roof: number, gable: number) {
+  for (let k = 0; k <= Math.ceil(D / 2) + 1; k++) {
+    const y = H + 1 + k, z0 = -1 + k, z1 = D - k;
+    if (z0 > z1) break;
+    for (let x = -1; x <= W; x++) {
+      const c = (x + k) % 3 === 0 ? shade(roof, 0.8) : roof;
+      g.set(x, y, z0, c);
+      g.set(x, y, z1, c);
+      if (z1 - z0 <= 1) for (let z = z0; z <= z1; z++) g.set(x, y, z, shade(roof, 0.7));
+    }
+    for (let z = z0 + 1; z < z1; z++) {
+      g.set(0, y, z, gable);
+      g.set(W - 1, y, z, gable);
+    }
+  }
+}
+
+const COTTAGE_LOOKS = [
+  { wall: 0xf3e9d2, roof: 0xb5452f, timber: true },
+  { wall: 0xe8c9a0, roof: 0x3d6fb3, timber: false },
+  { wall: 0xd8e8c8, roof: 0x8c4a2f, timber: true },
+  { wall: 0xf2d0d0, roof: 0x5a5a64, timber: false },
+  { wall: 0xcfd8e3, roof: 0x4f7a3a, timber: true },
+  { wall: 0xf6e3b4, roof: 0x7a4a8c, timber: false },
+];
+
+/** Villager cottage (5 x 4 units): door and flower boxes on the +z front, smoking chimney. Size 0.25. */
+export function cottage(variant: number) {
+  return memo(`cottage-${variant}`, () => {
+    const { wall, roof, timber } = COTTAGE_LOOKS[variant % COTTAGE_LOOKS.length];
+    const g = new VoxelGrid();
+    const glow = new VoxelGrid();
+    const W = 20, D = 16, H = 9;
+    g.box(0, 0, 0, W - 1, 1, D - 1, (x, y, z) => (hash3(x, y, z, 3) > 0.5 ? PAL.stone : PAL.stoneDark));
+    for (let y = 2; y <= H; y++)
+      for (let x = 0; x < W; x++)
+        for (let z = 0; z < D; z++) {
+          if (x > 0 && x < W - 1 && z > 0 && z < D - 1) continue;
+          const corner = (x === 0 || x === W - 1) && (z === 0 || z === D - 1);
+          const beam = timber && (x % 5 === 0 || z % 5 === 0 || y === 6 || y === H);
+          g.set(x, y, z, corner || beam ? PAL.woodDark : shade(wall, 0.94 + hash3(x, y, z) * 0.08));
+        }
+    // door with a little step and a porch light
+    g.box(9, 2, D - 1, 10, 6, D - 1, (x, y) => (x === 10 && y === 4 ? PAL.gold : shade(PAL.wood, 0.85)));
+    g.box(8, 1, D, 11, 1, D, PAL.stone);
+    glow.box(12, 6, D, 12, 6, D, PAL.glass);
+    // windows with flower boxes
+    const flowers = [0xff5d8f, 0xffd166, 0xffffff, 0xc77dff];
+    for (const x0 of [3, 14]) {
+      for (let x = x0; x <= x0 + 2; x++) for (let y = 4; y <= 5; y++) g.remove(x, y, D - 1);
+      glow.box(x0, 4, D - 1, x0 + 2, 5, D - 1, PAL.glass);
+      g.box(x0 - 1, 3, D, x0 + 3, 3, D, PAL.wood);
+      for (let x = x0 - 1; x <= x0 + 3; x++) g.set(x, 4, D, hash3(x, variant, 1) > 0.4 ? flowers[(x + variant) % 4] : PAL.leaf[x % 4]);
+    }
+    for (const x of [0, W - 1]) {
+      for (let z = 6; z <= 9; z++) for (let y = 4; y <= 5; y++) g.remove(x, y, z);
+      glow.box(x, 4, 6, x, 5, 9, PAL.glass);
+    }
+    gableRoof(g, W, D, H, roof, wall);
+    g.box(4, H + 1, 3, 5, H + 9, 4, (x, y, z) => (hash3(x, y, z, 6) > 0.4 ? PAL.stone : PAL.stoneDark));
+    const offset = new THREE.Vector3((-W / 2) * 0.25, 0, (-D / 2) * 0.25);
+    return {
+      main: g.toGeometry({ size: 0.25, anchor: "none" }),
+      glow: glow.toGeometry({ size: 0.25, anchor: "none", jitter: 0 }),
+      offset,
+      chimney: new THREE.Vector3(4.5 * 0.25, (H + 10) * 0.25, 3.5 * 0.25).add(offset),
+    };
+  });
+}
+
+/** Village chapel with a bell tower over the +z front door. 5 x 8 units, size 0.25. */
+export function chapel() {
+  return memo("chapel", () => {
+    const g = new VoxelGrid();
+    const glow = new VoxelGrid();
+    const W = 20, D = 32, H = 14;
+    const wall = 0xefe8dc, roof = 0x8c3b2e;
+    g.box(0, 0, 0, W - 1, 1, D - 1, (x, y, z) => (hash3(x, y, z, 4) > 0.5 ? PAL.stone : PAL.stoneDark));
+    g.box(0, 2, 0, W - 1, H, D - 1, (x, y, z) => {
+      if (x > 0 && x < W - 1 && z > 0 && z < D - 1) return null;
+      return (x === 0 || x === W - 1) && (z === 0 || z === D - 1) ? PAL.stone : shade(wall, 0.94 + hash3(x, y, z) * 0.08);
+    });
+    // roof ridge along z
+    for (let k = 0; k <= W / 2; k++) {
+      const y = H + 1 + k, x0 = -1 + k, x1 = W - k;
+      if (x0 > x1) break;
+      for (let z = -1; z <= D; z++) {
+        const c = (z + k) % 3 === 0 ? shade(roof, 0.8) : roof;
+        g.set(x0, y, z, c);
+        g.set(x1, y, z, c);
+      }
+      for (let x = x0 + 1; x < x1; x++) g.set(x, y, 0, wall);
+    }
+    // tall stained-glass windows along both sides
+    const stained = [0xff6b6b, 0xffd166, 0x6bc5ff, 0x9b7bff];
+    for (const x of [0, W - 1])
+      for (let z0 = 4; z0 < D - 10; z0 += 6) {
+        for (let z = z0; z <= z0 + 1; z++) for (let y = 5; y <= 11; y++) g.remove(x, y, z);
+        glow.box(x, 5, z0, x, 11, z0 + 1, (_x, y, z) => stained[(y + z) % 4]);
+      }
+    // bell tower over the entrance
+    const tz0 = D - 8, tz1 = D - 1;
+    g.box(6, 2, tz0, 13, 30, tz1, (x, y, z) => {
+      if (x > 6 && x < 13 && z > tz0 && z < tz1) return null;
+      if (y >= 24 && y <= 28 && ((x > 7 && x < 12) || (z > tz0 + 1 && z < tz1 - 1))) return null; // belfry openings
+      return y === 23 || y === 29 ? PAL.stoneDark : shade(wall, 0.92 + hash3(x, y, z) * 0.1);
+    });
+    g.box(9, 25, tz0 + 3, 10, 27, tz0 + 4, PAL.gold); // the bell
+    for (let k = 0; k < 9; k++) g.box(6 + Math.ceil(k / 2), 31 + k, tz0 + Math.ceil(k / 2), 13 - Math.ceil(k / 2), 31 + k, tz1 - Math.ceil(k / 2), roof);
+    g.box(9, 40, tz0 + 3, 10, 42, tz0 + 4, PAL.gold);
+    // big double door + rose window
+    g.box(8, 2, D - 1, 11, 9, D - 1, (x, y) => (y === 9 && (x === 8 || x === 11) ? null : (x === 9 || x === 10) && y === 6 ? PAL.gold : shade(PAL.wood, 0.8)));
+    for (let x = 8; x <= 11; x++) for (let y = 15; y <= 18; y++) g.remove(x, y, D - 1);
+    glow.box(8, 15, D - 1, 11, 18, D - 1, (x, y) => stained[(x + y) % 4]);
+    g.box(7, 1, D, 12, 1, D + 1, PAL.stone);
+    const offset = new THREE.Vector3((-W / 2) * 0.25, 0, (-D / 2) * 0.25);
+    return {
+      main: g.toGeometry({ size: 0.25, anchor: "none" }),
+      glow: glow.toGeometry({ size: 0.25, anchor: "none", jitter: 0 }),
+      offset,
+    };
+  });
+}
+
+/** 2.5-unit clipped hedge segment (village wall), centred like a fence piece. Size 0.1. */
+export function hedge() {
+  return memo("hedge", () => {
+    const g = new VoxelGrid();
+    g.box(0, 0, 0, 24, 11, 8, (x, y, z) => {
+      if (y === 11 && hash3(x, y, z, 9) > 0.7) return null;
+      const h = hash3(x, y, z, 2);
+      if (h > 0.97 && y > 4) return [0xff5d8f, 0xffffff, 0xffd166][Math.floor(hash3(z, x, y) * 3)];
+      return PAL.leaf[Math.floor(h * 4)];
+    });
+    return g.toGeometry({ size: 0.1 });
+  });
+}
+
+/** Village gate: stone pillars with lanterns and a timber beam carrying a sign. Spans x, size 0.1. */
+export function gateArch() {
+  return memo("gate-arch", () => {
+    const g = new VoxelGrid();
+    const glow = new VoxelGrid();
+    for (const x0 of [-24, 19]) {
+      g.box(x0, 0, -2, x0 + 4, 30, 2, (x, y, z) => (y % 6 === 0 ? PAL.stoneDark : hash3(x, y, z, 5) > 0.5 ? PAL.stone : 0x9e9a93));
+      g.box(x0 - 1, 31, -3, x0 + 5, 31, 3, PAL.stoneDark);
+      glow.box(x0 + 1, 32, -1, x0 + 3, 34, 1, PAL.glass);
+      g.box(x0 + 1, 35, -1, x0 + 3, 35, 1, 0x3a3a3a);
+    }
+    g.box(-26, 27, -1, 26, 29, 1, PAL.woodDark);
+    g.box(-13, 30, 0, 13, 38, 0, (x, y) => (y === 30 || y === 38 || x === -13 || x === 13 ? PAL.woodDark : hash3(x, y, 0) > 0.5 ? PAL.wood : PAL.woodLight));
+    return {
+      main: g.toGeometry({ size: 0.1, anchor: "none" }),
+      glow: glow.toGeometry({ size: 0.1, anchor: "none", jitter: 0 }),
+    };
+  });
+}
+
+/** Plank jetty on posts, `length` units along +x and 2 units wide, deck at y = 0.3. Size 0.1. */
+export function dock(length: number) {
+  return memo(`dock-${length}`, () => {
+    const g = new VoxelGrid();
+    const L = Math.round(length * 10);
+    g.box(0, 2, 0, L - 1, 2, 19, (x, _y, z) => (x % 5 === 4 ? null : hash3(x, 2, z) > 0.5 ? PAL.woodLight : PAL.wood));
+    for (let x = 0; x < L; x += 16) for (const z of [0, 18]) g.box(x, -4, z, x + 1, 6, z + 1, PAL.woodDark);
+    g.box(L - 4, 3, 2, L - 2, 5, 4, PAL.woodDark); // mooring bollard
+    return g.toGeometry({ size: 0.1, anchor: "none" });
+  });
+}
+
+/** Little wooden rowboat with oars, bow towards +x. Size 0.1. */
+export function rowboat() {
+  return memo("rowboat", () => {
+    const g = new VoxelGrid();
+    for (let x = 0; x < 28; x++) {
+      const half = Math.round(6 * Math.sin((Math.min(x, 27) / 27) * Math.PI * 0.9 + 0.15));
+      for (let z = -half; z <= half; z++) {
+        g.set(x, 0, z, PAL.woodDark);
+        if (Math.abs(z) === half) g.box(x, 1, z, x, 4, z, x % 6 === 0 ? PAL.woodDark : 0x2f6fa8);
+      }
+    }
+    g.box(8, 3, -5, 9, 3, 5, PAL.woodLight);
+    g.box(17, 3, -4, 18, 3, 4, PAL.woodLight);
+    for (const z of [-9, 9]) g.box(4, 4, z, 20, 4, z, PAL.wood);
+    return g.toGeometry({ size: 0.1 });
   });
 }
 
