@@ -8,9 +8,9 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
-import { FARMS, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, WALKWAYS, TOWN_SQUARE, VEG_GARDEN, WATERS, WHEAT, WORLD_HALF, isBlocked, isDirt, isWild } from "@/game/world";
+import { DOCK, FARMS, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, WALKWAYS, TOWN_SQUARE, VEG_GARDEN, WATERS, WHEAT, WORLD_HALF, isBlocked, isDirt, isWild } from "@/game/world";
 import { useGame } from "@/game/store";
-import { tree } from "@/three/models";
+import { memo, tree } from "@/three/models";
 import { VoxelGrid, rng } from "@/three/voxel";
 import { DIRT_PALETTE, GRASS_PALETTE, pavingTexture, pixelTexture, voxelMaterial } from "@/three/shared";
 import { BakedInstances, type Placement } from "./Assets3D";
@@ -115,47 +115,149 @@ export function Terrain() {
   );
 }
 
-/** Round pond / lake: water disc, sandy shore, stone rim and lily pads. */
+/** Disc made of 0.5-unit scanline rows, so its rim is stepped like everything else in the voxel world. */
+function steppedDisc(cx: number, cz: number, r: number, y: number) {
+  const STEP = 0.5;
+  const rows: THREE.BufferGeometry[] = [];
+  for (let z0 = -Math.ceil(r / STEP) * STEP; z0 < r; z0 += STEP) {
+    const zc = z0 + STEP / 2;
+    if (Math.abs(zc) >= r) continue;
+    const hw = Math.floor(Math.sqrt(r * r - zc * zc) / STEP) * STEP;
+    if (hw <= 0) continue;
+    rows.push(rect(cx - hw, cz + z0, cx + hw, cz + z0 + STEP, y));
+  }
+  return mergeGeometries(rows)!;
+}
+
+const WATER = [["#3f8fd2", 6], ["#4a9be0", 4], ["#357fc0", 3], ["#6bb4ec", 1]] as [string, number][];
+const DEEP = [["#2a6db3", 6], ["#2f78bb", 4], ["#245f9e", 3], ["#3a86c9", 1]] as [string, number][];
+const SAND = [["#e3cf98", 6], ["#d8c189", 4], ["#ead8a6", 3], ["#cbb27a", 1]] as [string, number][];
+const WET_SAND = [["#b9a06c", 6], ["#a88f5d", 4], ["#c4ad7a", 2]] as [string, number][];
+
+/** Lily pad (with a pink flower on some). Size 0.1. */
+function lilyPad(flower: boolean) {
+  return memo(`lily-${flower}`, () => {
+    const g = new VoxelGrid();
+    for (let x = -4; x <= 4; x++)
+      for (let z = -4; z <= 4; z++) {
+        if (x * x + z * z > 18 || (x > 0 && Math.abs(z) <= x / 3)) continue; // round, with the notch
+        g.set(x, 0, z, (x + z) % 3 === 0 ? 0x3f8a32 : 0x4f9d3a);
+      }
+    if (flower) {
+      g.box(-1, 1, -1, 1, 1, 1, 0xff8fb1);
+      g.set(0, 2, 0, 0xffe08a);
+    }
+    return g.toGeometry({ size: 0.1, anchor: "none" });
+  });
+}
+
+/** Cattails: a clump of reeds with brown heads. Size 0.1. */
+function reeds(seed: number) {
+  return memo(`reeds-${seed}`, () => {
+    const g = new VoxelGrid();
+    const rand = rng(seed + 300);
+    for (let i = 0; i < 6; i++) {
+      const x = Math.round((rand() - 0.5) * 6), z = Math.round((rand() - 0.5) * 6), h = 6 + Math.floor(rand() * 7);
+      g.box(x, 0, z, x, h, z, rand() > 0.5 ? 0x5f9a3a : 0x4c8a2e);
+      if (rand() > 0.35) g.box(x, h + 1, z, x, h + 3, z, 0x7a4a24);
+    }
+    return g.toGeometry({ size: 0.1, anchor: "none" });
+  });
+}
+
+/** Round pond / lake: stepped sandy shore, flowing pixel water with a deep middle, glints, lily pads, reeds. */
 function Water({ x, z, r, seed }: { x: number; z: number; r: number; seed: number }) {
+  const tex = useMemo(() => ({
+    water: pixelTexture(WATER, { seed: 11 + seed, speckle: ["#cfe9ff", 0.025] }),
+    deep: pixelTexture(DEEP, { seed: 13 + seed, speckle: ["#8fc4f0", 0.015] }),
+    sand: pixelTexture(SAND, { seed: 17 + seed }),
+    wet: pixelTexture(WET_SAND, { seed: 19 + seed }),
+  }), [seed]);
+  const geo = useMemo(() => ({
+    sand: steppedDisc(x, z, r + 1.6, 0.03),
+    wet: steppedDisc(x, z, r + 0.8, 0.034),
+    water: steppedDisc(x, z, r + 0.3, 0.05),
+    deep: steppedDisc(x, z, r * 0.62, 0.056),
+  }), [x, z, r]);
   const stones = useMemo(() => {
     const g = new VoxelGrid();
     const rand = rng(42 + seed);
-    for (let a = 0; a < Math.PI * 2; a += 0.6 / r) {
-      if (rand() < 0.3) continue;
-      const rr = (r + 0.3) * 10;
+    for (let a = 0; a < Math.PI * 2; a += 0.9 / r) {
+      if (rand() < 0.45) continue;
+      const rr = (r + 0.5 + rand() * 0.6) * 10;
       const sx = Math.round(Math.cos(a) * rr), sz = Math.round(Math.sin(a) * rr);
       g.box(sx, 0, sz, sx + 2, rand() > 0.6 ? 2 : 1, sz + 2, rand() > 0.5 ? 0x8a8580 : 0x9e9a93);
     }
     return g.toGeometry({ size: 0.1, anchor: "none" });
   }, [r, seed]);
-  const pads = useMemo(() => {
+  const { pads, clumps } = useMemo(() => {
     const rand = rng(9 + seed);
-    return Array.from({ length: Math.round(r * 0.8) }, () => {
-      const a = rand() * Math.PI * 2, d = r * (0.35 + rand() * 0.5);
-      return [Math.cos(a) * d, Math.sin(a) * d] as const;
+    const pads = Array.from({ length: Math.round(r * 0.9) }, () => {
+      const a = rand() * Math.PI * 2, d = r * (0.3 + rand() * 0.55);
+      return { p: [Math.cos(a) * d, Math.sin(a) * d] as const, rot: rand() * 6.28, flower: rand() < 0.35 };
     });
-  }, [r, seed]);
+    const clumps: { p: readonly [number, number]; v: number }[] = [];
+    for (let a = 0; a < Math.PI * 2; a += 2.2 / r) {
+      const d = r + 0.1 + rand() * 0.5, px = Math.cos(a) * d, pz = Math.sin(a) * d;
+      const wx = x + px, wz = z + pz;
+      const byDock = wx > DOCK[0] - 1.5 && wx < DOCK[2] + 1 && wz > DOCK[1] - 2 && wz < DOCK[3] + 2;
+      if (rand() < 0.45 || byDock || isDirt(wx, wz, 1.2)) continue;
+      clumps.push({ p: [px, pz], v: Math.floor(rand() * 3) });
+    }
+    return { pads, clumps };
+  }, [r, seed, x, z]);
+  // glints that twinkle on the surface
+  const glints = useRef<THREE.InstancedMesh>(null);
+  const glintData = useMemo(() => {
+    const rand = rng(77 + seed);
+    return Array.from({ length: Math.round(r * 2.5) }, () => {
+      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * r * 0.95;
+      return { p: new THREE.Vector3(x + Math.cos(a) * d, 0.07, z + Math.sin(a) * d), ph: rand() * 10, sp: 1 + rand() * 2 };
+    });
+  }, [r, seed, x, z]);
+  const glintGeo = useMemo(() => new THREE.PlaneGeometry(0.22, 0.08).rotateX(-Math.PI / 2), []);
+  const m = useMemo(() => new THREE.Matrix4(), []);
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  const sc = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ clock }, dt) => {
+    tex.water.offset.x -= dt * 0.03;
+    tex.water.offset.y += dt * 0.015;
+    tex.deep.offset.x += dt * 0.012;
+    const im = glints.current;
+    if (!im) return;
+    const t = clock.elapsedTime;
+    glintData.forEach((g, i) => {
+      const k = Math.max(0, Math.sin(t * g.sp + g.ph));
+      im.setMatrixAt(i, m.compose(g.p, q, sc.set(k, 1, k)));
+    });
+    im.instanceMatrix.needsUpdate = true;
+  });
   return (
-    <group position={[x, 0, z]}>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.03} receiveShadow>
-        <circleGeometry args={[r + 1.6, 48]} />
-        <meshLambertMaterial color="#e3cf98" />
+    <group>
+      <mesh geometry={geo.sand} receiveShadow>
+        <meshLambertMaterial map={tex.sand} polygonOffset polygonOffsetFactor={-1} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.05} receiveShadow>
-        <circleGeometry args={[r + 0.4, 48]} />
-        <meshLambertMaterial color="#3f8fd2" transparent opacity={0.9} />
+      <mesh geometry={geo.wet} receiveShadow>
+        <meshLambertMaterial map={tex.wet} polygonOffset polygonOffsetFactor={-2} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.055}>
-        <circleGeometry args={[r * 0.6, 40]} />
-        <meshLambertMaterial color="#2f78bb" transparent opacity={0.6} />
+      <mesh geometry={geo.water} receiveShadow>
+        <meshLambertMaterial map={tex.water} transparent opacity={0.95} polygonOffset polygonOffsetFactor={-3} />
       </mesh>
-      <mesh geometry={stones} material={voxelMaterial} castShadow receiveShadow />
-      {pads.map(([px, pz], i) => (
-        <mesh key={i} rotation-x={-Math.PI / 2} position={[px, 0.07, pz]}>
-          <circleGeometry args={[0.45, 6]} />
-          <meshLambertMaterial color="#4f9d3a" />
-        </mesh>
-      ))}
+      <mesh geometry={geo.deep}>
+        <meshLambertMaterial map={tex.deep} transparent opacity={0.8} polygonOffset polygonOffsetFactor={-4} />
+      </mesh>
+      <instancedMesh ref={glints} args={[glintGeo, undefined, glintData.length]} frustumCulled={false}>
+        <meshBasicMaterial color="#e8f6ff" transparent opacity={0.85} toneMapped={false} />
+      </instancedMesh>
+      <group position={[x, 0, z]}>
+        <mesh geometry={stones} material={voxelMaterial} castShadow receiveShadow />
+        {pads.map(({ p: [px, pz], rot, flower }, i) => (
+          <mesh key={i} geometry={lilyPad(flower)} material={voxelMaterial} position={[px, 0.07, pz]} rotation-y={rot} />
+        ))}
+        {clumps.map(({ p: [px, pz], v }, i) => (
+          <mesh key={`r${i}`} geometry={reeds(v)} material={voxelMaterial} position={[px, 0, pz]} castShadow />
+        ))}
+      </group>
     </group>
   );
 }
