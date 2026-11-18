@@ -5,6 +5,7 @@ import { Crop, Defense, PHASE_INFO, PHASE_SECONDS, type Phase, type Tool, useGam
 import { FARM_BY_ID, FARMS, type FarmId } from "@/game/world";
 import { type AssetName, previewUrl } from "@/three/assets";
 import { ICONS, PixelIcon } from "./PixelIcon";
+import { Logo } from "./StartScreen";
 
 /** Head-and-shoulders crop of the BlockImagine preview render, so portraits match the 3D model. */
 function Portrait({ name, size }: { name: AssetName; size: number }) {
@@ -13,13 +14,14 @@ function Portrait({ name, size }: { name: AssetName; size: number }) {
 
 export function Hud() {
   return (
-    <div className="hud">
+    <div className="hud hud--enter">
       <TopLeft />
       <PhaseBanner />
       <TopRight />
       <ActionsPanel />
       <RightPanel />
       <Hint />
+      <Crosshair />
       <WhispersBar />
     </div>
   );
@@ -30,7 +32,7 @@ function TopLeft() {
   const day = useGame((s) => s.day);
   return (
     <div className="hud-topleft">
-      <h1 className="logo">Hushfarm</h1>
+      <Logo size="sm" />
       <div className="pill">Season {season} | Day {day}</div>
     </div>
   );
@@ -77,9 +79,10 @@ function TopRight() {
           <div className="wallet__net">Zama · Sepolia Testnet</div>
         </div>
       </div>
-      <div className="seg">
+      <div className="seg" title="Press V to switch view">
         <button className={mode === "iso" ? "on" : ""} onClick={() => setMode("iso")}>Isometric</button>
-        <button className={mode === "free" ? "on" : ""} onClick={() => setMode("free")}>3rd-Person</button>
+        <button className={mode === "tps" ? "on" : ""} onClick={() => setMode("tps")}>3rd-Person</button>
+        <button className={mode === "fps" ? "on" : ""} onClick={() => setMode("fps")}>1st-Person</button>
       </div>
     </div>
   );
@@ -204,6 +207,25 @@ function RightPanel() {
 
 /* ------------------------------------------------------------- bottom */
 
+/** Centre crosshair + mouse-lock prompt for the GTA-style and first-person cameras. */
+function Crosshair() {
+  const mode = useGame((s) => s.cameraMode);
+  const hovered = useGame((s) => s.hovered);
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    const on = () => setLocked(!!document.pointerLockElement);
+    document.addEventListener("pointerlockchange", on);
+    return () => document.removeEventListener("pointerlockchange", on);
+  }, []);
+  if (mode === "iso") return null;
+  return (
+    <>
+      <div className={`crosshair ${hovered ? "crosshair--on" : ""}`} />
+      {!locked && <div className="lock-prompt">Click to look around · Esc to release · V switch view</div>}
+    </>
+  );
+}
+
 function Hint() {
   const phase = useGame((s) => s.phase);
   const tool = useGame((s) => s.tool);
@@ -211,7 +233,7 @@ function Hint() {
   return (
     <div className="hint">
       <b>{PHASE_INFO[phase].hint}</b>
-      <span>{live ? "Click a bed to walk there and act" : "Explore the village"} · WASD move · Shift run · Q/E or right-drag rotate · Scroll zoom</span>
+      <span>{live ? "Click a bed to walk there and act" : "Explore the village"} · WASD move · Shift run · V camera · Scroll zoom</span>
     </div>
   );
 }

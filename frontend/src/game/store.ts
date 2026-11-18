@@ -34,7 +34,8 @@ export interface Plot {
 }
 
 export type Tool = "plant" | "trap" | "steal";
-export type CameraMode = "iso" | "free";
+export type CameraMode = "iso" | "tps" | "fps";
+export const CAMERA_MODES: CameraMode[] = ["iso", "tps", "fps"];
 
 export interface Whisper {
   id: number;
@@ -49,6 +50,9 @@ export interface PendingAction {
 }
 
 interface GameState {
+  /** False while the title screen is up (camera orbits, clock stopped). */
+  started: boolean;
+  start: () => void;
   season: number;
   day: number;
   phase: Phase;
@@ -69,6 +73,8 @@ interface GameState {
   raidTarget: PendingAction | null;
 
   hovered: PendingAction | null;
+  /** Timestamp of the last plant / trap / raid (drives the tool swing animation). */
+  lastActionAt: number;
   /** Click on a plot = walk there, then run the tool action on arrival. */
   pendingAction: PendingAction | null;
   moveTarget: [number, number] | null;
@@ -82,6 +88,7 @@ interface GameState {
   skipPhase: () => void;
   togglePause: () => void;
   setCameraMode: (m: CameraMode) => void;
+  cycleCamera: () => void;
   setTool: (t: Tool | null) => void;
   setSeed: (c: Crop) => void;
   setDefense: (d: Defense) => void;
@@ -113,6 +120,8 @@ let whisperId = 0;
 const mkWhisper = (text: string, kind: Whisper["kind"] = "system"): Whisper => ({ id: ++whisperId, text, kind });
 
 export const useGame = create<GameState>((set, get) => ({
+  started: false,
+  start: () => set({ started: true, phaseEndsAt: Date.now() + PHASE_SECONDS * 1000 }),
   season: 7,
   day: 1,
   phase: "DAY",
@@ -131,6 +140,7 @@ export const useGame = create<GameState>((set, get) => ({
   raidTarget: null,
 
   hovered: null,
+  lastActionAt: 0,
   pendingAction: null,
   moveTarget: null,
   teleportTo: null,
@@ -144,6 +154,7 @@ export const useGame = create<GameState>((set, get) => ({
 
   tick: (now) => {
     const s = get();
+    if (!s.started) return;
     if (s.paused) {
       set({ phaseEndsAt: s.phaseEndsAt + 250 });
       return;
@@ -179,6 +190,7 @@ export const useGame = create<GameState>((set, get) => ({
 
   togglePause: () => set((s) => ({ paused: !s.paused })),
   setCameraMode: (cameraMode) => set({ cameraMode }),
+  cycleCamera: () => set((s) => ({ cameraMode: CAMERA_MODES[(CAMERA_MODES.indexOf(s.cameraMode) + 1) % CAMERA_MODES.length] })),
   setTool: (tool) => set({ tool }),
   setSeed: (seed) => set({ seed, tool: "plant" }),
   setDefense: (defense) => set({ defense, tool: "trap" }),
@@ -190,7 +202,7 @@ export const useGame = create<GameState>((set, get) => ({
 
   performAction: ({ farm, index }) => {
     const s = get();
-    set({ pendingAction: null });
+    set({ pendingAction: null, lastActionAt: Date.now() });
     if (s.tool === "plant" && s.phase === "DAY" && farm === "player") return mockPlant(index);
     if (s.tool === "trap" && s.phase === "DUSK" && farm === "player") return mockDefend(index);
     if (s.tool === "steal" && s.phase === "NIGHT" && farm !== "player") return mockRaid(farm, index);

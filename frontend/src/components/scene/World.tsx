@@ -8,6 +8,8 @@ import { DayNight } from "./DayNight";
 import { Farm } from "./Farm";
 import { Player } from "./Player";
 import { Terrain } from "./Terrain";
+import { Ambient } from "./Ambient";
+import { River } from "./River";
 import { Village } from "./Village";
 
 preloadAssets();
@@ -33,7 +35,9 @@ export default function World() {
         {FARMS.map((f) => (
           <Farm key={f.id} def={f} />
         ))}
+        <River />
         <Village />
+        <Ambient />
         <Player />
       </Suspense>
     </Canvas>

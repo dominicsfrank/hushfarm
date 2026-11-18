@@ -1,20 +1,28 @@
 "use client";
 /**
- * The player's farmer: WASD / click-to-move, simple AABB collisions, and the
- * follow camera (isometric or third-person free roam).
+ * The player's farmer: WASD / click-to-move, simple collisions, a tool in
+ * hand, and three cameras:
+ *  - iso: cozy isometric follow (default, best for reading the 4x4 boards)
+ *  - tps: GTA-style over-the-shoulder orbit with mouse look
+ *  - fps: first person with the tool as a view-model (great for night raids)
+ * In tps/fps a click locks the mouse; clicking then interacts with whatever
+ * bed is under the crosshair.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { useGame } from "@/game/store";
-import { FARMS, type Collider, farmColliders, VILLAGE_COLLIDERS, WORLD_HALF } from "@/game/world";
-import { runtime } from "@/three/shared";
+import { type Phase, useGame } from "@/game/store";
+import { FARMS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, RIVER_HALF_WIDTH, riverZ, VILLAGE_COLLIDERS, WORLD_HALF } from "@/game/world";
+import { handTool, type ToolKind } from "@/three/models";
+import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { AnimatedModel, type Motion } from "./Assets3D";
 
 const WALK = 5.2;
 const RUN = 8.5;
 const RADIUS = 0.45;
+const EYE = 1.72;
 const ISO_OFFSET = new THREE.Vector3(12.5, 11, 12.5);
+const UP = new THREE.Vector3(0, 1, 0);
 
 const COLLIDERS: Collider[] = [...FARMS.flatMap(farmColliders), ...VILLAGE_COLLIDERS];
 
@@ -33,44 +41,113 @@ function collide(p: THREE.Vector3) {
       }
     }
   }
+  // the river can only be crossed on a bridge
+  const dz = p.z - riverZ(p.x);
+  if (Math.abs(dz) < RIVER_HALF_WIDTH + 0.25 && !onBridge(p.x)) p.z = riverZ(p.x) + Math.sign(dz || 1) * (RIVER_HALF_WIDTH + 0.25);
   p.x = THREE.MathUtils.clamp(p.x, -WORLD_HALF, WORLD_HALF);
   p.z = THREE.MathUtils.clamp(p.z, -WORLD_HALF, WORLD_HALF);
 }
 
+export const PHASE_TOOL: Record<Phase, ToolKind> = { DAY: "can", DUSK: "hammer", NIGHT: "lantern", MORNING: "basket" };
+const SWING_TIME = 0.55;
+
+/** The tool in the farmer's hand; the lantern carries its own little light. */
+function HeldTool({ kind }: { kind: ToolKind }) {
+  const t = handTool(kind);
+  return (
+    <group rotation-x={kind === "hoe" || kind === "hammer" ? -0.5 : 0}>
+      <mesh geometry={t.main} material={voxelMaterial} castShadow />
+      {t.glow && <mesh geometry={t.glow} material={glowMaterial} />}
+      {kind === "lantern" && <pointLight position={[0, -0.22, 0]} color="#ffb04a" intensity={6} distance={7} decay={1.6} />}
+    </group>
+  );
+}
+
 export function Player() {
+  const phase = useGame((s) => s.phase);
+  const mode = useGame((s) => s.cameraMode);
+  const swingAt = useRef(-10);
+  const clock = useRef(0);
   const group = useRef<THREE.Group>(null);
+  const viewModel = useRef<THREE.Group>(null);
   const motion = useRef<Motion>({ speed: 0 });
   const keys = useRef(new Set<string>());
-  const yaw = useRef(Math.PI / 4); // free-roam camera yaw
+  const yaw = useRef(Math.PI / 4);
+  const pitch = useRef(0.35);
   const zoom = useRef(1);
   const heading = useRef(0);
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   const marker = useRef<THREE.Mesh>(null);
 
+  // sensible pitch whenever the view changes
   useEffect(() => {
+    pitch.current = mode === "fps" ? 0 : 0.35;
+    if (mode === "iso" && document.pointerLockElement) document.exitPointerLock();
+  }, [mode]);
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const raycaster = new THREE.Raycaster();
+    const locked = () => document.pointerLockElement === el;
+
+    /** Interact with the bed under the crosshair (tps / fps). */
+    const interact = () => {
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      raycaster.far = 40;
+      for (const hit of raycaster.intersectObjects(scene.children, true)) {
+        const plot = hit.object.userData.plot as { farm: FarmId; index: number; x: number; z: number } | undefined;
+        if (plot) {
+          useGame.getState().clickPlot(plot.farm, plot.index, [plot.x, plot.z]);
+          return;
+        }
+        if (hit.object.userData.ground) return;
+      }
+    };
+
     const down = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
-      keys.current.add(e.key.toLowerCase());
+      const key = e.key.toLowerCase();
+      if (key === "v" && !e.repeat) useGame.getState().cycleCamera();
+      keys.current.add(key);
     };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
     const wheel = (e: WheelEvent) => {
       zoom.current = THREE.MathUtils.clamp(zoom.current * (1 + e.deltaY * 0.001), 0.45, 1.8);
     };
     let dragging = false;
-    let lastX = 0;
+    let lastX = 0, lastY = 0;
     const pd = (e: PointerEvent) => {
-      if (e.button === 2) { dragging = true; lastX = e.clientX; }
+      const m = useGame.getState().cameraMode;
+      if (m !== "iso" && e.button === 0) {
+        if (locked()) interact();
+        else el.requestPointerLock?.();
+        return;
+      }
+      if (e.button === 2) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      }
+    };
+    const look = (dx: number, dy: number) => {
+      const m = useGame.getState().cameraMode;
+      yaw.current -= dx * 0.0035;
+      if (m === "fps") pitch.current = THREE.MathUtils.clamp(pitch.current - dy * 0.003, -1.2, 1.2);
+      else pitch.current = THREE.MathUtils.clamp(pitch.current + dy * 0.003, -0.15, 1.2);
     };
     const pm = (e: PointerEvent) => {
-      if (!dragging) return;
-      yaw.current -= (e.clientX - lastX) * 0.008;
-      lastX = e.clientX;
+      if (locked()) look(e.movementX, e.movementY);
+      else if (dragging) {
+        look((e.clientX - lastX) * 2.2, (e.clientY - lastY) * 2.2);
+        lastX = e.clientX;
+        lastY = e.clientY;
+      }
     };
     const pu = () => (dragging = false);
     const ctx = (e: Event) => e.preventDefault();
     const blur = () => keys.current.clear();
-    const el = gl.domElement;
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
@@ -89,17 +166,57 @@ export function Player() {
       window.removeEventListener("pointerup", pu);
       el.removeEventListener("contextmenu", ctx);
     };
-  }, [gl]);
+  }, [gl, camera, scene]);
 
-  const tmp = useMemo(() => ({ dir: new THREE.Vector3(), desired: new THREE.Vector3(), look: new THREE.Vector3() }), []);
+  const tmp = useMemo(() => ({ dir: new THREE.Vector3(), desired: new THREE.Vector3(), look: new THREE.Vector3(), fwd: new THREE.Vector3() }), []);
+  // crosshair hover (tps / fps): cheap raycast against the beds only, a few times per second
+  const aim = useMemo(() => ({ ray: new THREE.Raycaster(), beds: [] as THREE.Object3D[], next: 0, refresh: 0 }), []);
+  const updateAim = (now: number) => {
+    if (now < aim.next) return;
+    aim.next = now + 0.1;
+    if (now > aim.refresh) {
+      aim.refresh = now + 3;
+      aim.beds = [];
+      scene.traverse((o) => o.userData.plot && aim.beds.push(o));
+    }
+    aim.ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+    aim.ray.far = 40;
+    const hit = aim.ray.intersectObjects(aim.beds, false)[0];
+    const plot = hit?.object.userData.plot as { farm: FarmId; index: number } | undefined;
+    const cur = useGame.getState().hovered;
+    if (plot?.farm !== cur?.farm || plot?.index !== cur?.index) useGame.getState().setHovered(plot ? { farm: plot.farm, index: plot.index } : null);
+  };
   const lookAt = useRef(new THREE.Vector3().copy(runtime.player));
+
+  // swing the tool arm whenever an action is performed
+  useEffect(() => {
+    let last = useGame.getState().lastActionAt;
+    return useGame.subscribe((st) => {
+      if (st.lastActionAt !== last) {
+        last = st.lastActionAt;
+        swingAt.current = clock.current;
+      }
+    });
+  }, []);
+  const swing = () => {
+    const k = (clock.current - swingAt.current) / SWING_TIME;
+    return k < 0 || k > 1 ? 0 : Math.sin(k * Math.PI);
+  };
+  const afterAnimate = (model: THREE.Object3D) => {
+    const s = swing();
+    if (!s) return;
+    const arm = model.getObjectByName("arm_upper_right_bone");
+    if (arm) arm.rotation.x = -s * 2.2; // raise and strike
+  };
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
+    clock.current = state.clock.elapsedTime;
     const g = group.current;
     if (!g) return;
     const s = useGame.getState();
     const pos = runtime.player;
+    const m = s.cameraMode;
 
     if (s.teleportTo) {
       pos.set(s.teleportTo[0], 0, s.teleportTo[1]);
@@ -112,10 +229,10 @@ export function Player() {
     const iz = (k.has("s") || k.has("arrowdown") ? 1 : 0) - (k.has("w") || k.has("arrowup") ? 1 : 0);
     if (k.has("q")) yaw.current += dt * 1.8;
     if (k.has("e")) yaw.current -= dt * 1.8;
-    const camYaw = s.cameraMode === "iso" ? Math.PI / 4 : yaw.current;
+    const camYaw = m === "iso" ? Math.PI / 4 : yaw.current;
     const dir = tmp.dir.set(0, 0, 0);
     if (ix || iz) {
-      dir.set(ix, 0, iz).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), camYaw);
+      dir.set(ix, 0, iz).normalize().applyAxisAngle(UP, camYaw);
       if (s.moveTarget) useGame.setState({ moveTarget: null, pendingAction: null });
     } else if (s.moveTarget) {
       dir.set(s.moveTarget[0] - pos.x, 0, s.moveTarget[1] - pos.z);
@@ -133,16 +250,17 @@ export function Player() {
     const speed = dir.lengthSq() > 0 ? (running ? RUN : WALK) : 0;
     pos.addScaledVector(dir, speed * dt);
     collide(pos);
+    pos.y = groundHeight(pos.x, pos.z);
     motion.current.speed = speed === 0 ? 0 : running ? 1.7 : 1.1;
 
-    if (speed > 0) {
-      const target = Math.atan2(dir.x, dir.z);
-      let diff = target - heading.current;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      heading.current += diff * Math.min(1, dt * 12);
-    }
+    // face where we walk (fps: always face where we look)
+    const targetHeading = m === "fps" ? camYaw + Math.PI : speed > 0 ? Math.atan2(dir.x, dir.z) : heading.current;
+    let diff = targetHeading - heading.current;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    heading.current += diff * Math.min(1, dt * 12);
     g.position.copy(pos);
     g.rotation.y = heading.current;
+    g.visible = m !== "fps";
 
     // click marker
     if (marker.current) {
@@ -153,26 +271,68 @@ export function Player() {
       }
     }
 
-    // camera follow
-    const desired = tmp.desired;
-    if (s.cameraMode === "iso") {
-      desired.copy(pos).addScaledVector(ISO_OFFSET, zoom.current);
-    } else {
-      const dist = 7.5 * zoom.current;
-      desired.set(pos.x + Math.sin(camYaw) * dist, pos.y + 3.6 * zoom.current + 0.6, pos.z + Math.cos(camYaw) * dist);
+    // title screen: slow cinematic orbit around the homestead
+    if (!s.started) {
+      const a = state.clock.elapsedTime * 0.06 + 0.6;
+      camera.position.set(Math.cos(a) * 30, 13 + Math.sin(a * 2) * 2, Math.sin(a) * 30);
+      lookAt.current.set(0, 1.5, -2);
+      camera.lookAt(lookAt.current);
+      return;
     }
-    const ck = 1 - Math.exp(-dt * 5);
-    camera.position.lerp(desired, ck);
-    if (s.cameraMode === "iso") tmp.look.set(pos.x + 1.4 * zoom.current, pos.y, pos.z + 1.4 * zoom.current);
-    else tmp.look.set(pos.x, pos.y + 1.5, pos.z);
-    lookAt.current.lerp(tmp.look, ck);
+
+    const ck = 1 - Math.exp(-dt * (m === "iso" ? 5 : 12));
+    const desired = tmp.desired;
+    if (m === "iso") {
+      desired.copy(pos).addScaledVector(ISO_OFFSET, zoom.current);
+      tmp.look.set(pos.x + 1.4 * zoom.current, pos.y, pos.z + 1.4 * zoom.current);
+    } else if (m === "tps") {
+      // GTA-style: orbit behind the shoulder
+      const d = 6 * zoom.current;
+      const p = pitch.current;
+      desired.set(pos.x + Math.sin(camYaw) * Math.cos(p) * d, pos.y + 1.7 + Math.sin(p) * d, pos.z + Math.cos(camYaw) * Math.cos(p) * d);
+      tmp.look.set(pos.x - Math.cos(camYaw) * 0.6, pos.y + 1.6, pos.z + Math.sin(camYaw) * 0.6); // slight shoulder offset
+    } else {
+      const bob = speed > 0 ? Math.sin(state.clock.elapsedTime * (running ? 14 : 10)) * 0.05 : 0;
+      desired.set(pos.x, pos.y + EYE + bob, pos.z);
+      const f = tmp.fwd.set(-Math.sin(camYaw) * Math.cos(pitch.current), Math.sin(pitch.current), -Math.cos(camYaw) * Math.cos(pitch.current));
+      tmp.look.copy(desired).add(f);
+    }
+    if (m === "fps") {
+      camera.position.copy(desired);
+      lookAt.current.copy(tmp.look);
+    } else {
+      camera.position.lerp(desired, ck);
+      lookAt.current.lerp(tmp.look, ck);
+    }
     camera.lookAt(lookAt.current);
+    if (m !== "iso") updateAim(state.clock.elapsedTime);
+
+    // first-person view-model: the tool floats bottom-right, bobbing and swinging
+    const vm = viewModel.current;
+    if (vm) {
+      vm.visible = m === "fps";
+      if (m === "fps") {
+        vm.position.copy(camera.position);
+        vm.quaternion.copy(camera.quaternion);
+        const sw = swing();
+        const sway = speed > 0 ? Math.sin(state.clock.elapsedTime * 10) * 0.02 : 0;
+        const tool = vm.children[0];
+        const hang = PHASE_TOOL[s.phase] === "lantern" || PHASE_TOOL[s.phase] === "basket" ? 0.3 : 0; // hanging tools sit lower
+        tool.position.set(0.34 + sway, -0.36 + hang + Math.abs(sway) - sw * 0.1, -0.75);
+        tool.rotation.set(-0.15 - sw * 1.4, Math.PI + 0.25, 0);
+      }
+    }
   });
 
   return (
     <>
       <group ref={group}>
-        <AnimatedModel name="farmer" motion={motion} />
+        <AnimatedModel name="farmer" motion={motion} hold={<HeldTool kind={PHASE_TOOL[phase]} />} afterAnimate={afterAnimate} />
+      </group>
+      <group ref={viewModel} visible={false}>
+        <group scale={1.3}>
+          <HeldTool kind={PHASE_TOOL[phase]} />
+        </group>
       </group>
       <mesh ref={marker} rotation-x={-Math.PI / 2} visible={false}>
         <ringGeometry args={[0.28, 0.4, 20]} />

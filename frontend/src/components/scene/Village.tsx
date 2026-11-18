@@ -9,8 +9,8 @@ import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { useGame } from "@/game/store";
-import { FARM_BY_ID, FARMS, type FarmId, GARDEN, HOUSE_OFFSET, ORCHARD, PASTURE, POND, TOWN_SQUARE } from "@/game/world";
-import { barrel, lanternPost, signboard, stall } from "@/three/models";
+import { FARM_BY_ID, FARMS, type FarmId, GARDEN, groundHeight, HOUSE_OFFSET, ORCHARD, PADDOCK, PASTURE, POND, SHOPS, TOWN_SQUARE, VEG_GARDEN, WHEAT } from "@/game/world";
+import { barrel, bench, lanternPost, planter, shop, signboard, signpost, stall } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { rng } from "@/three/voxel";
 import { AnimatedModel, Baked, BakedInstances, type Motion, type Placement, Wanderer } from "./Assets3D";
@@ -26,10 +26,16 @@ export function Village() {
       <Pasture />
       <Orchard />
       <Garden />
+      <HomesteadLife />
       <PondLife />
       <AnimatedModel name="windmill" position={[-35.5, 0, -37]} rotation-y={0.5} />
+      <mesh geometry={signpost()} material={voxelMaterial} position={[2.6, 0, 12.4]} rotation-y={0.3} castShadow />
+      <mesh geometry={signpost()} material={voxelMaterial} position={[2.4, 0, -14]} rotation-y={-0.4} castShadow />
       <Lanterns />
       <Neighbours />
+      <Stroller name="farmer-woman" seed={3} route={[[24, 17], [7, 6], [1.8, 0.5], [1.8, -14], [1.8, 0.5], [7, 6]]} />
+      <Stroller name="beekeeper" seed={4} route={[[25, -27], [25, -2], [17, -1.2], [25, -2]]} />
+      <Stroller name="shepherd" seed={5} route={[[-14, -1.5], [-28, -1.5], [-28, 14], [-28, -1.5]]} />
     </>
   );
 }
@@ -62,9 +68,144 @@ function TownSquare() {
       <Baked name="wheelbarrow" position={[TX + 8.6, 0, TZ - 3]} rotation-y={2.2} />
       <mesh geometry={barrel()} material={voxelMaterial} position={[TX - 6.5, 0, TZ + 2.5]} castShadow />
       <mesh geometry={barrel()} material={voxelMaterial} position={[TX - 7.2, 0, TZ + 3.4]} castShadow />
+      {SHOPS.map((s) => <Shop key={s.name} {...s} />)}
+      {[[TX - 8.6, TZ + 5.4, 2.2], [TX + 5.6, TZ - 8.4, -0.6], [TX + 9, TZ + 6.6, 3.9]].map(([x, z, r], i) => (
+        <mesh key={i} geometry={bench()} material={voxelMaterial} position={[x, 0, z]} rotation-y={r} castShadow receiveShadow />
+      ))}
+      {[[TX - 4, TZ - 10.2, 0], [TX + 10.2, TZ + 3, Math.PI / 2], [TX - 10, TZ - 4, Math.PI / 2], [TX + 3.5, TZ + 10.2, 0]].map(([x, z, r], i) => (
+        <mesh key={`p${i}`} geometry={planter(i)} material={voxelMaterial} position={[x, 0, z]} rotation-y={r} castShadow receiveShadow />
+      ))}
+      <Bunting from={[TX - 9, 3.4, TZ - 2]} to={[TX + 4, 3.4, TZ + 9.5]} />
+      <Bunting from={[TX - 9, 3.4, TZ - 2]} to={[TX + 6, 3.2, TZ - 9]} />
       <Wanderer name="farmer-woman" area={[TX - 6, TZ - 6, TX + 6, TZ + 6]} speed={1.2} seed={41} pause={[2, 6]} />
       <Wanderer name="hen" area={[TX + 3, TZ + 2, TX + 8, TZ + 7]} speed={0.7} seed={42} />
     </group>
+  );
+}
+
+function Shop({ name, pos, rotY, wall, roof, awning }: (typeof SHOPS)[number]) {
+  const m = shop(wall, roof, awning);
+  return (
+    <group position={[pos[0], 0, pos[1]]} rotation-y={rotY}>
+      <group position={m.offset}>
+        <mesh geometry={m.main} material={voxelMaterial} castShadow receiveShadow />
+        <mesh geometry={m.glow} material={glowMaterial} />
+      </group>
+      <Html transform position={[0, 2.3, 2.62]} distanceFactor={4.2} zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
+        <div className="shop-sign">{name}</div>
+      </Html>
+    </group>
+  );
+}
+
+const BUNTING = ["#e63946", "#ffd166", "#06d6a0", "#118ab2", "#f78fb3", "#ffffff"];
+
+/** String of little pennant flags sagging between two lantern posts. */
+function Bunting({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
+  const flags = useMemo(() => {
+    const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+    const n = Math.floor(a.distanceTo(b) / 0.7);
+    return Array.from({ length: n }, (_, i) => {
+      const t = (i + 0.5) / n;
+      const p = a.clone().lerp(b, t);
+      p.y -= Math.sin(t * Math.PI) * 0.9;
+      return { p, c: BUNTING[i % BUNTING.length] };
+    });
+  }, [from, to]);
+  const rotY = Math.atan2(to[0] - from[0], to[2] - from[2]) + Math.PI / 2;
+  const tri = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([-0.22, 0, 0, 0.22, 0, 0, 0, -0.42, 0], 3));
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  return (
+    <group>
+      {flags.map(({ p, c }, i) => (
+        <mesh key={i} geometry={tri} position={p} rotation-y={rotY}>
+          <meshLambertMaterial color={c} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Villager walking a fixed loop of waypoints along the village roads. */
+function Stroller({ name, route, seed }: { name: "farmer-woman" | "beekeeper" | "shepherd"; route: [number, number][]; seed: number }) {
+  const group = useRef<THREE.Group>(null);
+  const motion = useRef<Motion>({ speed: 1 });
+  const state = useRef({ i: seed % route.length, x: route[seed % route.length][0], z: route[seed % route.length][1], wait: 0 });
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
+    const g = group.current;
+    if (!g) return;
+    const s = state.current;
+    if (s.wait > 0) {
+      s.wait -= dt;
+      motion.current.speed = 0;
+      return;
+    }
+    const [tx, tz] = route[s.i];
+    const dx = tx - s.x, dz = tz - s.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.1) {
+      s.i = (s.i + 1) % route.length;
+      if (s.i === 0) s.wait = 3;
+      return;
+    }
+    const step = Math.min(d, 1.6 * dt);
+    s.x += (dx / d) * step;
+    s.z += (dz / d) * step;
+    motion.current.speed = 1;
+    g.position.set(s.x, groundHeight(s.x, s.z), s.z);
+    let diff = Math.atan2(dx, dz) - g.rotation.y;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    g.rotation.y += diff * Math.min(1, dt * 8);
+  });
+  return (
+    <group ref={group}>
+      <AnimatedModel name={name} motion={motion} />
+    </group>
+  );
+}
+
+/* ------------------------------------------------- busy homestead edges */
+
+/** Livestock paddock, wheat field and kitchen garden around the player's farm, with farmhands at work. */
+function HomesteadLife() {
+  const [px0, pz0, px1, pz1] = PADDOCK;
+  const paddockFence = useMemo(() => fenceRect(px0, pz0, px1, pz1, 1.6), [px0, pz0, px1, pz1]);
+  const inner: [number, number, number, number] = [px0 + 1.2, pz0 + 1.2, px1 - 1.2, pz1 - 1.2];
+  const [vx0, vz0, vx1, vz1] = VEG_GARDEN;
+  const beds = useMemo(() => {
+    const out: Placement[] = [];
+    for (let x = vx0 + 1.6; x < vx1 - 1; x += 3) for (let z = vz0 + 1.2; z < vz1 - 1; z += 2.2) out.push([x, z, 0]);
+    return out;
+  }, [vx0, vz0, vx1, vz1]);
+  const [wx0, wz0, wx1, wz1] = WHEAT;
+  return (
+    <>
+      <BakedInstances name="fence" placements={paddockFence} />
+      <Wanderer name="cow" area={inner} speed={0.6} seed={201} />
+      <Wanderer name="cow" area={inner} speed={0.6} seed={202} />
+      <Wanderer name="pig" area={inner} speed={0.8} seed={203} />
+      <Wanderer name="pig" area={inner} speed={0.8} seed={204} />
+      <Wanderer name="horse" area={inner} speed={1} seed={205} />
+      <Wanderer name="sheep" area={inner} speed={0.6} seed={206} />
+      <Baked name="water-trough" position={[px0 + 2.6, 0, pz1 - 1.6]} />
+      <BakedInstances name="hay-bale" placements={[[px1 - 2, pz0 + 1.8, 0.2], [px1 - 3.4, pz0 + 1.6, -0.3], [px1 - 2.6, pz0 + 2.9, 1.2]]} />
+
+      <BakedInstances name="vegetable-bed" placements={beds} />
+      <AnimatedModel name="gardener" position={[vx1 - 0.6, 0, vz0 + 2.2]} rotation-y={-Math.PI / 2} phase={0.4} />
+      <Wanderer name="farmer-woman" area={[vx0, vz0 - 1.4, vx1, vz0]} speed={0.9} seed={207} pause={[2, 5]} />
+      <Wanderer name="hen" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.7} seed={208} />
+      <Wanderer name="hen" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.7} seed={209} />
+
+      <AnimatedModel name="tractor" position={[(wx0 + wx1) / 2, 0, wz0 - 1.1]} rotation-y={Math.PI / 2} />
+      <Wanderer name="grandpa" area={[wx0, wz1, wx1, wz1 + 1.5]} speed={0.8} seed={210} pause={[2, 6]} />
+      <BakedInstances name="hay-bale" placements={[[wx0 + 1, wz1 + 1.4, 0.1], [wx0 + 2.6, wz1 + 1.5, -0.2]]} />
+      <Baked name="wheelbarrow" position={[wx0 - 0.8, 0, wz0 + 2]} rotation-y={0.5} />
+    </>
   );
 }
 
@@ -190,6 +331,7 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
   const motion = useRef<Motion>({ speed: 0 });
   const pos = useRef(new THREE.Vector3(def.center[0], 0, def.center[1] + 3));
   const target = useRef<[number, number]>(pickTarget(id, rand));
+  const queue = useRef<[number, number][]>([]);
   const wait = useRef(0);
   const lastPhase = useRef(useGame.getState().phase);
   const phase = useGame((s) => s.phase);
@@ -202,7 +344,16 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
     const current = useGame.getState().phase;
     if (current !== lastPhase.current) {
       lastPhase.current = current;
-      target.current = pickTarget(id, rand);
+      const dest = pickTarget(id, rand);
+      // long trips follow the roads: farm gate -> crossroads -> destination
+      const [cx, cz] = def.center;
+      const far = Math.hypot(dest[0] - p.x, dest[1] - p.z) > 20;
+      const gate: [number, number] = [cx, cz + 11.5];
+      const viaCrossroads = id === "hilde" || id === "gottlieb"; // north/west of the river: use the main bridge
+      const goingHome = Math.hypot(dest[0] - cx, dest[1] - cz) < 15;
+      const road: [number, number][] = viaCrossroads ? [gate, [1.5, -0.5]] : [gate];
+      queue.current = !far ? [dest] : goingHome ? [...road.reverse(), dest] : [...road, dest];
+      target.current = queue.current.shift()!;
       wait.current = rand() * 1.5;
     }
     const dx = target.current[0] - p.x, dz = target.current[1] - p.z;
@@ -211,9 +362,13 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
       wait.current -= dt;
       motion.current.speed = 0;
     } else if (d < 0.2) {
-      wait.current = 1 + rand() * 3;
-      target.current = pickTarget(id, rand);
-      motion.current.speed = 0;
+      if (queue.current.length) {
+        target.current = queue.current.shift()!;
+      } else {
+        wait.current = 1 + rand() * 3;
+        target.current = pickTarget(id, rand);
+        motion.current.speed = 0;
+      }
     } else {
       const far = d > 15;
       const v = far ? 7 : 2.2;
@@ -224,6 +379,7 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       g.rotation.y += diff * Math.min(1, dt * 8);
     }
+    p.y = groundHeight(p.x, p.z);
     g.position.copy(p);
   });
 

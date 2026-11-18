@@ -51,7 +51,7 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
     document.body.style.cursor = "";
   };
   const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6) return;
+    if (e.delta > 6 || useGame.getState().cameraMode !== "iso") return; // tps/fps interact via crosshair
     e.stopPropagation();
     useGame.getState().clickPlot(farm, index, [x, z]);
   };
@@ -73,6 +73,7 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
         material={voxelMaterial}
         receiveShadow
         castShadow
+        userData={{ plot: { farm, index, x, z } }}
         onPointerOver={onOver}
         onPointerOut={onOut}
         onClick={onClick}

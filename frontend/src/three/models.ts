@@ -258,3 +258,211 @@ export function barrel() {
   });
 }
 
+
+/* --------------------------------------------------------- village extras */
+
+/**
+ * Timber-framed village shop with a striped awning over the front (+z).
+ * Size 0.25 => 6 x 4.75 units. Windows go on the glow grid so they light up at night.
+ */
+export function shop(wall: number, roof: number, awning: number) {
+  return memo(`shop-${wall}-${roof}-${awning}`, () => {
+    const g = new VoxelGrid();
+    const glow = new VoxelGrid();
+    const W = 24, D = 19, H = 11;
+    g.box(0, 0, 0, W - 1, 1, D - 1, (x, y, z) => (hash3(x, y, z, 2) > 0.5 ? PAL.stone : PAL.stoneDark));
+    for (let y = 2; y <= H; y++)
+      for (let x = 0; x < W; x++)
+        for (let z = 0; z < D; z++) {
+          if (x > 0 && x < W - 1 && z > 0 && z < D - 1) continue;
+          const beam = x % 6 === 0 || z % 6 === 0 || y === 7 || y === H || x === W - 1 || z === D - 1;
+          g.set(x, y, z, beam ? PAL.woodDark : shade(wall, 0.94 + hash3(x, y, z) * 0.08));
+        }
+    // door + shop windows (front)
+    g.box(10, 2, D - 1, 13, 7, D - 1, (x, y) => (x === 13 && y === 5 ? PAL.gold : shade(PAL.wood, 0.85)));
+    for (const x0 of [2, 15]) {
+      g.box(x0, 3, D - 1, x0 + 6, 6, D - 1, PAL.woodDark);
+      glow.box(x0 + 1, 4, D - 1, x0 + 5, 6, D - 1, (x) => (x === x0 + 3 ? shade(PAL.glass, 0.8) : PAL.glass));
+      for (let x = x0 + 1; x <= x0 + 5; x++) for (let y = 4; y <= 6; y++) g.remove(x, y, D - 1);
+    }
+    // upper windows on the sides
+    for (const x of [0, W - 1]) {
+      glow.box(x, 8, 7, x, 9, 10, PAL.glass);
+      for (let z = 7; z <= 10; z++) for (let y = 8; y <= 9; y++) g.remove(x, y, z);
+    }
+    // striped awning sloping out over the shop front
+    for (let k = 0; k < 4; k++)
+      g.box(1, 9 - k, D + k, W - 2, 9 - k, D + k, (x) => (Math.floor(x / 2) % 2 ? awning : PAL.white));
+    // sign board above the door
+    g.box(8, 8, D, 15, 9, D, PAL.wood);
+    // gable roof along x
+    for (let k = 0; k <= Math.ceil(D / 2) + 1; k++) {
+      const y = H + 1 + k, z0 = -1 + k, z1 = D - k;
+      if (z0 > z1) break;
+      for (let x = -1; x <= W; x++) {
+        const c = (x + k) % 3 === 0 ? shade(roof, 0.8) : roof;
+        g.set(x, y, z0, c);
+        g.set(x, y, z1, c);
+        if (z1 - z0 <= 1) for (let z = z0; z <= z1; z++) g.set(x, y, z, shade(roof, 0.7));
+      }
+      for (let z = z0 + 1; z < z1; z++) {
+        g.set(0, y, z, wall);
+        g.set(W - 1, y, z, wall);
+      }
+    }
+    g.box(18, H + 1, 4, 19, H + 11, 5, (x, y, z) => (hash3(x, y, z, 6) > 0.4 ? PAL.stone : PAL.stoneDark));
+    const offset = new THREE.Vector3((-W / 2) * 0.25, 0, (-D / 2) * 0.25);
+    return {
+      main: g.toGeometry({ size: 0.25, anchor: "none" }),
+      glow: glow.toGeometry({ size: 0.25, anchor: "none", jitter: 0 }),
+      offset,
+      /** Chimney top in local coordinates (for smoke). */
+      chimney: new THREE.Vector3(18.5 * 0.25, (H + 12) * 0.25, 4.5 * 0.25).add(offset),
+    };
+  });
+}
+
+/** Arched plank bridge spanning `length` units along x, 3 units wide. Size 0.1. */
+export function bridge(length: number) {
+  return memo(`bridge-${length}`, () => {
+    const g = new VoxelGrid();
+    const L = Math.round(length * 10);
+    for (let x = 0; x < L; x++) {
+      const t = x / (L - 1);
+      const y = Math.round(Math.sin(t * Math.PI) * 6);
+      g.box(x, y, 0, x, y + 1, 29, (_x, _y, z) => (x % 4 === 0 ? PAL.woodDark : hash3(x, 0, z) > 0.5 ? PAL.woodLight : PAL.wood));
+      for (const z of [0, 29]) {
+        if (x % 8 === 0) g.box(x, y + 2, z, x, y + 9, z, PAL.woodDark);
+        g.set(x, y + 9, z, PAL.wood);
+        g.set(x, y + 5, z, PAL.woodLight);
+      }
+    }
+    return g.toGeometry({ size: 0.1 });
+  });
+}
+
+export function bench() {
+  return memo("bench", () => {
+    const g = new VoxelGrid();
+    g.box(0, 4, 0, 17, 4, 5, (x) => (x % 3 ? PAL.woodLight : PAL.wood));
+    g.box(0, 5, 0, 17, 9, 0, (x, y) => (y === 7 ? PAL.wood : y % 2 ? PAL.woodLight : null));
+    for (const x of [1, 16]) { g.box(x, 0, 1, x, 3, 1, PAL.woodDark); g.box(x, 0, 4, x, 3, 4, PAL.woodDark); g.box(x, 4, 0, x, 9, 0, PAL.woodDark); }
+    return g.toGeometry({ size: 0.1 });
+  });
+}
+
+export function planter(seed: number) {
+  return memo(`planter-${seed}`, () => {
+    const g = new VoxelGrid();
+    g.box(0, 0, 0, 13, 3, 5, (x, y, z) => (x === 0 || x === 13 || z === 0 || z === 5 ? (y === 3 ? PAL.woodLight : PAL.wood) : y === 3 ? PAL.soil : null));
+    const colors = [0xff5d8f, 0xffd166, 0xffffff, 0xc77dff, 0xff8c42];
+    for (let x = 1; x <= 12; x++)
+      for (let z = 1; z <= 4; z++) {
+        const h = hash3(x, seed, z);
+        g.set(x, 4, z, PAL.leaf[Math.floor(h * 4)]);
+        if (h > 0.55) g.set(x, 5, z, colors[Math.floor(hash3(z, x, seed) * colors.length)]);
+      }
+    return g.toGeometry({ size: 0.1 });
+  });
+}
+
+/** Crossroads signpost with three arrow boards. */
+export function signpost() {
+  return memo("signpost", () => {
+    const g = new VoxelGrid();
+    g.box(0, 0, 0, 1, 24, 1, PAL.woodDark);
+    g.box(-6, 20, 0, 7, 22, 1, PAL.woodLight); g.box(8, 21, 0, 8, 21, 1, PAL.woodLight);
+    g.box(0, 15, -6, 1, 17, 7, PAL.wood); g.box(0, 16, 8, 1, 16, 8, PAL.wood);
+    g.box(-5, 10, 0, 6, 12, 1, PAL.woodLight); g.box(-6, 11, 0, -6, 11, 1, PAL.woodLight);
+    return g.toGeometry({ size: 0.1 });
+  });
+}
+
+/** Flat, blocky cloud slab (like the Cozy Farm trailer sky). Size 1. */
+export function cloud(seed: number) {
+  return memo(`cloud-${seed}`, () => {
+    const g = new VoxelGrid();
+    const r = rng(seed + 3);
+    const parts = 2 + Math.floor(r() * 3);
+    let x = 0;
+    for (let p = 0; p < parts; p++) {
+      const w = 4 + Math.floor(r() * 6), d = 3 + Math.floor(r() * 4), z = Math.floor(r() * 3) - 1;
+      g.box(x, 0, z, x + w, 1, z + d, (_x, y) => (y === 0 ? 0xe6edf5 : 0xffffff));
+      x += Math.floor(w * (0.5 + r() * 0.4));
+    }
+    return g.toGeometry({ size: 1, jitter: 0.01 });
+  });
+}
+
+/** Little bird: body + one wing (mirrored at render time). Size 0.06. */
+export function bird() {
+  return memo("bird", () => {
+    const body = new VoxelGrid();
+    body.box(0, 0, 0, 1, 1, 4, 0x3b4252);
+    body.set(0, 1, 5, 0x3b4252).set(1, 1, 5, 0x3b4252).set(0, 1, 6, 0xf2a03d).set(1, 1, 6, 0xf2a03d);
+    body.box(0, 0, -2, 1, 0, -1, 0x2e3440);
+    const wing = new VoxelGrid();
+    wing.box(0, 0, 0, 4, 0, 2, 0x4c566a);
+    wing.box(5, 0, 0, 6, 0, 1, 0x434c5e);
+    return {
+      body: body.toGeometry({ size: 0.06, anchor: "center" }),
+      wing: wing.toGeometry({ size: 0.06, anchor: "none" }),
+    };
+  });
+}
+
+/* ------------------------------------------------------------ hand tools */
+
+export type ToolKind = "hoe" | "can" | "hammer" | "lantern" | "basket";
+
+/**
+ * Hand-held tools, modelled with the grip at the origin and the business end
+ * pointing along +z (forward). Size 0.05.
+ */
+export function handTool(kind: ToolKind) {
+  return memo(`tool-${kind}`, () => {
+    const g = new VoxelGrid();
+    const glow = new VoxelGrid();
+    const handle = (len: number) => g.box(0, 0, -2, 0, 0, len, (_x, _y, z) => (z % 5 === 0 ? PAL.woodDark : PAL.woodLight));
+    switch (kind) {
+      case "hoe":
+        handle(22);
+        g.box(-1, -4, 22, 1, 0, 23, 0x9aa3ad);
+        g.box(-1, -4, 22, 1, -4, 23, 0xd8dee6);
+        break;
+      case "hammer":
+        handle(12);
+        g.box(-1, -3, 12, 1, 2, 15, 0x6f7780);
+        g.box(-1, -3, 12, 1, -3, 15, 0xa7b0ba);
+        break;
+      case "can":
+        g.box(-2, -6, 0, 2, -1, 6, 0x3d8fc6);
+        g.box(-2, -1, 0, 2, -1, 6, 0x5aa9dd);
+        g.box(0, 0, 1, 0, 1, 5, 0x2f6f9c); // handle loop
+        for (let k = 0; k < 5; k++) g.set(0, -4 + k, 7 + k, 0x2f6f9c); // spout
+        g.box(-1, 1, 11, 1, 2, 12, 0x2f6f9c);
+        break;
+      case "lantern":
+        g.box(0, -1, 0, 0, 1, 0, 0x3a3a3a);
+        g.box(-2, -7, -2, 2, -7, 2, 0x3a3a3a);
+        g.box(-2, -2, -2, 2, -2, 2, 0x3a3a3a);
+        for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) g.box(x, -6, z, x, -3, z, 0x3a3a3a);
+        glow.box(-1, -6, -1, 1, -3, 1, PAL.glass);
+        break;
+      case "basket":
+        g.box(-4, -9, -1, 4, -5, 5, (x, y, z) => ((x + y + z) % 2 ? 0xc8964f : 0xa8773a));
+        g.box(-3, -5, 0, 3, -5, 4, () => null);
+        g.box(-3, -4, 0, -1, -4, 2, PAL.carrot);
+        g.box(1, -4, 1, 3, -3, 3, PAL.pumpkin);
+        g.box(-2, -4, 3, 0, -4, 4, 0x7cb342);
+        g.box(0, -4, -1, 0, 0, -1, 0xa8773a);
+        g.box(0, -4, 5, 0, 0, 5, 0xa8773a);
+        g.box(0, 0, -1, 0, 0, 5, 0xa8773a);
+        break;
+    }
+    return {
+      main: g.toGeometry({ size: 0.05, anchor: "none" }),
+      glow: glow.size ? glow.toGeometry({ size: 0.05, anchor: "none", jitter: 0 }) : null,
+    };
+  });
+}

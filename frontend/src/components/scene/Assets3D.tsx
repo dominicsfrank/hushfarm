@@ -1,7 +1,7 @@
 "use client";
 /** React components on top of `three/assets.ts`: static, instanced and animated GLB models. */
-import { type MutableRefObject, useLayoutEffect, useMemo, useRef } from "react";
-import { type ThreeElements, useFrame } from "@react-three/fiber";
+import { type MutableRefObject, type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
+import { createPortal, type ThreeElements, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { type AssetName, CLIPS, useAnimatedModel, useBaked } from "@/three/assets";
 import { rng } from "@/three/voxel";
@@ -58,8 +58,17 @@ export interface Motion {
  * Animated GLB. With `motion`, the clip only plays while moving (walk cycles);
  * without it the clip loops forever (windmill, beehive, gardener digging...).
  */
-export function AnimatedModel({ name, motion, phase = 0, ...props }: { name: AssetName; motion?: MutableRefObject<Motion>; phase?: number } & GroupProps) {
+export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, ...props }: {
+  name: AssetName;
+  motion?: MutableRefObject<Motion>;
+  phase?: number;
+  /** Something to put in the character's right hand (rendered inside the forearm bone). */
+  hold?: ReactNode;
+  /** Runs after the clip is applied each frame — for procedural overrides (e.g. a tool swing). */
+  afterAnimate?: (scene: THREE.Object3D) => void;
+} & GroupProps) {
   const { scene, animations } = useAnimatedModel(name);
+  const hand = useMemo(() => scene.getObjectByName("arm_lower_right_bone") ?? null, [scene]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   const action = useMemo(() => {
     const clip = THREE.AnimationClip.findByName(animations, CLIPS[name] ?? "") ?? animations[0];
@@ -82,11 +91,14 @@ export function AnimatedModel({ name, motion, phase = 0, ...props }: { name: Ass
       }
     }
     mixer.update(Math.min(dt, 0.05));
+    afterAnimate?.(scene);
   });
 
   return (
     <group {...props}>
       <primitive object={scene} />
+      {/* bone space is in Blockbench pixels (1/16 unit): scale back to world units at the fist */}
+      {hand && hold && createPortal(<group position={[0, -4.5, 0]} scale={16}>{hold}</group>, hand)}
     </group>
   );
 }

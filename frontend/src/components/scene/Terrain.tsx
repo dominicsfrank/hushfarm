@@ -8,7 +8,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
-import { FARMS, POND, TOWN_SQUARE, WORLD_HALF, isBlocked, isDirt, isWild } from "@/game/world";
+import { FARMS, POND, TOWN_SQUARE, VEG_GARDEN, WHEAT, WORLD_HALF, isBlocked, isDirt, isWild } from "@/game/world";
 import { useGame } from "@/game/store";
 import { tree } from "@/three/models";
 import { VoxelGrid, rng } from "@/three/voxel";
@@ -63,6 +63,9 @@ export function Terrain() {
       rect(-WORLD_HALF, -2.3, WORLD_HALF, 0.3),
       rect(-1.3, -WORLD_HALF, 1.3, WORLD_HALF),
       strip([5, 5], [25, 25], 1.6),
+      rect(23.9, -30, 26.1, 0), // orchard lane over the east bridge
+      rect(...WHEAT, 0.021),
+      rect(...VEG_GARDEN, 0.021),
       disc(TOWN_SQUARE[0], TOWN_SQUARE[1], 10),
     ];
     for (const f of FARMS) {
@@ -74,14 +77,14 @@ export function Terrain() {
   }, []);
 
   const onGround = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6) return;
+    if (e.delta > 6 || useGame.getState().cameraMode !== "iso") return; // tps/fps use the crosshair
     e.stopPropagation();
     moveTo([e.point.x, e.point.z]);
   };
 
   return (
     <group>
-      <mesh geometry={groundGeo} receiveShadow onClick={onGround}>
+      <mesh geometry={groundGeo} receiveShadow onClick={onGround} userData={{ ground: true }}>
         <meshLambertMaterial map={grass} />
       </mesh>
       <mesh geometry={pathGeo} receiveShadow onClick={onGround}>
@@ -90,6 +93,7 @@ export function Terrain() {
       <Pond />
       <Forest />
       <Meadow />
+      <Wheat />
       <Flowers />
     </group>
   );
@@ -193,7 +197,7 @@ function bladeClump() {
   return mergeGeometries(geos)!;
 }
 
-function useMeadowMaterial() {
+export function useMeadowMaterial() {
   return useMemo(() => {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     m.onBeforeCompile = (shader) => {
@@ -306,4 +310,35 @@ function Flowers() {
       </instancedMesh>
     </>
   );
+}
+
+/* ----------------------------------------------------------------- wheat */
+
+/** Golden wheat: three stalks with grain heads per clump, swaying with the meadow wind. */
+function Wheat() {
+  const material = useMeadowMaterial();
+  const geometry = useMemo(() => {
+    const rand = rng(17);
+    const stalk = new THREE.Color("#c9a13b"), head = new THREE.Color("#f2cf63");
+    const geos: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 3; i++) {
+      const h = 0.75 + rand() * 0.3, ox = (rand() - 0.5) * 0.3, oz = (rand() - 0.5) * 0.3;
+      for (const [w, hh, y, c] of [[0.05, h, h / 2, stalk], [0.11, 0.24, h + 0.08, head]] as const) {
+        const g = new THREE.BoxGeometry(w, hh, w).translate(ox, y, oz);
+        const colors: number[] = [];
+        for (let v = 0; v < g.attributes.position.count; v++) colors.push(c.r, c.g, c.b);
+        g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+        geos.push(g);
+      }
+    }
+    return mergeGeometries(geos)!;
+  }, []);
+  const pts = useMemo(() => {
+    const rand = rng(23);
+    const [x0, z0, x1, z1] = WHEAT;
+    const out: [number, number, number][] = [];
+    for (let x = x0 + 0.3; x < x1 - 0.2; x += 0.42) for (let z = z0 + 0.3; z < z1 - 0.2; z += 0.5) if (Math.round((z - z0) / 0.5) % 4 !== 3) out.push([x + (rand() - 0.5) * 0.2, z, rand()]);
+    return out;
+  }, []);
+  return <MeadowChunk geometry={geometry} material={material} pts={pts} />;
 }

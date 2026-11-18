@@ -1,15 +1,16 @@
 "use client";
 import { useEffect } from "react";
 import dynamic from "next/dynamic";
-import { PHASE_SECONDS, useGame } from "@/game/store";
+import { useGame } from "@/game/store";
 import { Hud } from "./hud/Hud";
+import { LoadingScreen, StartScreen } from "./hud/StartScreen";
 
 // WebGL only exists in the browser.
-const World = dynamic(() => import("./scene/World"), { ssr: false, loading: () => <div className="loading">Planting the village…</div> });
+const World = dynamic(() => import("./scene/World"), { ssr: false, loading: () => <LoadingScreen progress={0} label="Waking up the village…" /> });
 
 export default function Game() {
+  const started = useGame((s) => s.started);
   useEffect(() => {
-    useGame.setState({ phaseEndsAt: Date.now() + PHASE_SECONDS * 1000 });
     if (process.env.NODE_ENV !== "production") Object.assign(window, { __game: useGame });
     const id = setInterval(() => useGame.getState().tick(Date.now()), 250);
     return () => clearInterval(id);
@@ -17,7 +18,7 @@ export default function Game() {
   return (
     <main className="game">
       <World />
-      <Hud />
+      {started ? <Hud /> : <StartScreen />}
     </main>
   );
 }

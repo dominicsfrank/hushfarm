@@ -1,0 +1,113 @@
+"use client";
+/**
+ * Loading screen (while GLBs stream in) and title screen (over the live,
+ * slowly orbiting 3D village). Both share the Hushfarm logo.
+ */
+import { useEffect, useState } from "react";
+import { useProgress } from "@react-three/drei";
+import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
+import { ICONS, PixelIcon } from "./PixelIcon";
+
+/** Pixel emblem (sprout growing out of a golden padlock) + the gold title. */
+export function Logo({ size = "lg" }: { size?: "sm" | "lg" }) {
+  return (
+    <div className={`brand brand--${size}`}>
+      <PixelIcon sprite={EMBLEM} size={size === "lg" ? 96 : 40} className="brand__emblem" />
+      <h1 className="logo">Hushfarm</h1>
+    </div>
+  );
+}
+
+const EMBLEM = {
+  rows: [
+    ".....gg.....", "....gGGg....", "...gGg.gg...", "......g.....", "..yyyyyyyy..", ".y........y.",
+    ".y........y.", "YYYYYYYYYYYY", "YLLLLLLLLLLY", "YLLLLkkLLLLY", "YLLLLkkLLLLY", "YLLLLLkLLLLY", "YLLLLLLLLLLY", "YYYYYYYYYYYY",
+  ],
+  palette: { g: "#7cc35a", G: "#3f8a32", y: "#fff3c4", Y: "#9a6b12", L: "#ffc928", k: "#5d3a00" },
+};
+
+const TIPS = [
+  "Neighbours only ever see a padlock — your crops are encrypted onchain with Zama FHEVM.",
+  "You get exactly one Golden Seed per season. Hide it well.",
+  "A Decoy plot looks planted to everyone else… nobody can tell the difference.",
+  "Raids are resolved homomorphically: the contract never learns your target in plaintext.",
+  "Market prices come from the encrypted *sum* of everyone's crops — never individual boards.",
+  "Villagers' whispers are derived from encrypted state. Listen closely in the morning.",
+];
+
+export function LoadingScreen({ progress, label }: { progress: number; label?: string }) {
+  const [tip, setTip] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTip((t) => (t + 1) % TIPS.length), 3200);
+    return () => clearInterval(id);
+  }, []);
+  const pct = Math.round(progress);
+  return (
+    <div className="loading-screen">
+      <div className="loading-screen__sky" />
+      <div className="loading-screen__hills" />
+      <div className="loading-screen__body">
+        <Logo />
+        <p className="tagline">A cozy farming village where every secret is encrypted.</p>
+        <div className="loadbar">
+          <div className="loadbar__fill" style={{ width: `${Math.max(4, pct)}%` }}>
+            <PixelIcon sprite={ICONS.golden} size={22} className="loadbar__sprout" />
+          </div>
+        </div>
+        <div className="loadbar__label">{label ?? "Planting the village…"} <b>{pct}%</b></div>
+        <p className="tip" key={tip}>💡 {TIPS[tip]}</p>
+      </div>
+      <div className="loading-screen__foot">Powered by <b>Zama FHEVM</b> · Sepolia Testnet</div>
+    </div>
+  );
+}
+
+export function StartScreen() {
+  const { progress, active } = useProgress();
+  const [ready, setReady] = useState(false);
+  const [howTo, setHowTo] = useState(false);
+  useEffect(() => {
+    if (progress >= 100 && !active) {
+      const id = setTimeout(() => setReady(true), 600); // let the first frames settle
+      return () => clearTimeout(id);
+    }
+  }, [progress, active]);
+
+  if (!ready) return <LoadingScreen progress={progress} />;
+
+  return (
+    <div className="title-screen">
+      <div className="title-screen__top">
+        <Logo />
+        <p className="tagline">Plant in secret. Guard in secret. Steal in the dark.</p>
+      </div>
+
+      {howTo && (
+        <div className="howto">
+          {PHASES.map((p: Phase, i) => (
+            <div key={p} className="howto__card">
+              <span className="howto__step">{i + 1}</span>
+              <b>{PHASE_INFO[p].title}</b>
+              <small>{PHASE_INFO[p].hint}</small>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="title-screen__menu">
+        <button className="big-btn" onClick={() => useGame.getState().start()}>
+          <PixelIcon sprite={ICONS.seedBag} size={30} /> Start Game
+        </button>
+        <button className="big-btn big-btn--ghost" onClick={() => setHowTo((v) => !v)}>
+          <PixelIcon sprite={ICONS.lock} size={22} /> {howTo ? "Hide rules" : "How to Play"}
+        </button>
+      </div>
+
+      <div className="title-screen__foot">
+        <span>Season 5 · Confidential Gaming</span>
+        <span>Powered by <b>Zama FHEVM</b></span>
+        <span>Models: BlockImagine (CC0)</span>
+      </div>
+    </div>
+  );
+}
