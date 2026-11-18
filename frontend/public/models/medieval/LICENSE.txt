@@ -1,0 +1,4 @@
+Medieval Voxel Assets by Felix Strefter (Felix Muñoz)
+https://felixstrefter.itch.io/medieval-voxel-assets
+License: CC0 1.0 Universal (http://creativecommons.org/publicdomain/zero/1.0)
+Models are re-exported unchanged; only the files used by Hushfarm are included.
