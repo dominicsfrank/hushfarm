@@ -506,6 +506,7 @@ function Stroller({ name, route, seed }: { name: AssetName; route: [number, numb
     s.z += (dz / d) * step;
     motion.current.speed = 1;
     g.position.set(s.x, groundHeight(s.x, s.z), s.z);
+    g.visible = !runtime.keepClear?.(s.x, s.z);
     let diff = Math.atan2(dx, dz) - g.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     g.rotation.y += diff * Math.min(1, dt * 8);
@@ -728,7 +729,7 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
     const g = group.current;
     if (!g) return;
     const p = pos.current;
-    g.visible = useGame.getState().cutscene !== "festival"; // they're on the festival benches then
+    g.visible = useGame.getState().cutscene !== "festival" && !runtime.keepClear?.(p.x, p.z); // on the festival benches / out of the cart's way
     const current = useGame.getState().phase;
     if (current !== lastPhase.current) {
       lastPhase.current = current;

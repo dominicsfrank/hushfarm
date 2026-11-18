@@ -4,6 +4,7 @@ import { type MutableRefObject, type ReactNode, useLayoutEffect, useMemo, useRef
 import { createPortal, type ThreeElements, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { type AssetName, CLIPS, useAnimatedModel, useBaked } from "@/three/assets";
+import { runtime } from "@/three/shared";
 import { rng } from "@/three/voxel";
 
 type GroupProps = ThreeElements["group"];
@@ -85,8 +86,10 @@ export interface Motion {
  * Animated GLB. With `motion`, the clip only plays while moving (walk cycles);
  * without it the clip loops forever (windmill, beehive, gardener digging...).
  */
-export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, lod = true, ...props }: {
+export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, lod = true, clip: clipName, ...props }: {
   name: AssetName;
+  /** Which clip to loop; `null` plays none, leaving the rig in its bind pose (for hand-posed actors). */
+  clip?: string | null;
   /** Distance-based detail (off for the player, who must never pop). */
   lod?: boolean;
   motion?: MutableRefObject<Motion>;
@@ -100,13 +103,14 @@ export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, lod
   const hand = useMemo(() => scene.getObjectByName("arm_lower_right_bone") ?? null, [scene]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   const action = useMemo(() => {
-    const clip = THREE.AnimationClip.findByName(animations, CLIPS[name] ?? "") ?? animations[0];
+    if (clipName === null) return null;
+    const clip = THREE.AnimationClip.findByName(animations, clipName ?? CLIPS[name] ?? "") ?? animations[0];
     if (!clip) return null;
     const a = mixer.clipAction(clip);
     a.play();
     a.time = phase * clip.duration;
     return a;
-  }, [animations, mixer, name, phase]);
+  }, [animations, mixer, name, phase, clipName]);
 
   const root = useRef<THREE.Group>(null);
   const lodState = useRef({ acc: 0, frame: Math.floor(Math.random() * 4), level: -1 });
@@ -204,6 +208,7 @@ export function Wanderer({ name, area, speed = 1, seed = 1, scale = 1, pause = [
     }
     const hop = hops && motion.current.speed > 0 ? Math.abs(Math.sin(state.clock.elapsedTime * 11 + clipPhase * 9)) * 0.09 : 0;
     g.position.set(p[0], hop, p[1]);
+    g.visible = !runtime.keepClear?.(p[0], p[1]); // out of the way of the prologue cart
     g.rotation.y = yaw.current;
   });
 

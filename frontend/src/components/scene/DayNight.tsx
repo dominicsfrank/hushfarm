@@ -45,6 +45,9 @@ export function DayNight() {
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const disc = useRef<THREE.Mesh>(null);
+  /** The sky dome follows the camera, so it also surrounds far-away cutscene sets. */
+  const dome = useRef<THREE.Mesh>(null);
+  const camera = useThree((s) => s.camera);
   const stars = useRef<THREE.Group>(null);
   const flies = useRef<THREE.Group>(null);
 
@@ -104,6 +107,10 @@ export function DayNight() {
       hemi.current.groundColor.copy(cur.hemiGround);
       hemi.current.intensity = cur.hemi;
     }
+    if (dome.current) {
+      dome.current.position.copy(camera.position);
+      dome.current.scale.setScalar(Math.min(1, ((camera as THREE.PerspectiveCamera).far * 0.9) / 480)); // stay inside the far plane
+    }
     if (disc.current) {
       disc.current.position.copy(target).addScaledVector(cur.sunDir, 300);
       disc.current.lookAt(target);
@@ -118,7 +125,7 @@ export function DayNight() {
 
   return (
     <>
-      <mesh material={skyMat} renderOrder={-1}>
+      <mesh ref={dome} material={skyMat} renderOrder={-1}>
         <sphereGeometry args={[480, 32, 16]} />
       </mesh>
       <mesh ref={disc}>

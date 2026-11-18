@@ -61,7 +61,16 @@ export function CutsceneOverlay() {
 
   return (
     <div className="cine" onClick={advance}>
-      {title && <div className="cine__title" key={title}>{title}</div>}
+      <div className="cine__vignette" />
+      {/* fades to and from black; a "black" shot stays black */}
+      {(b.fade || b.shot === "black") && (
+        <div
+          key={`fade-${id}-${beat}`}
+          className={`cine__fade cine__fade--${b.shot === "black" && b.fade === "both" ? "hold" : b.fade ?? "hold"}`}
+          style={{ ["--out-at" as string]: `${Math.max(0, (b.dur ?? 0) - 1.2)}s` }}
+        />
+      )}
+      {title && <div className={`cine__title ${b.shot === "black" ? "cine__title--card" : ""}`} key={title}>{title}</div>}
       <button className="cine__skip" onClick={(e) => { e.stopPropagation(); useGame.getState().endCutscene(); }}>Skip ⏭</button>
       {b.panel === "reveals" && festival && (
         <div className="panel board">

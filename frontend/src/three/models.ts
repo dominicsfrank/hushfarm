@@ -469,6 +469,17 @@ export function shippingBin() {
   });
 }
 
+/** Grandpa's letter: folded paper with a red wax seal, held at its bottom edge. Size 0.03. */
+export function letter() {
+  return memo("letter", () => {
+    const g = new VoxelGrid();
+    g.box(-5, 0, 0, 5, 13, 0, (x, y) => (y === 13 || Math.abs(x) === 5 ? 0xe6dcc4 : y % 3 === 1 && Math.abs(x) < 4 && y > 2 && y < 12 ? 0x8a7a62 : 0xf6f0e0));
+    g.box(-1, 5, 1, 1, 7, 1, 0xb3261e); // the seal
+    g.set(0, 6, 2, 0xd8433a);
+    return g.toGeometry({ size: 0.03, anchor: "none" });
+  });
+}
+
 /** Golden festival trophy cup on a plinth. Size 0.06. */
 export function trophy() {
   return memo("trophy", () => {

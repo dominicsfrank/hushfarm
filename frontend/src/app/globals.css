@@ -383,3 +383,17 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .map-pin--town:hover .map-pin__label, .map-pin--town.map-pin--on .map-pin__label { opacity: 1; }
 .mute-btn { position: absolute; z-index: 95; right: 12px; bottom: 232px; width: 30px; height: 30px; border-radius: 50%; font-size: 15px; background: rgba(35, 20, 11, 0.85); border: 2px solid var(--gold-500); box-shadow: var(--panel-shadow); }
 .mute-btn:hover { background: var(--wood-600); }
+
+/* cinematic fades (prologue) */
+.cine__vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(10, 5, 2, 0.45) 100%); }
+.cine__fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.cine__fade--in { animation: cine-fade-in 1.8s ease-out forwards; }
+.cine__fade--out { opacity: 0; animation: cine-fade-out 1.2s ease-in var(--out-at) forwards; }
+.cine__fade--both { animation: cine-fade-in 1.4s ease-out forwards, cine-fade-out 1.2s ease-in var(--out-at) forwards; }
+.cine__fade--hold { opacity: 1; }
+@keyframes cine-fade-in { from { opacity: 1; } to { opacity: 0; } }
+@keyframes cine-fade-out { from { opacity: 0; } to { opacity: 1; } }
+.cine__title { z-index: 2; }
+.cine__title--card { top: 50%; transform: translate(-50%, -50%); font-size: clamp(26px, 3.4vw, 42px); letter-spacing: 1px; color: #fff3d6; animation: cine-card 2.6s ease both; }
+@keyframes cine-card { 0% { opacity: 0; } 25%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.cine__box, .cine__skip { z-index: 3; }

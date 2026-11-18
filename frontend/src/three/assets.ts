@@ -41,7 +41,7 @@ export const MEDIEVAL_SCALE = 1.35;
 /** BlockImagine "Cozy Winter" (CC0): townsfolk who aren't farmers, and a street lamp. */
 export const WINTER_ASSETS = ["lumberjack", "baker", "carol-singer", "lamp-post"] as const;
 /** BlockImagine "Pirate Cove" (CC0): harbour folk and lake props. */
-export const PIRATE_ASSETS = ["merchant", "cook", "navigator", "quartermaster", "deckhand", "rowboat", "seagull"] as const;
+export const PIRATE_ASSETS = ["merchant", "cook", "navigator", "quartermaster", "deckhand", "rowboat", "seagull", "pirate-ship", "lighthouse"] as const;
 
 export type AssetName =
   | (typeof ASSETS)[number] | (typeof HARVEST_ASSETS)[number] | (typeof MEDIEVAL_ASSETS)[number]
@@ -64,7 +64,7 @@ export const CLIPS: Partial<Record<AssetName, string>> = {
   "vegetable-bed": "sway_loop", well: "crank_loop", windmill: "spin_loop",
   lumberjack: "walk_loop", baker: "walk_loop", "carol-singer": "sing_loop", "lamp-post": "swing_loop",
   merchant: "walk_loop", cook: "walk_loop", navigator: "spyglass_look_loop", quartermaster: "walk_loop", deckhand: "walk_loop",
-  rowboat: "rock_loop", seagull: "fly_loop",
+  rowboat: "rock_loop", seagull: "fly_loop", "pirate-ship": "sail_loop", lighthouse: "idle_loop",
 };
 
 export function preloadAssets() {
