@@ -544,7 +544,6 @@ function HomesteadLife() {
       <Wanderer name="hen" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.7} seed={208} />
       <Wanderer name="hen" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.7} seed={209} />
 
-      <AnimatedModel name="tractor" position={[wx1 + 2.4, 0, (wz0 + wz1) / 2]} />
       <BakedInstances name="wheat_sheaf" placements={[[wx0 + 0.6, wz1 + 0.6, 0.2], [wx0 + 4, wz1 + 0.7, 1], [wx1 - 0.6, wz1 + 0.6, 2.1], [wx1 - 3.4, wz1 + 0.8, 0.7]]} />
       <BakedInstances name="hay_bale_round" placements={[[px0 + 2, pz0 + 2, 0.4], [px1 - 5, pz1 - 1.6, 1.3]]} />
       <Baked name="sign_pumpkin_patch" position={[hx - 4.2, 0, hz + 11.4]} rotation-y={0.25} />

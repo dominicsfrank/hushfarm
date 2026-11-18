@@ -449,7 +449,7 @@ export function farmColliders(farm: FarmDef): Collider[] {
   const [cx, cz] = farm.center;
   const hx = cx + HOUSE_OFFSET[0], hz = cz + HOUSE_OFFSET[1];
   const boxes: Collider[] = [[hx - 3.2, hz - 2.4, hx + 3.2, hz + 3.1]];
-  if (farm.theme === "home") boxes.push([cx + 3.2, cz - 10.4, cx + 9.6, cz - 4.8]); // barn
+  if (farm.theme === "home") boxes.push([cx + 3.2, cz - 10.4, cx + 9.6, cz - 4.8], [cx + 5.4, cz - 4.4, cx + 7.8, cz - 1]); // barn, tractor
   if (farm.theme === "mill") boxes.push([cx + 4.4, cz - 9.6, cx + 8.6, cz - 5.6]); // windmill base
   if (farm.theme === "ranch") boxes.push([cx + 5.2, cz - 9.6, cx + 7.8, cz - 5.6]); // tractor
   return boxes;

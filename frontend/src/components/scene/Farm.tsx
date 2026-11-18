@@ -52,7 +52,9 @@ function Theme({ def, pen, back }: { def: FarmDef; pen: Rect; back: Rect }) {
           <Baked name="barn" position={[cx + 6.4, 0, cz - 7.6]} scale={0.55} />
           <AnimatedModel name="mailbox" position={[cx + 3.1, 0, cz + 11]} />
           <Baked name="wheelbarrow" position={[cx - 9, 0, cz - 2.8]} rotation-y={0.7} />
-          <BakedInstances name="hay-bale" placements={[[cx + 9.6, cz - 3.2, 0.3], [cx + 8.2, cz - 3, -0.2], [cx + 9, cz - 3.1, 0.1, 0.9]]} />
+          <BakedInstances name="hay-bale" placements={[[cx + 9.8, cz - 3.9, 0.3], [cx + 9.7, cz - 2.5, -0.2]]} />
+          {/* parked right in front of the barn doors */}
+          <AnimatedModel name="tractor" position={[cx + 6.6, 0, cz - 2.7]} rotation-y={-0.45} />
           {[0, 1, 2].map((i) => <Wanderer key={i} name="hen" area={pen} speed={0.7} seed={seed + i} />)}
           <Wanderer name="sheepdog" area={pen} speed={1.6} seed={seed + 9} pause={[3, 8]} />
         </>
