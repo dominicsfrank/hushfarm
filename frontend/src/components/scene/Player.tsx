@@ -66,17 +66,17 @@ function collide(p: THREE.Vector3) {
 export const PHASE_TOOL: Record<Phase, ToolKind> = { DAY: "can", DUSK: "hammer", NIGHT: "lantern", MORNING: "basket" };
 const SWING_TIME = 0.55;
 
-/** The tool in the farmer's hand; the lantern carries its own little light. */
+/** The tool in the farmer's hand (the lantern's glow is the persistent hand light in <Player/>). */
 function HeldTool({ kind }: { kind: ToolKind }) {
   const t = handTool(kind);
   return (
     <group rotation-x={kind === "hoe" || kind === "hammer" ? -0.5 : 0}>
       <mesh geometry={t.main} material={voxelMaterial} castShadow />
       {t.glow && <mesh geometry={t.glow} material={glowMaterial} />}
-      {kind === "lantern" && <pointLight position={[0, -0.22, 0]} color="#ffb04a" intensity={6} distance={7} decay={1.6} />}
     </group>
   );
 }
+const TOOL_KINDS: ToolKind[] = ["can", "hammer", "lantern", "basket"];
 
 export function Player() {
   const phase = useGame((s) => s.phase);
@@ -95,6 +95,8 @@ export function Player() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const marker = useRef<THREE.Mesh>(null);
+  // Always mounted, only its intensity changes: adding/removing a light makes three.js recompile every shader.
+  const handLight = useRef<THREE.PointLight>(null);
 
   // sensible pitch whenever the view changes
   useEffect(() => {
@@ -277,6 +279,10 @@ export function Player() {
     g.position.copy(pos);
     g.rotation.y = heading.current;
     g.visible = m !== "fps";
+    if (handLight.current) {
+      handLight.current.intensity = PHASE_TOOL[s.phase] === "lantern" ? 6 : 0;
+      handLight.current.position.set(pos.x, pos.y + 1.1, pos.z);
+    }
 
     // click marker
     if (marker.current) {
@@ -368,6 +374,11 @@ export function Player() {
         <group scale={1.3}>
           <HeldTool kind={PHASE_TOOL[phase]} />
         </group>
+      </group>
+      <pointLight ref={handLight} color="#ffb04a" intensity={0} distance={7} decay={1.6} />
+      {/* hidden rack of every tool, so the shader warm-up compiles them before they're first held */}
+      <group visible={false} position={[0, -5, 0]}>
+        {TOOL_KINDS.map((k) => <HeldTool key={k} kind={k} />)}
       </group>
       <mesh ref={marker} rotation-x={-Math.PI / 2} visible={false}>
         <ringGeometry args={[0.28, 0.4, 20]} />

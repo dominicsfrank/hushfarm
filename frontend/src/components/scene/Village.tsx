@@ -63,12 +63,7 @@ const STROLLERS: { name: AssetName; route: [number, number][] }[] = [
   { name: "beekeeper", route: [[0, 9], [0, -32], [36, -34], [36, -52], [36, -34], [0, -32]] },
   { name: "shepherd", route: [[0, 35], [0, 80], [28, 85.5], [0, 82], [0, 46], [-40, 46], [0, 46]] },
   { name: "gardener", route: [[12, 22], [50, 22], [50, 6], [30, 6], [30, 46], [0, 46], [0, 35]] },
-  { name: "farmer-woman", route: [[0, 46], [40, 46], [30, 46], [30, 22], [12, 22], [0, 34]] },
   { name: "shepherd", route: [[-12, 22], [-62, 22], [-62, -50], [-62, 22]] },
-  { name: "gardener", route: [[0, 6], [-46, 6], [0, 6], [46, 6]] },
-  { name: "farmer-woman", route: [[-30, 46], [-30, 6], [0, 6], [0, 10], [0, 6]] },
-  { name: "beekeeper", route: [[12, 22], [64, 22], [64, 9], [62, 22]] },
-  { name: "gardener", route: [[0, 34], [0, 62], [0, 46], [-48, 46], [0, 46]] },
 ];
 
 /* ------------------------------------------------------------ buildings */
@@ -172,15 +167,16 @@ const wallPlacements = (walls: WallPiece[], windows: boolean): Placement[] =>
 
 /** Town walls with corner towers and four gates, plus the valley's outer wall. */
 function Walls() {
-  const plain = useMemo(() => [...wallPlacements(TOWN_WALL.walls, false), ...wallPlacements(BORDER_WALL.walls, false)], []);
-  const windows = useMemo(() => [...wallPlacements(TOWN_WALL.walls, true), ...wallPlacements(BORDER_WALL.walls, true)], []);
-  const towers = useMemo(() => [...TOWN_WALL.towers, ...BORDER_WALL.towers].map(([x, z], i): Placement => [x, z, (i % 4) * (Math.PI / 2)]), []);
+  const walls = useMemo(() => [...wallPlacements(TOWN_WALL.walls, false), ...wallPlacements(TOWN_WALL.walls, true)], []);
+  const border = useMemo(() => wallPlacements(BORDER_WALL.walls, false).concat(wallPlacements(BORDER_WALL.walls, true)), []);
+  const towers = (t: [number, number][]) => t.map(([x, z], i): Placement => [x, z, (i % 4) * (Math.PI / 2)]);
   return (
     <>
-      <BakedInstances name="wall-simple" placements={plain} />
-      <BakedInstances name="wall-simple-windows" placements={windows} />
-      <BakedInstances name="tower-complex" placements={towers.slice(0, 4)} />
-      <BakedInstances name="tower-simple" placements={towers.slice(4)} />
+      <BakedInstances name="wall-simple-windows" placements={walls} />
+      <BakedInstances name="tower-complex" placements={towers(TOWN_WALL.towers)} />
+      {/* the valley's rim wall only frames the view: no shadows, one model */}
+      <BakedInstances name="wall-simple" placements={border} shadows={false} />
+      <BakedInstances name="tower-simple" placements={towers(BORDER_WALL.towers)} shadows={false} />
       {TOWN_GATES.map((g) => (
         <group key={g.label} position={[g.pos[0], 0, g.pos[1]]} rotation-y={g.rotY}>
           <Baked name="wall-entrance" />
@@ -226,10 +222,11 @@ function alongRoads(step: number, offset: number, phase: number, roads: Road[] =
 function StreetLife() {
   const { trees, planters, crates, lamps, carts } = useMemo(() => {
     const rand = rng(612);
-    const trees: Placement[][] = [[], [], []];
-    for (const [x, z] of [...alongRoads(7, 2.6, 3), ...alongRoads(9, 1.6, 4, STREETS)]) {
+    // avenue trees are the low-poly apple tree (~400 tris): the autumn trees are ~5,500 each
+    const trees: Placement[] = [];
+    for (const [x, z] of [...alongRoads(10, 2.6, 3), ...alongRoads(12, 1.6, 4, STREETS)]) {
       if (!clear(x, z, 1.6)) continue;
-      trees[Math.floor(rand() * 3)].push([x, z, rand() * 6.28, inTown(x, z) ? 0.85 + rand() * 0.2 : 1.1 + rand() * 0.4]);
+      trees.push([x, z, rand() * 6.28, inTown(x, z) ? 0.85 + rand() * 0.2 : 1.1 + rand() * 0.4]);
     }
     const planters: [number, number, number][] = [];
     const crates: [number, number][] = [];
@@ -250,9 +247,7 @@ function StreetLife() {
     <>
       <BakedInstances name="lamp-ground-large" placements={lamps} />
       <BakedInstances name="cart-straight" placements={carts} />
-      <BakedInstances name="autumn_tree_orange" placements={trees[0]} />
-      <BakedInstances name="autumn_tree_yellow" placements={trees[1]} />
-      <BakedInstances name="apple-tree" placements={trees[2]} />
+      <BakedInstances name="apple-tree" placements={trees} />
       {planters.map(([x, z, v], i) => (
         <mesh key={i} geometry={planter(v)} material={voxelMaterial} position={[x, 0, z]} rotation-y={(i % 2) * (Math.PI / 2)} castShadow receiveShadow />
       ))}
@@ -272,11 +267,11 @@ function StreetLife() {
 /** Folk who live out in the country but aren't farmers. */
 const RESIDENTS: AssetName[] = ["lumberjack", "baker", "merchant", "cook", "quartermaster", "farmer-woman", "beekeeper", "shepherd"];
 
-/** Hamlets along the country roads: street lamps, a resident pottering in front of every other house, barrels and baskets. */
+/** Hamlets along the country roads: street lamps and a few residents pottering in front of their houses. */
 function HamletLife() {
-  const { lamps, homes, barrels } = useMemo(() => {
+  const { lamps, homes } = useMemo(() => {
     const country = BUILDINGS.filter((b) => !inTown(b.pos[0], b.pos[1], 3));
-    const homes = country.filter((_, i) => i % 2 === 0).map((b, i) => {
+    const homes = country.filter((_, i) => i % 2 === 0).slice(0, 6).map((b, i) => {
       // a little patch in front of the door (the door faces the road)
       const fx = Math.sin(b.rotY), fz = Math.cos(b.rotY);
       const [hx, hz] = buildingHalf(b);
@@ -284,17 +279,12 @@ function HamletLife() {
       const area: [number, number, number, number] = Math.abs(fx) > 0.5 ? [cx - 0.8, cz - 2.2, cx + 0.8, cz + 2.2] : [cx - 2.2, cz - 0.8, cx + 2.2, cz + 0.8];
       return { area, name: RESIDENTS[i % RESIDENTS.length] };
     });
-    const barrels: Placement[] = country.filter((b) => b.asset === "tavern").map((b) => {
-      const sx = Math.cos(b.rotY), sz = -Math.sin(b.rotY); // beside the house
-      return [b.pos[0] + sx * 5.4, b.pos[1] + sz * 5.4, b.rotY];
-    });
     const lamps = alongRoads(14, 0.5, 7, HAMLET_ROADS).filter(([x, z]) => clear(x, z, 0.4)).map(([x, z]): Placement => [x, z, 0]);
-    return { lamps, homes, barrels };
+    return { lamps, homes };
   }, []);
   return (
     <>
       <BakedInstances name="lamp-post" placements={lamps} />
-      <BakedInstances name="barrels" placements={barrels} />
       {homes.map(({ area, name }, i) => <Wanderer key={i} name={name} area={area} speed={0.8} seed={700 + i} pause={[3, 8]} />)}
     </>
   );
@@ -306,7 +296,7 @@ function Fairground() {
   const pumpkins = useMemo(() => {
     const rand = rng(77);
     const out: Placement[][] = [[], [], []];
-    for (let x = x0 + 1.6; x < x1 - 7.4; x += 1.6) for (let z = z0 + 5; z < z1 - 1.2; z += 2.4) out[Math.floor(rand() * 3)].push([x + rand() * 0.4, z + rand() * 0.4, rand() * 6.28, 1.2 + rand() * 0.5]);
+    for (let x = x0 + 1.6; x < x1 - 7.4; x += 2.2) for (let z = z0 + 5; z < z1 - 1.2; z += 2.6) out[Math.floor(rand() * 3)].push([x + rand() * 0.4, z + rand() * 0.4, rand() * 6.28, 1.2 + rand() * 0.5]);
     return out;
   }, [x0, z0, x1, z1]);
   return (
@@ -343,7 +333,7 @@ function Gulls({ center, radius }: { center: [number, number]; radius: number })
   });
   return (
     <group ref={group}>
-      {[0, 1, 2].map((i) => <AnimatedModel key={i} name="seagull" phase={i / 3} />)}
+      {[0, 1].map((i) => <AnimatedModel key={i} name="seagull" phase={i / 2} />)}
     </group>
   );
 }
@@ -453,31 +443,31 @@ function HarvestFestival() {
 
 /** String of little pennant flags sagging between two lantern posts. */
 function Bunting({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
-  const flags = useMemo(() => {
+  // all pennants in one vertex-coloured geometry: one draw call per string
+  const geometry = useMemo(() => {
     const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
     const n = Math.floor(a.distanceTo(b) / 0.7);
-    return Array.from({ length: n }, (_, i) => {
+    const side = new THREE.Vector3(to[2] - from[2], 0, -(to[0] - from[0])).normalize().multiplyScalar(0.22);
+    const pos: number[] = [], col: number[] = [];
+    const c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
       const p = a.clone().lerp(b, t);
       p.y -= Math.sin(t * Math.PI) * 0.9;
-      return { p, c: BUNTING[i % BUNTING.length] };
-    });
-  }, [from, to]);
-  const rotY = Math.atan2(to[0] - from[0], to[2] - from[2]) + Math.PI / 2;
-  const tri = useMemo(() => {
+      pos.push(p.x - side.x, p.y, p.z - side.z, p.x + side.x, p.y, p.z + side.z, p.x, p.y - 0.42, p.z);
+      c.set(BUNTING[i % BUNTING.length]);
+      for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
+    }
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute([-0.22, 0, 0, 0.22, 0, 0, 0, -0.42, 0], 3));
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
     return g;
-  }, []);
+  }, [from, to]);
   return (
-    <group>
-      {flags.map(({ p, c }, i) => (
-        <mesh key={i} geometry={tri} position={p} rotation-y={rotY}>
-          <meshLambertMaterial color={c} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-    </group>
+    <mesh geometry={geometry}>
+      <meshLambertMaterial vertexColors side={THREE.DoubleSide} />
+    </mesh>
   );
 }
 

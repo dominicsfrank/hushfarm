@@ -130,12 +130,12 @@ export function DayNight() {
         ref={sun}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-32}
-        shadow-camera-right={32}
-        shadow-camera-top={32}
-        shadow-camera-bottom={-32}
+        shadow-camera-left={-26}
+        shadow-camera-right={26}
+        shadow-camera-top={26}
+        shadow-camera-bottom={-26}
         shadow-camera-near={1}
-        shadow-camera-far={120}
+        shadow-camera-far={90}
         shadow-bias={-0.0006}
         shadow-normalBias={0.04}
       />

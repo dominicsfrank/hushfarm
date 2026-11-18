@@ -181,7 +181,7 @@ function Forest() {
       tiles.set(k, tile);
     };
     let count = 0;
-    for (let i = 0; i < 6000 && count < 520; i++) {
+    for (let i = 0; i < 6000 && count < 380; i++) {
       const x = (rand() * 2 - 1) * WORLD_HALF, z = (rand() * 2 - 1) * WORLD_HALF;
       const edge = Math.max(Math.abs(x), Math.abs(z)) / WORLD_HALF;
       if (rand() > 0.12 + edge * edge * 1.1) continue; // dense at the rim (a wooded valley), airy inside
@@ -203,7 +203,7 @@ function TreeInstances({ variant, matrices }: { variant: number; matrices: THREE
     ref.current!.instanceMatrix.needsUpdate = true;
     ref.current!.computeBoundingSphere();
   }, [matrices]);
-  return <instancedMesh ref={ref} args={[geo, voxelMaterial, matrices.length]} castShadow receiveShadow />;
+  return <instancedMesh name="forest" ref={ref} args={[geo, voxelMaterial, matrices.length]} castShadow receiveShadow />;
 }
 
 /** Patches of orange / red / yellow autumn trees with red bushes and leaf piles (ZaddyFi harvest pack). */
@@ -213,7 +213,7 @@ function AutumnGroves() {
     const trees: Placement[][] = [[], [], []];
     const bushes: Placement[] = [];
     const leaves: Placement[] = [];
-    for (let g = 0; g < 60; g++) {
+    for (let g = 0; g < 14; g++) { // autumn trees are ~5,500 triangles each: a few groves for colour, no more
       const cx = (rand() * 2 - 1) * (WORLD_HALF - 6), cz = (rand() * 2 - 1) * (WORLD_HALF - 6);
       const kind = Math.floor(rand() * 3);
       for (let i = 0; i < 4; i++) {
@@ -243,12 +243,12 @@ function AutumnGroves() {
 const CHUNK = 20;
 const windTime = { value: 0 };
 
-/** One clump = 7 short, thin blades, dark at the root and sun-bleached at the tip. */
+/** One clump = 4 short, thin blades, dark at the root and sun-bleached at the tip. */
 function bladeClump() {
   const rand = rng(5);
   const base = new THREE.Color("#2f7a2a"), tip = new THREE.Color("#a6dc63");
   const geos: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 4; i++) {
     const h = 0.05 + rand() * 0.11;
     const w = 0.03 + rand() * 0.02;
     const g = new THREE.BoxGeometry(w, h, w).translate((rand() - 0.5) * 0.5, h / 2, (rand() - 0.5) * 0.5);
@@ -300,7 +300,7 @@ function Meadow() {
     for (let x = -WORLD_HALF; x < WORLD_HALF; x += 0.9)
       for (let z = -WORLD_HALF; z < WORLD_HALF; z += 0.9) {
         const busy = (x > TOWN[0] - 6 && x < TOWN[2] + 6 && z > TOWN[1] - 6 && z < TOWN[3] + 6) || FARMS.some((f) => Math.abs(x - f.center[0]) < 26 && Math.abs(z - f.center[1]) < 26);
-        if (!busy && rand() < 0.7) continue; // thinner in the wilds between places
+        if (!busy && rand() < 0.82) continue; // thinner in the wilds between places
         add(x + (rand() - 0.5) * 0.7, z + (rand() - 0.5) * 0.7);
       }
     return [...map.values()];
@@ -328,7 +328,7 @@ function MeadowChunk({ geometry, material, pts }: { geometry: THREE.BufferGeomet
     if (ref.current!.instanceColor) ref.current!.instanceColor.needsUpdate = true;
     ref.current!.computeBoundingSphere();
   }, [pts]);
-  return <instancedMesh ref={ref} args={[geometry, material, pts.length]} receiveShadow />;
+  return <instancedMesh name="meadow" ref={ref} args={[geometry, material, pts.length]} receiveShadow />;
 }
 
 /* --------------------------------------------------------------- flowers */
@@ -342,7 +342,7 @@ function Flowers() {
     const rand = rng(7);
     const out: [number, number, number][] = [];
     // flowers grow in little patches, like a real meadow
-    for (let p = 0; p < 280; p++) {
+    for (let p = 0; p < 180; p++) {
       const cx = (rand() * 2 - 1) * WORLD_HALF, cz = (rand() * 2 - 1) * WORLD_HALF;
       const hue = rand();
       for (let i = 0; i < 12; i++) {

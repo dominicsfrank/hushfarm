@@ -15,7 +15,6 @@ export function Ambient() {
       <Clouds />
       <Flock center={[-20, -40]} radius={26} height={14} count={7} seed={1} />
       <Flock center={[30, 30]} radius={20} height={12} count={5} seed={2} />
-      <Flock center={[-60, 50]} radius={18} height={13} count={6} seed={3} />
       <BannerPlane />
       <Butterflies />
       <Smoke />
@@ -100,7 +99,7 @@ function Flock({ center, radius, height, count, seed }: { center: [number, numbe
 const BUTTERFLY_COLORS = ["#ffffff", "#ffd166", "#ff8fab", "#9bf6ff", "#ffadad", "#cdb4db"];
 
 function Butterflies() {
-  const COUNT = 90;
+  const COUNT = 50;
   const ref = useRef<THREE.InstancedMesh>(null);
   const data = useMemo(() => {
     const r = rng(55);
@@ -163,7 +162,7 @@ function Smoke() {
         const chimney = buildingModel(b)?.chimney;
         if (!chimney) return [];
         return [new THREE.Vector3(b.pos[0], 0, b.pos[1]).add(chimney.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), b.rotY))];
-      }),
+      }).slice(0, 16), // a handful of smoking chimneys reads as "lived in"; every one would just cost frames
     [],
   );
   const ref = useRef<THREE.InstancedMesh>(null);

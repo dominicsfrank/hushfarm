@@ -1,6 +1,6 @@
 "use client";
-import { Suspense } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Suspense, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { FARMS } from "@/game/world";
 import { preloadAssets } from "@/three/assets";
@@ -14,12 +14,51 @@ import { Village } from "./Village";
 
 preloadAssets();
 
+/**
+ * Compile every shader once, up front: briefly show everything (hidden LODs,
+ * night-only stars, unused tools...) with culling off, compile, and render one
+ * frame so the shadow-depth variants are built too. Without this the first
+ * dusk / night / first look at a new area stalls while the GPU driver compiles.
+ */
+function ShaderWarmup() {
+  const { gl, scene, camera } = useThree();
+  const frame = useRef(0);
+  useFrame(() => {
+    if (++frame.current !== 3) return;
+    const saved: [THREE.Object3D, boolean, boolean][] = [];
+    scene.traverse((o) => {
+      saved.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    gl.compile(scene, camera);
+    gl.shadowMap.needsUpdate = true;
+    gl.render(scene, camera);
+    for (const [o, v, f] of saved) {
+      o.visible = v;
+      o.frustumCulled = f;
+    }
+  });
+  return null;
+}
+
+/** The shadow pass is the heaviest part of a frame: redraw the shadow map every other frame only. */
+function ShadowThrottle() {
+  const gl = useThree((s) => s.gl);
+  const frame = useRef(0);
+  useFrame(() => {
+    gl.shadowMap.autoUpdate = false;
+    if (++frame.current % 2 === 0) gl.shadowMap.needsUpdate = true;
+  });
+  return null;
+}
+
 export default function World() {
   return (
     <Canvas
       className="world"
-      shadows={{ type: THREE.PCFSoftShadowMap }}
-      dpr={[1, 1.5]}
+      shadows={{ type: THREE.PCFShadowMap }}
+      dpr={[1, 1.25]}
       camera={{ fov: 38, near: 0.5, far: 1200, position: [11, 12.5, 15] }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
       onCreated={(state) => {
@@ -39,6 +78,8 @@ export default function World() {
         <Village />
         <Ambient />
         <Player />
+        <ShaderWarmup />
+        <ShadowThrottle />
       </Suspense>
     </Canvas>
   );

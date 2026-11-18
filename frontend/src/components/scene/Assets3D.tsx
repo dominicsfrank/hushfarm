@@ -107,15 +107,22 @@ export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, ...
   }, [animations, mixer, name, phase]);
 
   const root = useRef<THREE.Group>(null);
-  const lod = useRef({ acc: 0, frame: Math.floor(Math.random() * 4) });
+  const lod = useRef({ acc: 0, frame: Math.floor(Math.random() * 4), level: -1 });
   const wp = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, dt) => {
-    // animation LOD: full rate up close, every 3rd frame in the middle distance, frozen far away
+    // LOD: a character is 10-20 meshes, so distance decides how much of it we pay for.
+    // near: animated + shadow | mid: animated every 3rd frame, no shadow | far: hidden
     const l = lod.current;
     l.acc += dt;
     l.frame++;
     const d = root.current ? root.current.getWorldPosition(wp).distanceTo(camera.position) : 0;
-    if (d > 70 || (d > 32 && l.frame % 3 !== 0)) return;
+    const level = d < 28 ? 0 : d < 60 ? 1 : 2;
+    if (level !== l.level && root.current) {
+      l.level = level;
+      root.current.visible = level < 2;
+      scene.traverse((o) => { o.castShadow = level === 0 && (o as THREE.Mesh).isMesh; });
+    }
+    if (level === 2 || (level === 1 && l.frame % 3 !== 0)) return;
     const step = Math.min(l.acc, 0.15);
     l.acc = 0;
     if (action && motion) {
