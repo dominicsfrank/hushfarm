@@ -23,15 +23,21 @@ export type Track = (typeof TRACKS)[number];
 /** Exact loop length of each track in seconds (MP3 decoding adds padding after it). */
 const LOOP_SECONDS: Record<Track, number> = { menu: 47.995646, morning: 47.995646, farm: 39.996372, town: 47.995646, night: 53.998005, festival: 42.144218 };
 
-const MUSIC_VOLUME = 0.32;
+const MUSIC_VOLUME = 0.26;
 const SFX_VOLUME = 0.75;
 const FADE_S = 1.6;
 
-let ctx: AudioContext | null = null;
-let sfxGain: GainNode | null = null;
-const buffers = new Map<Sfx, AudioBuffer>();
+/**
+ * One audio engine per page, kept on `globalThis`: dev hot-reload can load this
+ * module twice, and every copy must share the same (already unlocked) context.
+ */
+type Engine = { ctx: AudioContext; sfxGain: GainNode; musicGain: GainNode; buffers: Map<Sfx, AudioBuffer> };
+const g = globalThis as unknown as { __hushfarmAudio?: Engine };
+let ctx: AudioContext | null = g.__hushfarmAudio?.ctx ?? null;
+let sfxGain: GainNode | null = g.__hushfarmAudio?.sfxGain ?? null;
+const buffers: Map<Sfx, AudioBuffer> = g.__hushfarmAudio?.buffers ?? new Map();
 const musicBuffers = new Map<Track, Promise<AudioBuffer>>();
-let musicGain: GainNode | null = null;
+let musicGain: GainNode | null = g.__hushfarmAudio?.musicGain ?? null;
 let playing: { track: Track; src: AudioBufferSourceNode; gain: GainNode } | null = null;
 let current: Track | null = null;
 let wanted: Track | null = null;
@@ -60,6 +66,7 @@ export function unlockAudio() {
   musicGain = ctx.createGain();
   musicGain.gain.value = muted ? 0 : MUSIC_VOLUME;
   musicGain.connect(ctx.destination);
+  g.__hushfarmAudio = { ctx, sfxGain, musicGain, buffers };
   for (const name of SFX) {
     fetch(`/audio/sfx/${name}.mp3`)
       .then((r) => r.arrayBuffer())
@@ -70,10 +77,16 @@ export function unlockAudio() {
   if (wanted) playMusic(wanted); // a track was asked for before the first click
 }
 
-export function sfx(name: Sfx, { volume = 1, rate = 1, jitter = 0.06 }: { volume?: number; rate?: number; jitter?: number } = {}) {
+export function sfx(name: Sfx, opts: { volume?: number; rate?: number; jitter?: number } = {}, retries = 8) {
+  const { volume = 1, rate = 1, jitter = 0.06 } = opts;
   if (!ctx || !sfxGain || muted) return;
+  if (ctx.state !== "running") void ctx.resume(); // the browser may have put it to sleep
   const buf = buffers.get(name);
-  if (!buf) return;
+  if (!buf) {
+    // still loading (e.g. the very first click): try again shortly instead of dropping it
+    if (retries > 0) setTimeout(() => sfx(name, opts, retries - 1), 150);
+    return;
+  }
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jitter);

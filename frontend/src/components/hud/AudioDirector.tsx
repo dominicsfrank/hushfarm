@@ -10,12 +10,13 @@ import { type ActionKind, useGame } from "@/game/store";
 import { inTown } from "@/game/world";
 import { runtime } from "@/three/shared";
 
-const ACTION_SFX: Record<ActionKind, [Parameters<typeof sfx>[0], number][]> = {
-  plant: [["seed-plant", 150], ["seed-plant", 500]],
-  water: [["watering", 250]],
-  harvest: [["scythe-swish", 150], ["harvest-pop", 380]],
-  trap: [["hoe-dig", 120], ["place-item", 520]],
-  steal: [["bush-rustle", 0]],
+/** Sounds for each farm action: [clip, delay ms, volume], timed to the animation. */
+const ACTION_SFX: Record<ActionKind, [Parameters<typeof sfx>[0], number, number][]> = {
+  plant: [["hoe-dig", 0, 0.8], ["seed-plant", 200, 1], ["seed-plant", 450, 1], ["seed-plant", 700, 1]],
+  water: [["watering", 150, 1], ["splash", 450, 0.35]],
+  harvest: [["scythe-swish", 120, 1], ["harvest-pop", 350, 1], ["pickup-item", 650, 0.6]],
+  trap: [["hoe-dig", 120, 1], ["hoe-dig", 520, 1], ["place-item", 760, 0.8]],
+  steal: [["bush-rustle", 0, 1]],
   ship: [],
 };
 
@@ -48,7 +49,7 @@ export function AudioDirector() {
 
     const unsub = useGame.subscribe((s, prev) => {
       if (s.lastAction && s.lastAction !== prev.lastAction)
-        for (const [name, delay] of ACTION_SFX[s.lastAction.kind]) setTimeout(() => sfx(name), delay);
+        for (const [name, delay, volume] of ACTION_SFX[s.lastAction.kind]) setTimeout(() => sfx(name, { volume }), delay);
       if (s.gazette && !prev.gazette) {
         sfx("jingle-good-night", { jitter: 0 });
         setTimeout(() => sfx("jingle-new-day", { jitter: 0 }), 1500);
