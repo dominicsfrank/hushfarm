@@ -5,9 +5,10 @@
  * here instead of React state so the render loop never triggers re-renders.
  */
 import * as THREE from "three";
+import { FARM_BY_ID } from "@/game/world";
 
 export const runtime = {
-  player: new THREE.Vector3(-4.2, 0, 1.5),
+  player: new THREE.Vector3(FARM_BY_ID.player.center[0] - 4.2, 0, FARM_BY_ID.player.center[1] + 1.5),
   /** 0 = full daylight, 1 = deep night. Smoothly animated by <DayNight/>. */
   night: 0,
 };
@@ -59,6 +60,39 @@ export function pixelTexture(
   tex.minFilter = THREE.NearestMipmapLinearFilter;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Cobblestone paving: staggered 8x6 px stones (1 x 0.75 units) with mortar joints, each stone its own shade. */
+export function pavingTexture() {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const stones = ["#b9ab95", "#a89a84", "#c7baa3", "#9d917d", "#b3a28a", "#c2b49c"];
+  let s = 5;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  ctx.fillStyle = "#6f6558"; // mortar
+  ctx.fillRect(0, 0, size, size);
+  for (let row = 0; row < size / 6 + 1; row++) {
+    const y = row * 6, shift = row % 2 ? 4 : 0;
+    for (let x = -8 + shift; x < size; x += 8) {
+      ctx.fillStyle = stones[Math.floor(rand() * stones.length)];
+      ctx.fillRect(x + 1, y + 1, 7, 5);
+      ctx.fillStyle = "rgba(255,255,255,0.12)"; // worn highlight on the top edge
+      ctx.fillRect(x + 1, y + 1, 7, 1);
+      if (rand() < 0.25) {
+        ctx.fillStyle = "rgba(60,50,40,0.25)";
+        ctx.fillRect(x + 2 + Math.floor(rand() * 5), y + 2 + Math.floor(rand() * 3), 1, 1);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestMipmapLinearFilter;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
