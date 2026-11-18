@@ -378,7 +378,7 @@ export function Player() {
   return (
     <>
       <group ref={group}>
-        <AnimatedModel name="farmer" motion={motion} hold={<HeldTool kind={held} />} afterAnimate={afterAnimate} />
+        <AnimatedModel name="farmer" motion={motion} hold={<HeldTool kind={held} />} afterAnimate={afterAnimate} lod={false} />
       </group>
       <group ref={viewModel} visible={false}>
         <group scale={1.3}>

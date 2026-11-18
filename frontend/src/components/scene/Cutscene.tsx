@@ -9,7 +9,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { CUTSCENES, type Shot } from "@/game/cutscenes";
 import { useGame } from "@/game/store";
-import { FARMS, type FarmId } from "@/game/world";
+import { FARMS, type FarmId, groundHeight } from "@/game/world";
 import type { AssetName } from "@/three/assets";
 import { bench, trophy } from "@/three/models";
 import { goldMaterial, runtime, voxelMaterial } from "@/three/shared";
@@ -42,21 +42,37 @@ const STILL: MutableRefObject<Motion> = { current: { speed: 0 } };
 /** The cart rolls from the town's north gate up the main road to your farm gate. */
 const CART_FROM = -11, CART_TO = -38.5;
 
+const CART_X = 0.4;
+
 function Prologue({ progress }: { progress: MutableRefObject<number> }) {
   const group = useRef<THREE.Group>(null);
+  const horseRef = useRef<THREE.Group>(null);
+  const cartRef = useRef<THREE.Group>(null);
   const horse = useRef<Motion>({ speed: 1 });
   useFrame(() => {
     const z = THREE.MathUtils.lerp(CART_FROM, CART_TO, progress.current);
-    group.current?.position.set(0.6, 0, z);
+    group.current?.position.set(CART_X, 0, z);
+    // up and over the bridge arch: the horse leads (it's 2.6 ahead, i.e. further north), the cart follows
+    const hz = z - 2.6, cz = z + 0.6;
+    const hy = groundHeight(CART_X, hz), cy = groundHeight(CART_X, cz);
+    horseRef.current?.position.set(0, hy, 2.6);
+    if (cartRef.current) {
+      cartRef.current.position.set(0, cy, 0);
+      cartRef.current.rotation.x = Math.atan2(groundHeight(CART_X, cz - 1.5) - groundHeight(CART_X, cz + 1.5), 3); // tilt with the slope
+    }
     horse.current.speed = progress.current < 1 ? 1 : 0;
-    runtime.player.set(0.6, 0, z); // shadows and lamp lights follow the cart
+    runtime.player.set(CART_X, 0, z); // shadows and lamp lights follow the cart
   });
   return (
     <group ref={group} rotation-y={Math.PI}>
-      <AnimatedModel name="horse" motion={horse} position={[0, 0, 2.6]} />
-      <Baked name="cart-straight" position={[0, 0, -0.6]} />
-      <AnimatedModel name="quartermaster" motion={STILL} afterAnimate={sit} position={[0, 0.55, 0.5]} />
-      <AnimatedModel name="farmer" motion={STILL} afterAnimate={sit} position={[0, 0.55, -1.4]} />
+      <group ref={horseRef}>
+        <AnimatedModel name="horse" motion={horse} />
+      </group>
+      <group ref={cartRef}>
+        <Baked name="cart-straight" position={[0, 0, -0.6]} />
+        <AnimatedModel name="quartermaster" motion={STILL} afterAnimate={sit} position={[0, 0.55, 0.5]} />
+        <AnimatedModel name="farmer" motion={STILL} afterAnimate={sit} position={[0, 0.55, -1.4]} />
+      </group>
     </group>
   );
 }

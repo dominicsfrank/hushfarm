@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { FARMS } from "@/game/world";
 import { preloadAssets } from "@/three/assets";
+import { runtime } from "@/three/shared";
 import { DayNight } from "./DayNight";
 import { Farm } from "./Farm";
 import { Cutscene } from "./Cutscene";
@@ -43,13 +44,19 @@ function ShaderWarmup() {
   return null;
 }
 
-/** The shadow pass is the heaviest part of a frame: redraw the shadow map every other frame only. */
+/**
+ * The shadow pass is the heaviest part of a frame. While the farmer moves (the sun's shadow box
+ * follows them) it is redrawn every frame so nothing stutters; standing still, every other frame.
+ */
 function ShadowThrottle() {
   const gl = useThree((s) => s.gl);
   const frame = useRef(0);
+  const last = useRef(new THREE.Vector3());
   useFrame(() => {
     gl.shadowMap.autoUpdate = false;
-    if (++frame.current % 2 === 0) gl.shadowMap.needsUpdate = true;
+    const moved = last.current.distanceToSquared(runtime.player) > 1e-6;
+    last.current.copy(runtime.player);
+    if (moved || ++frame.current % 2 === 0) gl.shadowMap.needsUpdate = true;
   });
   return null;
 }

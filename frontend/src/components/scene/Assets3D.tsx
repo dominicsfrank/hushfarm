@@ -85,8 +85,10 @@ export interface Motion {
  * Animated GLB. With `motion`, the clip only plays while moving (walk cycles);
  * without it the clip loops forever (windmill, beehive, gardener digging...).
  */
-export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, ...props }: {
+export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, lod = true, ...props }: {
   name: AssetName;
+  /** Distance-based detail (off for the player, who must never pop). */
+  lod?: boolean;
   motion?: MutableRefObject<Motion>;
   phase?: number;
   /** Something to put in the character's right hand (rendered inside the forearm bone). */
@@ -107,16 +109,19 @@ export function AnimatedModel({ name, motion, phase = 0, hold, afterAnimate, ...
   }, [animations, mixer, name, phase]);
 
   const root = useRef<THREE.Group>(null);
-  const lod = useRef({ acc: 0, frame: Math.floor(Math.random() * 4), level: -1 });
+  const lodState = useRef({ acc: 0, frame: Math.floor(Math.random() * 4), level: -1 });
   const wp = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, dt) => {
     // LOD: a character is 10-20 meshes, so distance decides how much of it we pay for.
     // near: animated + shadow | mid: animated every 3rd frame, no shadow | far: hidden
-    const l = lod.current;
+    const l = lodState.current;
     l.acc += dt;
     l.frame++;
-    const d = root.current ? root.current.getWorldPosition(wp).distanceTo(camera.position) : 0;
-    const level = d < 28 ? 0 : d < 60 ? 1 : 2;
+    const d = lod && root.current ? root.current.getWorldPosition(wp).distanceTo(camera.position) : 0;
+    // hysteresis: a character hovering around a threshold must not flip every frame
+    const near = l.level <= 0 ? 32 : 26;
+    const far = l.level === 2 ? 100 : 110;
+    const level = d < near ? 0 : d < far ? 1 : 2;
     if (level !== l.level && root.current) {
       l.level = level;
       root.current.visible = level < 2;
