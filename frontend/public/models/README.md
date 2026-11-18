@@ -4,8 +4,11 @@
 |---|---|---|
 | `blockimagine/` | [Cozy Farm – Free Blocky 3D Asset Pack](https://1camou.itch.io/cozy-farm-blockimagine) by BlockImagine / 1CAMOU (characters, animals, farmhouse, barn, windmill, well, tractor, fences...) | CC0 |
 | `harvest/` | [Voxel Thanksgiving & Autumn Harvest](https://zaddyfi.itch.io/harvest-thanksgiving) by ZaddyFi, free tier (autumn trees, scarecrow, pumpkins, hay, festival props, turkeys); only the models the game uses are kept | CC0 |
+| `medieval/` | [Medieval Voxel Assets](https://felixstrefter.itch.io/medieval-voxel-assets) by Felix Strefter (town walls, towers, gates, houses, stalls, stage, lamps, flags); only the models the game uses are kept | CC0 |
+| `winter/` | [Cozy Winter – Free Blocky 3D Asset Pack](https://1camou.itch.io/cozy-winter-blockimagine) by BlockImagine / 1CAMOU (lumberjack, baker, singer, street lamp) | CC0 |
+| `pirate/` | [Pirate Cove – Free Blocky 3D Asset Pack](https://1camou.itch.io/pirate-cove-blockimagine) by BlockImagine / 1CAMOU (timber houses, merchant, cook, navigator, quartermaster, fisherman, rowboat, gulls) | CC0 |
 | `_local/` | Packs whose licence forbids redistribution. They stay on your machine and are git-ignored | — |
 
-Crops, padlocks, shops, bridge, tools, clouds, birds and the biplane are procedural voxel models in `src/three/models.ts`.
+Crops, padlocks, shops, cottages, the chapel, bridge, jetty, tools, clouds, birds and the biplane are procedural voxel models in `src/three/models.ts`.
 
 The Zama logos in `public/brand/zama/` come from the official [Zama Brand Kit](https://www.zama.org/zama-brand-kit) and appear only as attribution for this Zama hackathon entry.
