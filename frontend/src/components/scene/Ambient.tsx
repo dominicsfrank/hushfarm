@@ -3,17 +3,19 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { SHOPS, WORLD_HALF, isWild } from "@/game/world";
-import { biplane, bird, cloud, shop } from "@/three/models";
+import { BUILDINGS, WORLD_HALF, isWild } from "@/game/world";
+import { biplane, bird, cloud } from "@/three/models";
 import { runtime, voxelMaterial } from "@/three/shared";
 import { rng } from "@/three/voxel";
+import { buildingModel } from "./Village";
 
 export function Ambient() {
   return (
     <>
       <Clouds />
-      <Flock center={[-10, -30]} radius={22} height={14} count={7} seed={1} />
-      <Flock center={[30, 10]} radius={16} height={11} count={5} seed={2} />
+      <Flock center={[-20, -40]} radius={26} height={14} count={7} seed={1} />
+      <Flock center={[30, 30]} radius={20} height={12} count={5} seed={2} />
+      <Flock center={[-60, 50]} radius={18} height={13} count={6} seed={3} />
       <BannerPlane />
       <Butterflies />
       <Smoke />
@@ -98,7 +100,7 @@ function Flock({ center, radius, height, count, seed }: { center: [number, numbe
 const BUTTERFLY_COLORS = ["#ffffff", "#ffd166", "#ff8fab", "#9bf6ff", "#ffadad", "#cdb4db"];
 
 function Butterflies() {
-  const COUNT = 48;
+  const COUNT = 90;
   const ref = useRef<THREE.InstancedMesh>(null);
   const data = useMemo(() => {
     const r = rng(55);
@@ -154,12 +156,13 @@ function Butterflies() {
 /* ----------------------------------------------------------------- smoke */
 
 function Smoke() {
-  const PER = 10;
+  const PER = 8;
   const sources = useMemo(
     () =>
-      SHOPS.map((s) => {
-        const local = shop(s.wall, s.roof, s.awning).chimney.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY);
-        return new THREE.Vector3(s.pos[0], 0, s.pos[1]).add(local);
+      BUILDINGS.flatMap((b) => {
+        const chimney = buildingModel(b)?.chimney;
+        if (!chimney) return [];
+        return [new THREE.Vector3(b.pos[0], 0, b.pos[1]).add(chimney.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), b.rotY))];
       }),
     [],
   );
@@ -222,7 +225,7 @@ function BannerPlane() {
     img.src = "/brand/zama/zama-logo.svg";
     return tex;
   }, []);
-  const RADIUS = 46, HEIGHT = 22;
+  const RADIUS = 72, HEIGHT = 26;
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime * 0.11;
     const g = plane.current;

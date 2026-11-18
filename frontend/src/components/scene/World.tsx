@@ -19,7 +19,7 @@ export default function World() {
     <Canvas
       className="world"
       shadows={{ type: THREE.PCFSoftShadowMap }}
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       camera={{ fov: 38, near: 0.5, far: 1200, position: [11, 12.5, 15] }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
       onCreated={(state) => {

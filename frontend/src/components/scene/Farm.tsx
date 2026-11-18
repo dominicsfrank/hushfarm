@@ -1,42 +1,16 @@
 "use client";
 /**
- * A homestead: farmhouse, fence ring, the 4x4 encrypted board and the
+ * A homestead: farmhouse, the 4x4 encrypted board (the fence ring is in FENCES) and the
  * themed props / animals that make every neighbour's farm recognisable.
  */
-import { useMemo } from "react";
 import { Html } from "@react-three/drei";
-import { FARM_RING, type FarmDef, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
-import { AnimatedModel, Baked, BakedInstances, type Placement, Wanderer } from "./Assets3D";
+import { type FarmDef, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
+import { AnimatedModel, Baked, BakedInstances, Wanderer } from "./Assets3D";
 import { Plot } from "./Plot";
-
-/** Fence segments (2.5 units each) around a rectangle, with a gate gap centred on every side. */
-export function fenceRect(x0: number, z0: number, x1: number, z1: number, gate = 2.5): Placement[] {
-  const L = 2.5;
-  const out: Placement[] = [];
-  const side = (from: number, to: number, fixed: number, alongX: boolean) => {
-    const n = Math.floor((to - from) / L);
-    const start = from + (to - from - n * L) / 2 + L / 2;
-    const mid = (from + to) / 2;
-    for (let i = 0; i < n; i++) {
-      const t = start + i * L;
-      if (Math.abs(t - mid) < gate) continue;
-      out.push(alongX ? [t, fixed, 0] : [fixed, t, Math.PI / 2]);
-    }
-  };
-  side(x0, x1, z0, true);
-  side(x0, x1, z1, true);
-  side(z0, z1, x0, false);
-  side(z0, z1, x1, false);
-  return out;
-}
 
 export function Farm({ def }: { def: FarmDef }) {
   const [cx, cz] = def.center;
   const isPlayer = def.id === "player";
-  const fences = useMemo(
-    () => fenceRect(cx - FARM_RING.half, cz + FARM_RING.dz - FARM_RING.half, cx + FARM_RING.half, cz + FARM_RING.dz + FARM_RING.half),
-    [cx, cz],
-  );
   // pen in front of the house (left of the beds) and the back-right corner
   const pen: [number, number, number, number] = [cx - 10, cz + 1, cx - 4.4, cz + 8.6];
   const back: [number, number, number, number] = [cx + 3.4, cz - 10.6, cx + 10, cz - 4.6];
@@ -44,7 +18,6 @@ export function Farm({ def }: { def: FarmDef }) {
   return (
     <group>
       <Baked name="farmhouse" position={[cx + HOUSE_OFFSET[0], 0, cz + HOUSE_OFFSET[1]]} scale={[def.mirror ? -HOUSE_SCALE : HOUSE_SCALE, HOUSE_SCALE, HOUSE_SCALE]} />
-      <BakedInstances name="fence" placements={fences} />
 
       {Array.from({ length: PLOT_COUNT }, (_, i) => (
         <Plot key={i} farm={def.id} index={i} />

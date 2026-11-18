@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Crop, Defense, PHASE_INFO, PHASE_SECONDS, type Phase, type Tool, useGame } from "@/game/store";
-import { FARM_BY_ID, FARMS, type FarmId } from "@/game/world";
+import { FARMS, type FarmId, farmArrival } from "@/game/world";
 import { type AssetName, previewUrl } from "@/three/assets";
 import { ICONS, PixelIcon } from "./PixelIcon";
 import { Logo } from "./StartScreen";
@@ -172,10 +172,7 @@ function RightPanel() {
   const score = useGame((s) => s.score);
   const teleport = useGame((s) => s.teleport);
   const opponents = FARMS.filter((f) => f.id !== "player");
-  const goTo = (id: FarmId) => {
-    const [cx, cz] = FARM_BY_ID[id].center;
-    teleport([cx, cz + 11.5]);
-  };
+  const goTo = (id: FarmId) => teleport(farmArrival(id));
   return (
     <div className="hud-right">
       <div className="panel opponents">
@@ -190,7 +187,7 @@ function RightPanel() {
             <span className="opponent__go">➜</span>
           </button>
         ))}
-        <button className="opponent opponent--home" onClick={() => teleport([0, 11.5])}>
+        <button className="opponent opponent--home" onClick={() => goTo("player")}>
           <span className="opponent__info"><b>Back home</b></span>
           <span className="opponent__go">⌂</span>
         </button>

@@ -235,6 +235,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .npc-tag { display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-display); font-size: 15px; color: #fff; text-shadow: 0 2px 0 #000, 0 0 6px #000; white-space: nowrap; }
 .npc-tag__bubble { font-family: var(--font-body); font-weight: 800; font-size: 12px; color: var(--wood-900); background: #fff8e6; padding: 1px 8px; border-radius: 9px; text-shadow: none; }
 .shop-sign { padding: 2px 12px; font-family: var(--font-display); font-size: 20px; color: #fff4d6; background: #5a3a20; border: 3px solid #2a170b; border-radius: 4px; white-space: nowrap; text-shadow: 0 2px 0 #2a160a; }
+.gate-sign { font-family: var(--font-display); font-size: 17px; color: #ffe08a; white-space: nowrap; text-shadow: 0 2px 0 #2a160a; backface-visibility: hidden; }
 .price-board { width: 300px; padding: 10px 16px; font-family: var(--font-display); font-size: 22px; line-height: 1.35; color: #fff4d6; text-shadow: 0 2px 0 #2a160a; }
 .price-board b { color: var(--gold-400); font-weight: 400; }
 .price-board__title { font-size: 26px; text-align: center; color: var(--gold-300); }
