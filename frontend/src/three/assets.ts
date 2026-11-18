@@ -30,21 +30,18 @@ export const HARVEST_ASSETS = [
   "turkey_poult", "lantern_candle", "leaf_pile_mixed", "wheelbarrow_pumpkins", "apple_basket_red", "apple_basket_green",
 ] as const;
 
-/** Felix Strefter "Medieval Voxel Assets" (CC0): town walls, towers, gates, houses, stalls, lamps, flags. */
+/** Felix Strefter "Medieval Voxel Assets" (CC0): town walls, towers, gates, a small house, a booth, the stage, lamps, flags. */
 export const MEDIEVAL_ASSETS = [
-  "house-1", "house-2", "house-3", "shop-simple", "shop-closed", "kiosk", "tower-simple", "tower-complex", "wall-simple",
-  "wall-simple-windows", "wall-entrance", "wall-stairs", "lamp-ground-large", "cart-straight", "sing-post",
-  "flag-large-red", "flag-large-blue", "flag-large-green", "base-banner-red", "base-banner-blue",
+  "house-3", "shop-closed", "kiosk", "tower-simple", "tower-complex", "wall-simple", "wall-simple-windows", "wall-entrance",
+  "lamp-ground-large", "cart-straight", "flag-large-red", "flag-large-blue", "flag-large-green",
 ] as const;
 /** The medieval pack is modelled smaller than the farm pack; this brings doors up to farmer height. */
 export const MEDIEVAL_SCALE = 1.35;
 
 /** BlockImagine "Cozy Winter" (CC0): townsfolk who aren't farmers, and a street lamp. */
 export const WINTER_ASSETS = ["lumberjack", "baker", "carol-singer", "lamp-post"] as const;
-/** BlockImagine "Pirate Cove" (CC0): harbour folk, the timber tavern used as country houses, lake props. */
-export const PIRATE_ASSETS = [
-  "tavern", "merchant", "cook", "navigator", "quartermaster", "deckhand", "lantern-post", "barrels", "rowboat", "seagull",
-] as const;
+/** BlockImagine "Pirate Cove" (CC0): harbour folk and lake props. */
+export const PIRATE_ASSETS = ["merchant", "cook", "navigator", "quartermaster", "deckhand", "rowboat", "seagull"] as const;
 
 export type AssetName =
   | (typeof ASSETS)[number] | (typeof HARVEST_ASSETS)[number] | (typeof MEDIEVAL_ASSETS)[number]
@@ -65,9 +62,9 @@ export const CLIPS: Partial<Record<AssetName, string>> = {
   hen: "walk_peck_loop", horse: "walk_loop", mailbox: "flag_swing_loop", milkmaid: "walk_loop", pig: "trot_loop",
   rancher: "walk_loop", sheep: "walk_loop", sheepdog: "trot_loop", shepherd: "walk_loop", tractor: "idle_loop",
   "vegetable-bed": "sway_loop", well: "crank_loop", windmill: "spin_loop",
-  lumberjack: "walk_loop", baker: "walk_loop", "carol-singer": "sing_loop", "lamp-post": "swing_loop", tavern: "sign_swing_loop",
+  lumberjack: "walk_loop", baker: "walk_loop", "carol-singer": "sing_loop", "lamp-post": "swing_loop",
   merchant: "walk_loop", cook: "walk_loop", navigator: "spyglass_look_loop", quartermaster: "walk_loop", deckhand: "walk_loop",
-  "lantern-post": "swing_loop", rowboat: "rock_loop", seagull: "fly_loop",
+  rowboat: "rock_loop", seagull: "fly_loop",
 };
 
 export function preloadAssets() {

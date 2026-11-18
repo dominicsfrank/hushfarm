@@ -33,7 +33,7 @@ export interface FarmDef {
 
 export const FARMS: FarmDef[] = [
   { id: "player", name: "Your Homestead", owner: "FarmerNeo", avatar: "farmer", direction: "Home", theme: "home", center: [0, -52], mirror: false, route: [[0, -42], [0, 10]] },
-  { id: "hilde", name: "Oma Hilde's Orchard", owner: "Oma Hilde", avatar: "grandma", direction: "North-East", theme: "orchard", center: [58, -58], mirror: true, route: [[47, -59], [36, -59], [36, -34], [0, -34], [0, 10]] },
+  { id: "hilde", name: "Oma Hilde's Orchard", owner: "Oma Hilde", avatar: "grandma", direction: "North", theme: "orchard", center: [0, -89], mirror: true, route: [[0, -79], [0, -74], [36, -74], [36, -34], [0, -34], [0, 10]] },
   { id: "max", name: "Farmer Max's Ranch", owner: "Farmer Max", avatar: "rancher", direction: "East", theme: "ranch", center: [80, 10], mirror: false, route: [[69, 9], [64, 9], [62, 22], [12, 22]] },
   { id: "lena", name: "Lena's Dairy", owner: "Lena", avatar: "milkmaid", direction: "South-West", theme: "dairy", center: [-62, 84], mirror: true, route: [[-51, 83], [0, 83], [0, 34]] },
   { id: "gottlieb", name: "Gottlieb's Mill", owner: "Gottlieb", avatar: "grandpa", direction: "West", theme: "mill", center: [-80, 10], mirror: false, route: [[-69, 9], [-64, 9], [-62, 22], [-12, 22]] },
@@ -64,7 +64,7 @@ export const LAKE: [number, number, number] = [44, 88, 14];
 export const DOCK: [number, number, number, number] = [29, 85, 38.5, 87];
 export const onDock = (x: number, z: number) => x > DOCK[0] && x < DOCK[2] && z > DOCK[1] && z < DOCK[3];
 export const PASTURE: [number, number, number, number] = [70, 28, 96, 46];
-export const ORCHARD: [number, number, number, number] = [72, -72, 92, -46];
+export const ORCHARD: [number, number, number, number] = [16, -99, 36, -82];
 export const GARDEN: [number, number, number, number] = [14, -48, 28, -40];
 /** Pumpkin fair in the south-east corner of the town. */
 export const FAIRGROUND: [number, number, number, number] = [34, 50, 51, 63];
@@ -86,15 +86,15 @@ export const ROADS: Road[] = [
   { pts: [[0, 83], [-56, 83]], w: 1.2 }, // Lena's lane
   { pts: [[56, 22], [62, 22], [64, 9], [76.8, 9]], w: 1.3 }, // east gate -> Max's yard
   { pts: [[-56, 22], [-62, 22], [-64, 9], [-73.8, 9]], w: 1.3 }, // west gate -> Gottlieb's yard
-  { pts: [[0, -34], [36, -34], [36, -59], [54.8, -59]], w: 1.2 }, // Hilde's lane
+  { pts: [[0, -34], [36, -34], [36, -74]], w: 1.2 }, // Hilde's lane
   { pts: [[-3.2, -53], [-62, -53], [-62, 22]], w: 1.2 }, // homestead west gate -> west bridge -> mill road
   // spurs to the places in between, so no field or pond is cut off
-  { pts: [[69, -59], [74, -59]], w: 0.9 }, // Hilde's back gate -> orchard
+  { pts: [[26, -74], [26, -82]], w: 0.9 }, // -> Hilde's orchard
   { pts: [[62, 22], [66, 26], [66, 37], [70, 37]], w: 0.9 }, // -> sheep pasture gate
   { pts: [[1.4, -38.5], [21, -38.5], [21, -40]], w: 0.9 }, // -> community garden gate (outside your fence)
-  // Hollow Lane: the hamlet behind the homestead, a loop from your back gate to Hilde's lane and the west lane
-  { pts: [[0, -54], [0, -80]], w: 1.1 },
-  { pts: [[-62, -53], [-62, -80], [36, -80], [36, -59]], w: 1.2 },
+  // Back Lane: from your back gate past Oma Hilde's farm, looping round to Hilde's lane and the west lane
+  { pts: [[0, -54], [0, -82.4]], w: 1.1 },
+  { pts: [[-62, -53], [-62, -74], [36, -74]], w: 1.2 },
   { pts: [[-36, -53], [-36, -46.5]], w: 0.9 }, // -> duck pond
   { pts: [[-20, -53], [-20, -56.5]], w: 0.9 }, // -> paddock gate
   { pts: [[-62, 22], [-70, 30], [-80, 38]], w: 0.9 }, // -> hilltop windmill
@@ -297,7 +297,7 @@ function footprint(b: Pick<Building, "kind" | "asset">): { w: number; d: number;
     case "cottage": return { w: 5.2, d: 4.2, yard: 1.4 };
     default: {
       const size: Partial<Record<AssetName, [number, number]>> = {
-        "house-1": [8.8, 8.6], "house-2": [6.5, 8.2], "house-3": [5.5, 5.4], "shop-closed": [3.8, 3.2], "shop-simple": [3.2, 2.7], kiosk: [5.7, 8.1], tavern: [8.6, 8],
+        "house-3": [5.5, 5.4], "shop-closed": [3.8, 3.2], kiosk: [5.7, 8.1],
       };
       const [w, d] = size[b.asset!] ?? [4, 4];
       return { w, d, yard: 0.6 };
@@ -371,28 +371,16 @@ function lineRoads(segments: Road[], pool: Kind[], placed: Building[], fits: (c:
 
 const overlaps = ([ax0, az0, ax1, az1]: Collider, [bx0, bz0, bx1, bz1]: Collider, m: number) => bx0 < ax1 + m && bx1 > ax0 - m && bz0 < az1 + m && bz1 > az0 - m;
 
+/** Small houses only: cottages, the little stone house and the odd market booth. */
 const TOWN_POOL: Kind[] = [
-  { kind: "cottage" }, { kind: "cottage" }, { kind: "glb", asset: "house-1" }, { kind: "glb", asset: "house-2" },
-  { kind: "glb", asset: "house-3" }, { kind: "cottage" }, { kind: "glb", asset: "house-2" }, { kind: "glb", asset: "shop-closed" },
+  { kind: "cottage" }, { kind: "cottage" }, { kind: "glb", asset: "house-3" }, { kind: "cottage" }, { kind: "glb", asset: "shop-closed" },
 ];
-/** Out in the country: timber houses, cottages and the odd stone house. */
-const HAMLET_POOL: Kind[] = [
-  { kind: "glb", asset: "tavern" }, { kind: "cottage" }, { kind: "glb", asset: "tavern" }, { kind: "cottage" },
-  { kind: "glb", asset: "house-3" }, { kind: "cottage" }, { kind: "glb", asset: "house-2" },
-];
+const HAMLET_POOL: Kind[] = [{ kind: "cottage" }, { kind: "cottage" }, { kind: "glb", asset: "house-3" }];
 
 /** Country roads that get a hamlet of villagers' houses along them. */
 export const HAMLET_ROADS: Road[] = [
-  { pts: [[-60, -80], [34, -80]], w: 1.2 }, // Hollow Lane, right behind your house
-  { pts: [[0, -66], [0, -78]], w: 1.1 },
-  { pts: [[0, -41.5], [0, -25]], w: 1.4 }, // Brookside, just past your gate
-  { pts: [[0, -34], [36, -34], [36, -50]], w: 1.2 }, // Orchard Lane
-  { pts: [[-11.5, -53], [-62, -53], [-62, -28]], w: 1.2 }, // Millbrook, along the west lane
-  { pts: [[-62, -16], [-62, 22]], w: 1.2 },
-  { pts: [[0, 72], [0, 83], [-50, 83]], w: 1.2 }, // Lakeside
-  { pts: [[0, 83], [28, 86]], w: 1.4 },
-  { pts: [[-56, 22], [-62, 22], [-64, 9]], w: 1.3 },
-  { pts: [[56, 22], [62, 22], [64, 9]], w: 1.3 },
+  { pts: [[-30, -53], [-62, -53]], w: 1.2 }, // Millbrook, along the west lane
+  { pts: [[0, 72], [0, 83], [-44, 83]], w: 1.2 }, // Lakeside
 ];
 
 function layout() {
@@ -410,7 +398,7 @@ function layout() {
     if (overlaps(FAIRGROUND, bb, 1) || clearOf(bb, ...VIDEOTRON.pos, 4)) return false;
     return offRoads(bb, onPaving);
   };
-  lineRoads(STREETS, TOWN_POOL, placed, inTownFit, 2026, [1, 2.5]);
+  lineRoads(STREETS, TOWN_POOL, placed, inTownFit, 2026, [1.5, 3.5]);
 
   const edge = WORLD_HALF - WALL_HALF - 2;
   const countryFit = (bb: Collider) => {
@@ -423,7 +411,7 @@ function layout() {
     for (let x = bb[0]; x <= bb[2]; x += 1) if (Math.abs(riverZ(x) - (bb[1] + bb[3]) / 2) < RIVER_HALF_WIDTH + 2 + (bb[3] - bb[1]) / 2) return false;
     return offRoads(bb, onRoad);
   };
-  const walks = lineRoads(HAMLET_ROADS, HAMLET_POOL, placed, countryFit, 77, [2.5, 6]);
+  const walks = lineRoads(HAMLET_ROADS, HAMLET_POOL, placed, countryFit, 77, [4, 8]);
   return { placed, walks };
 }
 
