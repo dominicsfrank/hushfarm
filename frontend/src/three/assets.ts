@@ -21,9 +21,20 @@ export const ASSETS = [
   "rancher", "sheep", "sheepdog", "shepherd", "tractor", "vegetable-bed", "water-trough", "well",
   "wheelbarrow", "windmill",
 ] as const;
-export type AssetName = (typeof ASSETS)[number];
+/** ZaddyFi "Voxel Thanksgiving & Autumn Harvest" (CC0) — static props at real-world scale. */
+export const HARVEST_ASSETS = [
+  "autumn_tree_orange", "autumn_tree_red", "autumn_tree_yellow", "autumn_bush_red", "scarecrow_harvest",
+  "pumpkin_round", "pumpkin_tall", "pumpkin_white", "pumpkin_giant", "corn_stalk_bundle", "corn_stalk_single",
+  "wheat_sheaf", "hay_bale_round", "hay_bale_stack", "cider_barrel_stand", "chalkboard_cider_sign",
+  "sign_happy_harvest", "sign_pumpkin_patch", "feast_table_long", "feast_bench", "turkey_cute", "turkey_wild",
+  "turkey_poult", "lantern_candle", "leaf_pile_mixed", "wheelbarrow_pumpkins", "apple_basket_red", "apple_basket_green",
+] as const;
 
-export const assetUrl = (name: AssetName) => `/models/blockimagine/glb/${name}.glb`;
+export type AssetName = (typeof ASSETS)[number] | (typeof HARVEST_ASSETS)[number];
+
+const HARVEST_SET = new Set<string>(HARVEST_ASSETS);
+export const assetUrl = (name: AssetName) =>
+  HARVEST_SET.has(name) ? `/models/harvest/glb/${name}.glb` : `/models/blockimagine/glb/${name}.glb`;
 export const previewUrl = (name: AssetName) => `/models/blockimagine/previews/${name}.png`;
 
 /** Main looping clip of each animated asset. */
@@ -36,7 +47,7 @@ export const CLIPS: Partial<Record<AssetName, string>> = {
 };
 
 export function preloadAssets() {
-  ASSETS.forEach((a) => useGLTF.preload(assetUrl(a)));
+  [...ASSETS, ...HARVEST_ASSETS].forEach((a) => useGLTF.preload(assetUrl(a)));
 }
 
 /** Keep the pixel-art textures crisp and the surfaces matte. */

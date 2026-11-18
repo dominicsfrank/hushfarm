@@ -13,6 +13,7 @@ import { useGame } from "@/game/store";
 import { tree } from "@/three/models";
 import { VoxelGrid, rng } from "@/three/voxel";
 import { DIRT_PALETTE, GRASS_PALETTE, pixelTexture, voxelMaterial } from "@/three/shared";
+import { BakedInstances, type Placement } from "./Assets3D";
 
 const TEX_UNITS = 8; // one 64px texture tile covers 8 world units => 0.125 u/pixel
 
@@ -92,6 +93,7 @@ export function Terrain() {
       </mesh>
       <Pond />
       <Forest />
+      <AutumnGroves />
       <Meadow />
       <Wheat />
       <Flowers />
@@ -168,6 +170,38 @@ function TreeInstances({ variant, matrices }: { variant: number; matrices: THREE
     ref.current!.computeBoundingSphere();
   }, [matrices]);
   return <instancedMesh ref={ref} args={[geo, voxelMaterial, matrices.length]} castShadow receiveShadow />;
+}
+
+/** Patches of orange / red / yellow autumn trees with red bushes and leaf piles (ZaddyFi harvest pack). */
+function AutumnGroves() {
+  const sets = useMemo(() => {
+    const rand = rng(4242);
+    const trees: Placement[][] = [[], [], []];
+    const bushes: Placement[] = [];
+    const leaves: Placement[] = [];
+    for (let g = 0; g < 26; g++) {
+      const cx = (rand() * 2 - 1) * (WORLD_HALF - 6), cz = (rand() * 2 - 1) * (WORLD_HALF - 6);
+      const kind = Math.floor(rand() * 3);
+      for (let i = 0; i < 4; i++) {
+        const x = cx + (rand() - 0.5) * 7, z = cz + (rand() - 0.5) * 7;
+        if (!isWild(x, z, 1.5)) continue;
+        const r = rand();
+        if (r < 0.55) trees[(kind + (r < 0.12 ? 1 : 0)) % 3].push([x, z, rand() * 6.28, 1.1 + rand() * 0.6]);
+        else if (r < 0.85) bushes.push([x, z, rand() * 6.28, 0.8 + rand() * 0.5]);
+        else leaves.push([x, z, rand() * 6.28, 0.8 + rand() * 0.4]);
+      }
+    }
+    return { trees, bushes, leaves };
+  }, []);
+  return (
+    <>
+      <BakedInstances name="autumn_tree_orange" placements={sets.trees[0]} />
+      <BakedInstances name="autumn_tree_red" placements={sets.trees[1]} />
+      <BakedInstances name="autumn_tree_yellow" placements={sets.trees[2]} />
+      <BakedInstances name="autumn_bush_red" placements={sets.bushes} />
+      <BakedInstances name="leaf_pile_mixed" placements={sets.leaves} shadows={false} />
+    </>
+  );
 }
 
 /* ---------------------------------------------------------------- meadow */

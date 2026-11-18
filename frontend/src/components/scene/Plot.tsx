@@ -12,7 +12,7 @@ import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { Crop, Defense, useGame } from "@/game/store";
 import { type FarmId, PLOT_SIZE, plotLabel, plotPosition } from "@/game/world";
-import { carrotPatch, decoySign, goldenPlant, padlock, pumpkinPatch, scarecrow, soilBed, sprouts } from "@/three/models";
+import { carrotPatch, decoySign, goldenPlant, padlock, soilBed, sprouts } from "@/three/models";
 import { goldMaterial, voxelMaterial } from "@/three/shared";
 import { Baked } from "./Assets3D";
 
@@ -80,10 +80,17 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
       />
       <group position={[-half, 0.2, -half]}>
         {own && crop === Crop.Carrot && <mesh geometry={carrotPatch()} material={voxelMaterial} castShadow />}
-        {own && crop === Crop.Pumpkin && <mesh geometry={pumpkinPatch()} material={voxelMaterial} castShadow />}
+
         {golden && <mesh geometry={goldenPlant()} material={goldMaterial} castShadow />}
         {!own && sprouted && <mesh geometry={sprouts()} material={voxelMaterial} />}
       </group>
+      {own && crop === Crop.Pumpkin && (
+        <group position={[0, 0.2, 0]}>
+          <Baked name="pumpkin_round" position={[-0.4, 0, -0.35]} scale={1.7} rotation-y={0.4} />
+          <Baked name="pumpkin_tall" position={[0.42, 0, 0.1]} scale={1.6} rotation-y={1.2} />
+          <Baked name="pumpkin_white" position={[-0.3, 0, 0.45]} scale={1.3} />
+        </group>
+      )}
       {own && defense !== Defense.None && <DefenseMarker defense={defense} />}
       {(hovered || golden || targeted) && <Frame half={half} color={frameColor} glow={golden || targeted} />}
       {encrypted && <Lock pending={pending} small={!own} />}
@@ -98,8 +105,9 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
 
 function DefenseMarker({ defense }: { defense: Defense }) {
   if (defense === Defense.GuardDog) return <Baked name="sheepdog" position={[0.5, 0.2, 0.45]} rotation-y={Math.PI / 5} scale={0.75} />;
-  const geo = defense === Defense.Scarecrow ? scarecrow() : decoySign();
-  const s = defense === Defense.Scarecrow ? 0.55 : 0.7;
+  if (defense === Defense.Scarecrow) return <Baked name="scarecrow_harvest" position={[0.45, 0.2, 0.45]} rotation-y={Math.PI / 4} scale={0.62} />;
+  const geo = decoySign();
+  const s = 0.7;
   return (
     <mesh geometry={geo} material={voxelMaterial} position={[0.55, 0.15, 0.55]} rotation-y={Math.PI / 5} scale={s} castShadow />
   );

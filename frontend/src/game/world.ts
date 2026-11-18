@@ -63,6 +63,9 @@ export function onBridge(x: number) {
   return BRIDGES.some((b) => Math.abs(x - b) < 1.5);
 }
 
+/** Town LED billboard: faces the square and the default isometric camera. */
+export const VIDEOTRON: { pos: [number, number]; rotY: number } = { pos: [14.2, 20.6], rotY: Math.PI / 4 };
+
 /** Walking height: follows the arch of a bridge, 0 everywhere else. */
 export function groundHeight(x: number, z: number) {
   if (!onBridge(x)) return 0;
@@ -125,6 +128,7 @@ export function farmColliders(farm: FarmDef): Collider[] {
 export const VILLAGE_COLLIDERS: Collider[] = [
   [TOWN_SQUARE[0] - 1.1, TOWN_SQUARE[1] - 0.9, TOWN_SQUARE[0] + 1.1, TOWN_SQUARE[1] + 0.9], // well
   [-37.8, -38.2, -33.2, -35.8], // hill windmill
+  [VIDEOTRON.pos[0] - 2.4, VIDEOTRON.pos[1] - 2.4, VIDEOTRON.pos[0] + 2.4, VIDEOTRON.pos[1] + 2.4], // videotron
   ...SHOPS.map(({ pos: [x, z], rotY }): Collider => {
     const along = Math.abs(Math.sin(rotY)) > 0.5; // shop rotated 90 deg
     const hw = along ? 2.4 : 3.1, hd = along ? 3.1 : 2.4;
@@ -163,6 +167,7 @@ export function isWild(x: number, z: number, margin = 0): boolean {
     if (x > x0 - 1 - margin && x < x1 + 1 + margin && z > z0 - 1 - margin && z < z1 + 1 + margin) return false;
   if (Math.hypot(x + 35.5, z + 37) < 5 + margin) return false; // hill windmill
   if (inRiver(x, z, 1.2 + margin)) return false;
+  if (Math.hypot(x - VIDEOTRON.pos[0], z - VIDEOTRON.pos[1]) < 7 + margin) return false;
   if (SHOPS.some(({ pos }) => Math.hypot(x - pos[0], z - pos[1]) < 5 + margin)) return false;
   return true;
 }

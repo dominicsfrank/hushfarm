@@ -1,5 +1,6 @@
 "use client";
 /** Dark-wood + gold HUD overlay laid out per the Hushfarm UI spec. */
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Crop, Defense, PHASE_INFO, PHASE_SECONDS, type Phase, type Tool, useGame } from "@/game/store";
 import { FARM_BY_ID, FARMS, type FarmId } from "@/game/world";
@@ -264,10 +265,15 @@ function WhispersBar() {
           ))}
         </ul>
       </div>
-      <div className="panel zama-badge">
+      <a className="panel zama-badge" href="https://www.zama.org" target="_blank" rel="noreferrer" title="Zama — Fully Homomorphic Encryption">
         <small>Powered by</small>
-        <b>Zama FHEVM</b>
-      </div>
+        <span className="zama-badge__logo">
+          {/* official assets from the Zama brand kit (zama.org/zama-brand-kit) */}
+          <Image src="/brand/zama/zama-z-yellow.svg" alt="" width={26} height={26} />
+          <Image src="/brand/zama/zama-logo-white.svg" alt="Zama" width={92} height={17} />
+        </span>
+        <b>FHEVM</b>
+      </a>
     </div>
   );
 }

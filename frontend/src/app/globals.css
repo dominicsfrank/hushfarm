@@ -211,6 +211,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 @keyframes whisper-in { from { opacity: 0; transform: translateY(6px); } }
 
 .zama-badge { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 10px; font-family: var(--font-display); }
+.zama-badge__logo { display: flex; align-items: center; gap: 8px; margin: 3px 0 1px; }
 .zama-badge small { font-family: var(--font-body); font-size: 12px; color: var(--muted); font-weight: 700; }
 .zama-badge b { font-weight: 400; font-size: 19px; color: var(--gold-300); }
 

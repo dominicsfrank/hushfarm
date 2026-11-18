@@ -9,12 +9,13 @@ import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { useGame } from "@/game/store";
-import { FARM_BY_ID, FARMS, type FarmId, GARDEN, groundHeight, HOUSE_OFFSET, ORCHARD, PADDOCK, PASTURE, POND, SHOPS, TOWN_SQUARE, VEG_GARDEN, WHEAT } from "@/game/world";
+import { FARM_BY_ID, FARMS, type FarmId, GARDEN, groundHeight, HOUSE_OFFSET, ORCHARD, PADDOCK, PASTURE, POND, SHOPS, TOWN_SQUARE, VEG_GARDEN, VIDEOTRON, WHEAT } from "@/game/world";
 import { barrel, bench, lanternPost, planter, shop, signboard, signpost, stall } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { rng } from "@/three/voxel";
 import { AnimatedModel, Baked, BakedInstances, type Motion, type Placement, Wanderer } from "./Assets3D";
 import { fenceRect } from "./Farm";
+import { Videotron } from "./Videotron";
 
 const [TX, TZ] = TOWN_SQUARE;
 const FACE_CAMERA = Math.PI / 4;
@@ -69,6 +70,8 @@ function TownSquare() {
       <mesh geometry={barrel()} material={voxelMaterial} position={[TX - 6.5, 0, TZ + 2.5]} castShadow />
       <mesh geometry={barrel()} material={voxelMaterial} position={[TX - 7.2, 0, TZ + 3.4]} castShadow />
       {SHOPS.map((s) => <Shop key={s.name} {...s} />)}
+      <Videotron position={[VIDEOTRON.pos[0], 0, VIDEOTRON.pos[1]]} rotationY={VIDEOTRON.rotY} />
+      <HarvestFestival />
       {[[TX - 8.6, TZ + 5.4, 2.2], [TX + 5.6, TZ - 8.4, -0.6], [TX + 9, TZ + 6.6, 3.9]].map(([x, z, r], i) => (
         <mesh key={i} geometry={bench()} material={voxelMaterial} position={[x, 0, z]} rotation-y={r} castShadow receiveShadow />
       ))}
@@ -99,6 +102,30 @@ function Shop({ name, pos, rotY, wall, roof, awning }: (typeof SHOPS)[number]) {
 }
 
 const BUNTING = ["#e63946", "#ffd166", "#06d6a0", "#118ab2", "#f78fb3", "#ffffff"];
+
+/** Harvest Festival dressing on the square: feast tables, cider stand, prize pumpkin, corn shocks. */
+function HarvestFestival() {
+  return (
+    <>
+      <Baked name="sign_happy_harvest" position={[TX - 7.4, 0, TZ - 7.4]} rotation-y={Math.PI / 4} scale={1.2} />
+      <group position={[TX - 3.6, 0, TZ + 3.2]} rotation-y={Math.PI / 4}>
+        <Baked name="feast_table_long" scale={1.2} />
+        <Baked name="feast_bench" position={[0, 0, 1]} scale={1.2} />
+        <Baked name="feast_bench" position={[0, 0, -1]} scale={1.2} />
+        <Baked name="lantern_candle" position={[0.6, 0.96, 0]} scale={0.8} />
+        <Baked name="apple_basket_red" position={[-0.6, 0.96, 0.1]} />
+      </group>
+      <Baked name="cider_barrel_stand" position={[TX + 8.4, 0, TZ + 0.6]} rotation-y={-Math.PI / 2} scale={1.2} />
+      <Baked name="chalkboard_cider_sign" position={[TX + 8.2, 0, TZ - 1.6]} rotation-y={-Math.PI / 2.4} scale={1.1} />
+      <Baked name="pumpkin_giant" position={[TX - 2.5, 0, TZ - 8.6]} rotation-y={0.3} />
+      <BakedInstances name="pumpkin_round" placements={[[TX - 4.2, TZ - 8.2, 0.4, 1.6], [TX - 1, TZ - 9, 1, 1.5], [TX - 3.6, TZ - 9.6, 2, 1.4]]} />
+      <BakedInstances name="corn_stalk_bundle" placements={[[TX - 8.4, TZ - 1.2, 0.3], [TX + 4.8, TZ + 9, 1.2], [TX + 6.6, TZ - 8.2, 2.2]]} />
+      <BakedInstances name="hay_bale_round" placements={[[TX + 9.4, TZ + 6.2, 0.6], [TX - 9.6, TZ + 3.6, 1.8]]} />
+      <BakedInstances name="apple_basket_green" placements={[[TX + 6.2, TZ - 2.4, 0.5], [TX - 6, TZ + 5.6, 1.4]]} />
+      <Wanderer name="turkey_cute" area={[TX + 2, TZ + 5, TX + 8, TZ + 9]} speed={0.8} seed={301} pause={[2, 5]} />
+    </>
+  );
+}
 
 /** String of little pennant flags sagging between two lantern posts. */
 function Bunting({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
@@ -202,6 +229,15 @@ function HomesteadLife() {
       <Wanderer name="hen" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.7} seed={209} />
 
       <AnimatedModel name="tractor" position={[(wx0 + wx1) / 2, 0, wz0 - 1.1]} rotation-y={Math.PI / 2} />
+      <BakedInstances name="wheat_sheaf" placements={[[wx0 + 0.6, wz1 + 0.6, 0.2], [wx0 + 4, wz1 + 0.7, 1], [wx1 - 0.6, wz1 + 0.6, 2.1], [wx1 - 3.4, wz1 + 0.8, 0.7]]} />
+      <BakedInstances name="hay_bale_round" placements={[[px0 + 2, pz0 + 2, 0.4], [px1 - 5, pz1 - 1.6, 1.3]]} />
+      <Baked name="sign_pumpkin_patch" position={[-4.2, 0, 11.4]} rotation-y={0.25} />
+      <Baked name="wheelbarrow_pumpkins" position={[4.6, 0, 11.6]} rotation-y={-0.5} />
+      <BakedInstances name="corn_stalk_bundle" placements={[[-10.6, 9.6, 0.4], [10.6, 9.6, 1.1], [10.6, -11.6, 2.4]]} />
+      <BakedInstances name="pumpkin_round" placements={[[-3.2, -3.6, 0.3, 1.5], [-2.4, -3.2, 1.4, 1.3], [-9.6, -4.2, 2, 1.6]]} />
+      <Wanderer name="turkey_wild" area={inner} speed={0.7} seed={211} />
+      <Wanderer name="turkey_poult" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.6} seed={212} />
+      <Wanderer name="turkey_poult" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.6} seed={213} />
       <Wanderer name="grandpa" area={[wx0, wz1, wx1, wz1 + 1.5]} speed={0.8} seed={210} pause={[2, 6]} />
       <BakedInstances name="hay-bale" placements={[[wx0 + 1, wz1 + 1.4, 0.1], [wx0 + 2.6, wz1 + 1.5, -0.2]]} />
       <Baked name="wheelbarrow" position={[wx0 - 0.8, 0, wz0 + 2]} rotation-y={0.5} />

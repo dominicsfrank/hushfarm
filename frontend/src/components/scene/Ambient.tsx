@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { SHOPS, WORLD_HALF, isWild } from "@/game/world";
-import { bird, cloud, shop } from "@/three/models";
+import { biplane, bird, cloud, shop } from "@/three/models";
 import { runtime, voxelMaterial } from "@/three/shared";
 import { rng } from "@/three/voxel";
 
@@ -14,6 +14,7 @@ export function Ambient() {
       <Clouds />
       <Flock center={[-10, -30]} radius={22} height={14} count={7} seed={1} />
       <Flock center={[30, 10]} radius={16} height={11} count={5} seed={2} />
+      <BannerPlane />
       <Butterflies />
       <Smoke />
     </>
@@ -187,5 +188,65 @@ function Smoke() {
       <boxGeometry args={[1, 1, 1]} />
       <meshLambertMaterial color="#e8e4dc" transparent opacity={0.55} depthWrite={false} />
     </instancedMesh>
+  );
+}
+
+/* ------------------------------------------------------------ banner plane */
+
+/** A biplane circling the valley, towing a "Powered by Zama FHEVM" banner (official brand-kit logo). */
+function BannerPlane() {
+  const { body, prop } = biplane();
+  const plane = useRef<THREE.Group>(null);
+  const propRef = useRef<THREE.Mesh>(null);
+  const banner = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 128;
+    const ctx = c.getContext("2d")!;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const paint = (logo?: HTMLImageElement) => {
+      ctx.fillStyle = "#FFD207";
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.fillStyle = "#111";
+      ctx.fillRect(0, 0, 512, 6);
+      ctx.fillRect(0, 122, 512, 6);
+      if (logo) ctx.drawImage(logo, 24, 34, 240, 47);
+      ctx.font = `44px ${getComputedStyle(document.body).getPropertyValue("--font-display") || "sans-serif"}`;
+      ctx.fillText("× HUSHFARM", 282, 78);
+      tex.needsUpdate = true;
+    };
+    paint();
+    const img = new Image();
+    img.onload = () => paint(img);
+    img.src = "/brand/zama/zama-logo.svg";
+    return tex;
+  }, []);
+  const RADIUS = 46, HEIGHT = 22;
+  useFrame(({ clock }, dt) => {
+    const t = clock.elapsedTime * 0.11;
+    const g = plane.current;
+    if (!g) return;
+    g.position.set(Math.cos(t) * RADIUS, HEIGHT + Math.sin(t * 3) * 1.2, Math.sin(t) * RADIUS);
+    g.rotation.set(0, -t, 0); // heading tangent to the circle (nose = +z)
+    g.children[0].rotation.z = -0.35; // bank into the turn
+    if (propRef.current) propRef.current.rotation.z += dt * 40;
+  });
+  return (
+    <group ref={plane}>
+      <group>
+        <mesh geometry={body} material={voxelMaterial} castShadow />
+        <mesh ref={propRef} geometry={prop} material={voxelMaterial} position={[0, 0.2, 1.15]} />
+        {/* tow rope + banner trailing behind */}
+        <mesh position={[0, 0, -3.6]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.02, 0.02, 3.4, 4]} />
+          <meshBasicMaterial color="#333" />
+        </mesh>
+        <mesh position={[0, -0.2, -8.6]} rotation-y={Math.PI / 2}>
+          <planeGeometry args={[7, 1.75]} />
+          <meshBasicMaterial map={banner} side={THREE.DoubleSide} toneMapped={false} />
+        </mesh>
+      </group>
+    </group>
   );
 }

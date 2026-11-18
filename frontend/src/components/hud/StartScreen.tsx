@@ -106,7 +106,7 @@ export function StartScreen() {
       <div className="title-screen__foot">
         <span>Season 5 · Confidential Gaming</span>
         <span>Powered by <b>Zama FHEVM</b></span>
-        <span>Models: BlockImagine (CC0)</span>
+        <span>Models: BlockImagine &amp; ZaddyFi (CC0)</span>
       </div>
     </div>
   );

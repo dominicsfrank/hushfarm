@@ -125,7 +125,8 @@ export function Wanderer({ name, area, speed = 1, seed = 1, scale = 1, pause = [
   const yaw = useRef(rand() * Math.PI * 2);
   const clipPhase = useMemo(() => rand(), [rand]);
 
-  useFrame((_, rawDt) => {
+  const hops = !CLIPS[name]; // models without a walk clip hop instead
+  useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const g = group.current;
     if (!g) return;
@@ -149,7 +150,8 @@ export function Wanderer({ name, area, speed = 1, seed = 1, scale = 1, pause = [
         yaw.current += diff * Math.min(1, dt * 6);
       }
     }
-    g.position.set(p[0], 0, p[1]);
+    const hop = hops && motion.current.speed > 0 ? Math.abs(Math.sin(state.clock.elapsedTime * 11 + clipPhase * 9)) * 0.09 : 0;
+    g.position.set(p[0], hop, p[1]);
     g.rotation.y = yaw.current;
   });
 

@@ -104,30 +104,6 @@ export function carrotPatch() {
   });
 }
 
-export function pumpkinPatch() {
-  return memo("pumpkins", () => {
-    const g = new VoxelGrid();
-    const pumpkin = (px: number, pz: number, s: number) => {
-      for (let x = 0; x < s; x++)
-        for (let y = 0; y < s - 1; y++)
-          for (let z = 0; z < s; z++) {
-            const cx = x - (s - 1) / 2, cz = z - (s - 1) / 2, cy = y - (s - 2) / 2;
-            if (cx * cx + cz * cz + cy * cy * 1.6 > (s / 2) * (s / 2) + 0.6) continue;
-            g.set(px + x, y, pz + z, x % 2 ? PAL.pumpkin : shade(PAL.pumpkin, 0.82));
-          }
-      const m = Math.floor(s / 2);
-      g.set(px + m, s - 1, pz + m, 0x5a7d2a);
-      g.set(px + m, s, pz + m, 0x4a6d1f);
-    };
-    pumpkin(1, 1, 6);
-    pumpkin(9, 8, 7);
-    // vines
-    for (const [x, z] of [[7, 3], [8, 4], [8, 5], [3, 8], [4, 9], [5, 10], [12, 3], [13, 4]]) g.set(x, 0, z, PAL.leaf[(x + z) % 4]);
-    g.box(2, 0, 11, 4, 1, 13, PAL.leaf[2]);
-    return g.toGeometry({ size: 0.1, anchor: "none" });
-  });
-}
-
 export function goldenPlant() {
   return memo("golden", () => {
     const g = new VoxelGrid();
@@ -155,22 +131,6 @@ export function sprouts() {
       g.set(px + 1, 2, pz, 0x8fd16a);
     }
     return g.toGeometry({ size: 0.1, anchor: "none" });
-  });
-}
-
-export function scarecrow() {
-  return memo("scarecrow", () => {
-    const g = new VoxelGrid();
-    g.box(0, 0, 0, 1, 16, 1, PAL.woodDark);
-    g.box(-7, 12, 0, 8, 13, 1, PAL.wood);
-    g.box(-3, 6, -1, 4, 13, 2, (x, y) => ((x + y) % 4 < 2 ? 0xc0392b : 0x8e2a20));
-    for (const x of [-7, 8]) g.box(x, 10, 0, x, 11, 1, 0xe8c35a);
-    g.box(-2, 14, -2, 3, 19, 3, 0xe6cfa0);
-    g.set(-1, 17, 3, 0x2b1d14); g.set(2, 17, 3, 0x2b1d14);
-    g.box(-1, 15, 3, 2, 15, 3, 0x2b1d14);
-    g.box(-4, 20, -4, 5, 20, 5, 0xc9a25a);
-    g.box(-2, 21, -2, 3, 22, 3, 0xc9a25a);
-    return g.toGeometry({ size: 0.075 });
   });
 }
 
@@ -463,6 +423,31 @@ export function handTool(kind: ToolKind) {
     return {
       main: g.toGeometry({ size: 0.05, anchor: "none" }),
       glow: glow.size ? glow.toGeometry({ size: 0.05, anchor: "none", jitter: 0 }) : null,
+    };
+  });
+}
+
+/** Little red biplane (nose along +z). Propeller is separate so it can spin. Size 0.12. */
+export function biplane() {
+  return memo("biplane", () => {
+    const g = new VoxelGrid();
+    const red = 0xc0392b, cream = 0xf3e6c8, dark = 0x3a2a20;
+    g.box(-2, 0, -14, 2, 3, 8, (_x, y, z) => (z > 4 ? cream : y === 3 && z > -2 && z < 2 ? dark : red)); // fuselage + cockpit
+    g.box(-1, 1, -18, 1, 2, -15, red); // tail boom
+    g.box(-14, -1, 1, 14, -1, 5, (x) => (Math.abs(x) > 12 ? cream : red)); // lower wing
+    g.box(-15, 6, 0, 15, 6, 5, (x) => (Math.abs(x) > 13 ? cream : red)); // upper wing
+    for (const x of [-10, 10]) for (const z of [1, 4]) g.box(x, 0, z, x, 5, z, dark); // struts
+    g.box(-6, 2, -18, 6, 2, -16, red); // tailplane
+    g.box(0, 3, -18, 0, 7, -15, cream); // fin
+    for (const x of [-4, 4]) {
+      g.box(x, -4, 4, x, -1, 4, dark); // landing gear
+      g.box(x - 1, -6, 3, x, -5, 5, 0x222222); // wheel
+    }
+    const prop = new VoxelGrid();
+    prop.box(-7, 0, 0, 7, 0, 0, 0x5a3a1f).box(0, -1, 0, 0, 1, 0, 0x444444);
+    return {
+      body: g.toGeometry({ size: 0.12, anchor: "center" }),
+      prop: prop.toGeometry({ size: 0.12, anchor: "center", jitter: 0 }),
     };
   });
 }
