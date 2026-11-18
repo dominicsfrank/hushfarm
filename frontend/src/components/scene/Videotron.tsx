@@ -1,7 +1,7 @@
 "use client";
 /**
- * Town-square LED billboard ("videotron") in the familiar Zama look (black on
- * brand yellow #FFD207). Cycles the official brand-kit wordmark, a Powered-by
+ * The village's "videotron": a screen set into a traditional wooden notice
+ * board, in the familiar Zama look (black on brand yellow #FFD207). Cycles the official brand-kit wordmark, a Powered-by
  * slide, live encrypted-state stats and the Harvest Festival countdown.
  */
 import { useEffect, useMemo, useRef } from "react";
@@ -9,28 +9,76 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DAYS_PER_SEASON, useGame } from "@/game/store";
 import { PAL } from "@/three/models";
-import { voxelMaterial } from "@/three/shared";
-import { VoxelGrid } from "@/three/voxel";
+import { glowMaterial, voxelMaterial } from "@/three/shared";
+import { hash3, VoxelGrid } from "@/three/voxel";
 
 const W = 640, H = 360;
 const ZAMA_YELLOW = "#FFD207";
-const ZAMA_YELLOW_HEX = 0xffd207;
 const INK = "#000";
 const SLIDE_SECONDS = 4.5;
 const LOGOS = { z: "/brand/zama/zama-z-black.svg", word: "/brand/zama/zama-logo.svg" };
 
+/**
+ * A traditional village notice board around the screen: stone footings, two
+ * stout timber posts, a carved wooden frame, a little shingled roof with a
+ * lantern under each eave, and flower boxes at the feet. Voxel size 0.1;
+ * the screen fills x -31..30, y 33..66.
+ */
 function frame() {
   const g = new VoxelGrid();
-  const metal = 0x2f3238, dark = 0x1d1f23;
-  for (const x0 of [-34, 30]) g.box(x0, 0, -2, x0 + 3, 70, 1, (x, y) => (y % 10 === 0 ? dark : metal));
-  g.box(-33, 30, -2, 32, 33, 1, metal); // bottom rail
-  g.box(-33, 66, -2, 32, 69, 1, metal); // top rail
-  g.box(-33, 30, -2, -31, 69, 1, metal);
-  g.box(30, 30, -2, 32, 69, 1, metal);
-  g.box(-31, 33, -2, 30, 65, -2, dark); // back panel
-  for (let x = -30; x <= 29; x += 6) g.box(x, 70, -1, x + 1, 71, 0, ZAMA_YELLOW_HEX); // marquee bulbs
-  g.box(-6, 0, -3, 5, 2, 2, PAL.stone); // plinth
-  return g.toGeometry({ size: 0.1, anchor: "none" });
+  const glow = new VoxelGrid();
+  const grain = (x: number, y: number, z: number) => (hash3(x, y, z, 3) > 0.55 ? PAL.woodDark : hash3(x, y, z, 7) > 0.5 ? PAL.wood : 0x7a4f26);
+  const stone = (x: number, y: number, z: number) => (hash3(x, y, z, 5) > 0.5 ? PAL.stone : PAL.stoneDark);
+  for (const x0 of [-37, 32]) {
+    g.box(x0 - 2, 0, -4, x0 + 6, 5, 3, stone); // footing
+    g.box(x0, 6, -2, x0 + 4, 74, 2, (x, y, z) => (y % 14 === 0 ? PAL.woodDark : grain(x, y, z))); // post
+    g.box(x0 - 1, 60, -3, x0 + 5, 61, 3, PAL.woodDark); // collar
+  }
+  // carved frame: thick outer border, light inner bead, little corner bosses
+  g.box(-33, 30, -2, 33, 32, 1, grain);
+  g.box(-33, 67, -2, 33, 69, 1, grain);
+  g.box(-33, 30, -2, -32, 69, 1, grain);
+  g.box(32, 30, -2, 33, 69, 1, grain);
+  g.box(-31, 32, 0, 31, 32, 1, PAL.woodLight);
+  g.box(-31, 66, 0, 31, 66, 1, PAL.woodLight);
+  g.box(-31, 32, 0, -31, 66, 1, PAL.woodLight);
+  g.box(31, 32, 0, 31, 66, 1, PAL.woodLight);
+  for (const [x, y] of [[-33, 30], [32, 30], [-33, 68], [32, 68]]) g.box(x, y, 2, x + 1, y + 1, 2, PAL.gold);
+  g.box(-31, 33, -2, 31, 65, -2, (x, y) => (y % 4 === 0 ? PAL.woodDark : PAL.wood)); // plank back
+  // name plate under the screen
+  g.box(-12, 24, -1, 12, 29, 1, (x, y) => (y === 24 || y === 29 || Math.abs(x) === 12 ? PAL.woodDark : PAL.woodLight));
+  g.box(-10, 26, 2, 10, 27, 2, PAL.gold);
+  // shingled roof: a shallow gable along x, overhanging front and back
+  for (let k = 0; k <= 7; k++) {
+    const y = 75 + k, zf = 7 - k, zb = -8 + k;
+    for (let x = -42; x <= 42; x++) {
+      const c = (x + k) % 4 === 0 ? 0x7a2e22 : (x + k) % 4 === 2 ? 0x9c3b2e : 0x8c3528;
+      g.set(x, y, zf, c);
+      g.set(x, y, zb, c);
+      if (zf - zb <= 2) for (let z = zb; z <= zf; z++) g.set(x, y, z, 0x5a2018);
+    }
+  }
+  g.box(-42, 74, -8, 42, 74, 7, PAL.woodDark); // eaves beam
+  g.box(-43, 82, -1, 43, 83, 0, PAL.woodDark); // ridge
+  // a lantern hanging under each end of the eaves
+  for (const x0 of [-40, 39]) {
+    g.box(x0, 70, 5, x0 + 1, 73, 6, 0x3a3a3a);
+    g.box(x0 - 1, 66, 4, x0 + 2, 66, 7, 0x3a3a3a);
+    g.box(x0 - 1, 69, 4, x0 + 2, 69, 7, 0x3a3a3a);
+    glow.box(x0 - 1, 67, 4, x0 + 2, 68, 7, PAL.glass);
+  }
+  // flower boxes at the feet
+  const flowers = [0xff5d8f, 0xffd166, 0xffffff, 0xc77dff, 0xff8c42];
+  for (const x0 of [-46, 39]) {
+    g.box(x0, 0, 3, x0 + 8, 4, 8, (x, y, z) => (y === 4 && x > x0 && x < x0 + 8 && z > 3 && z < 8 ? PAL.soil : PAL.wood));
+    for (let x = x0 + 1; x < x0 + 8; x++)
+      for (let z = 4; z < 8; z++) {
+        const h = hash3(x, 9, z);
+        g.set(x, 5, z, PAL.leaf[Math.floor(h * 4)]);
+        if (h > 0.5) g.set(x, 6, z, flowers[Math.floor(hash3(z, x, 2) * flowers.length)]);
+      }
+  }
+  return { main: g.toGeometry({ size: 0.1, anchor: "none" }), glow: glow.toGeometry({ size: 0.1, anchor: "none", jitter: 0 }) };
 }
 
 export function Videotron({ position, rotationY }: { position: [number, number, number]; rotationY: number }) {
@@ -131,7 +179,8 @@ export function Videotron({ position, rotationY }: { position: [number, number, 
 
   return (
     <group position={position} rotation-y={rotationY}>
-      <mesh geometry={frameGeo} material={voxelMaterial} position={[0, 0, -0.1]} castShadow receiveShadow />
+      <mesh geometry={frameGeo.main} material={voxelMaterial} position={[0, 0, -0.1]} castShadow receiveShadow />
+      <mesh geometry={frameGeo.glow} material={glowMaterial} position={[0, 0, -0.1]} />
       <mesh position={[0, 4.95, 0.12]}>
         <planeGeometry args={[6.1, 3.3]} />
         <meshBasicMaterial map={texture} toneMapped={false} />

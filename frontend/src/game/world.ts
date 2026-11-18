@@ -488,7 +488,7 @@ export const VILLAGE_COLLIDERS: Collider[] = [
   [HILL_WINDMILL[0] - 2.3, HILL_WINDMILL[1] - 1.2, HILL_WINDMILL[0] + 2.3, HILL_WINDMILL[1] + 1.2],
   [BACK_WINDMILL[0] - 2.2, BACK_WINDMILL[1] - 2.2, BACK_WINDMILL[0] + 2.2, BACK_WINDMILL[1] + 2.2],
   [SHIPPING_BIN[0] - 0.6, SHIPPING_BIN[1] - 0.45, SHIPPING_BIN[0] + 0.6, SHIPPING_BIN[1] + 0.45],
-  ...[VIDEOTRON, FARM_VIDEOTRON].map(({ pos: [x, z] }): Collider => [x - 2.4, z - 2.4, x + 2.4, z + 2.4]),
+  ...[VIDEOTRON, FARM_VIDEOTRON].map(({ pos: [x, z] }): Collider => [x - 3.2, z - 3.2, x + 3.2, z + 3.2]),
   ...BUILDINGS.map(box),
   ...wallColliders(TOWN_WALL),
   ...gateColliders(),
