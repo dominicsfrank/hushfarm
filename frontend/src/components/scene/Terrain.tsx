@@ -8,11 +8,11 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
-import { FARMS, POND, TOWN_SQUARE, VEG_GARDEN, WHEAT, WORLD_HALF, isBlocked, isDirt, isWild } from "@/game/world";
+import { FARMS, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, WALKWAYS, TOWN_SQUARE, VEG_GARDEN, WATERS, WHEAT, WORLD_HALF, isBlocked, isDirt, isWild } from "@/game/world";
 import { useGame } from "@/game/store";
 import { tree } from "@/three/models";
 import { VoxelGrid, rng } from "@/three/voxel";
-import { DIRT_PALETTE, GRASS_PALETTE, pixelTexture, voxelMaterial } from "@/three/shared";
+import { DIRT_PALETTE, GRASS_PALETTE, pavingTexture, pixelTexture, voxelMaterial } from "@/three/shared";
 import { BakedInstances, type Placement } from "./Assets3D";
 
 const TEX_UNITS = 8; // one 64px texture tile covers 8 world units => 0.125 u/pixel
@@ -45,13 +45,25 @@ function disc(cx: number, cz: number, r: number, y = 0.025) {
   return g;
 }
 
+/** Strips along every road segment (widened by `grow`), with round joints so corners and ends stay filled. */
+function roadStrips(roads: Road[], y = 0.02, grow = 0) {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const { pts, w } of roads)
+    pts.forEach((p, i) => {
+      if (i > 0) parts.push(strip(pts[i - 1], p, w + grow, y));
+      parts.push(disc(p[0], p[1], w + grow, y + 0.001));
+    });
+  return parts;
+}
+
 export function Terrain() {
   const moveTo = useGame((s) => s.moveTo);
   const grass = useMemo(() => pixelTexture(GRASS_PALETTE, { seed: 7, speckle: ["#9ad45f", 0.03] }), []);
   const dirt = useMemo(() => pixelTexture(DIRT_PALETTE, { seed: 3, speckle: ["#7d5a35", 0.04] }), []);
+  const paving = useMemo(pavingTexture, []);
 
   const groundGeo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(260, 260).rotateX(-Math.PI / 2);
+    const g = new THREE.PlaneGeometry(WORLD_HALF * 2 + 120, WORLD_HALF * 2 + 120).rotateX(-Math.PI / 2);
     const p = g.attributes.position;
     const uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / TEX_UNITS, -p.getZ(i) / TEX_UNITS);
@@ -60,15 +72,7 @@ export function Terrain() {
 
   // must stay in sync with `isDirt` in game/world.ts
   const pathGeo = useMemo(() => {
-    const parts = [
-      rect(-WORLD_HALF, -2.3, WORLD_HALF, 0.3),
-      rect(-1.3, -WORLD_HALF, 1.3, WORLD_HALF),
-      strip([5, 5], [25, 25], 1.6),
-      rect(23.9, -30, 26.1, 0), // orchard lane over the east bridge
-      rect(...WHEAT, 0.021),
-      rect(...VEG_GARDEN, 0.021),
-      disc(TOWN_SQUARE[0], TOWN_SQUARE[1], 10),
-    ];
+    const parts = [rect(...WHEAT, 0.021), rect(...VEG_GARDEN, 0.021), ...roadStrips(ROADS), ...roadStrips(WALKWAYS, 0.0205)];
     for (const f of FARMS) {
       const [cx, cz] = f.center;
       parts.push(rect(cx - 3.2, cz - 1.6, cx + 6.2, cz + 6.6, 0.022)); // yard around beds
@@ -76,6 +80,10 @@ export function Terrain() {
     }
     return mergeGeometries(parts);
   }, []);
+  // worn, darker verge under every dirt path: gives the roads a crisp pixel outline
+  const vergeGeo = useMemo(() => mergeGeometries([...roadStrips(ROADS, 0.012, 0.4), ...roadStrips(WALKWAYS, 0.012, 0.3)]), []);
+  const verge = useMemo(() => pixelTexture([["#7c5a35", 5], ["#6e4f2e", 3], ["#8a6a42", 2], ["#5f8f33", 1]], { seed: 5 }), []);
+  const pavingGeo = useMemo(() => mergeGeometries([...roadStrips(STREETS, 0.024), disc(TOWN_SQUARE[0], TOWN_SQUARE[1], SQUARE_RADIUS, 0.026)]), []);
 
   const onGround = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6 || useGame.getState().cameraMode !== "iso") return; // tps/fps use the crosshair
@@ -91,7 +99,13 @@ export function Terrain() {
       <mesh geometry={pathGeo} receiveShadow onClick={onGround}>
         <meshLambertMaterial map={dirt} polygonOffset polygonOffsetFactor={-2} />
       </mesh>
-      <Pond />
+      <mesh geometry={vergeGeo} receiveShadow onClick={onGround}>
+        <meshLambertMaterial map={verge} polygonOffset polygonOffsetFactor={-1} />
+      </mesh>
+      <mesh geometry={pavingGeo} receiveShadow onClick={onGround}>
+        <meshLambertMaterial map={paving} polygonOffset polygonOffsetFactor={-3} />
+      </mesh>
+      {WATERS.map(([x, z, r], i) => <Water key={i} x={x} z={z} r={r} seed={i} />)}
       <Forest />
       <AutumnGroves />
       <Meadow />
@@ -101,26 +115,42 @@ export function Terrain() {
   );
 }
 
-function Pond() {
-  const [x, z, r] = POND;
+/** Round pond / lake: water disc, sandy shore, stone rim and lily pads. */
+function Water({ x, z, r, seed }: { x: number; z: number; r: number; seed: number }) {
   const stones = useMemo(() => {
     const g = new VoxelGrid();
-    const rand = rng(42);
-    for (let a = 0; a < Math.PI * 2; a += 0.12) {
+    const rand = rng(42 + seed);
+    for (let a = 0; a < Math.PI * 2; a += 0.6 / r) {
+      if (rand() < 0.3) continue;
       const rr = (r + 0.3) * 10;
       const sx = Math.round(Math.cos(a) * rr), sz = Math.round(Math.sin(a) * rr);
       g.box(sx, 0, sz, sx + 2, rand() > 0.6 ? 2 : 1, sz + 2, rand() > 0.5 ? 0x8a8580 : 0x9e9a93);
     }
     return g.toGeometry({ size: 0.1, anchor: "none" });
-  }, [r]);
+  }, [r, seed]);
+  const pads = useMemo(() => {
+    const rand = rng(9 + seed);
+    return Array.from({ length: Math.round(r * 0.8) }, () => {
+      const a = rand() * Math.PI * 2, d = r * (0.35 + rand() * 0.5);
+      return [Math.cos(a) * d, Math.sin(a) * d] as const;
+    });
+  }, [r, seed]);
   return (
     <group position={[x, 0, z]}>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.03} receiveShadow>
+        <circleGeometry args={[r + 1.6, 48]} />
+        <meshLambertMaterial color="#e3cf98" />
+      </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.05} receiveShadow>
-        <circleGeometry args={[r + 0.4, 40]} />
+        <circleGeometry args={[r + 0.4, 48]} />
         <meshLambertMaterial color="#3f8fd2" transparent opacity={0.9} />
       </mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.055}>
+        <circleGeometry args={[r * 0.6, 40]} />
+        <meshLambertMaterial color="#2f78bb" transparent opacity={0.6} />
+      </mesh>
       <mesh geometry={stones} material={voxelMaterial} castShadow receiveShadow />
-      {[[-2, 1.5], [1.8, -2.2], [2.6, 2], [-3.4, -1.6]].map(([px, pz], i) => (
+      {pads.map(([px, pz], i) => (
         <mesh key={i} rotation-x={-Math.PI / 2} position={[px, 0.07, pz]}>
           <circleGeometry args={[0.45, 6]} />
           <meshLambertMaterial color="#4f9d3a" />
@@ -137,28 +167,32 @@ const TREE_VARIANTS = 8;
 function Forest() {
   const placements = useMemo(() => {
     const rand = rng(1234);
-    const byVariant: THREE.Matrix4[][] = Array.from({ length: TREE_VARIANTS }, () => []);
+    // one instanced mesh per (variant, 32 x 32 tile) so off-screen tiles are culled, also from the shadow pass
+    const tiles = new Map<string, { v: number; mats: THREE.Matrix4[] }>();
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const place = (x: number, z: number) => {
       const v = Math.floor(rand() * TREE_VARIANTS);
       const s = 0.85 + rand() * 0.45;
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.floor(rand() * 4) * (Math.PI / 2));
-      byVariant[v].push(m.clone().compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s)));
+      const k = `${v}:${Math.floor(x / 32)},${Math.floor(z / 32)}`;
+      const tile = tiles.get(k) ?? { v, mats: [] };
+      tile.mats.push(m.clone().compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s)));
+      tiles.set(k, tile);
     };
-    for (let i = 0; i < 900 && byVariant.flat().length < 170; i++) {
+    let count = 0;
+    for (let i = 0; i < 6000 && count < 520; i++) {
       const x = (rand() * 2 - 1) * WORLD_HALF, z = (rand() * 2 - 1) * WORLD_HALF;
       const edge = Math.max(Math.abs(x), Math.abs(z)) / WORLD_HALF;
-      if (rand() > 0.2 + edge * 0.95) continue; // dense at the rim, airy inside
-      if (isWild(x, z, 1.5)) place(x, z);
+      if (rand() > 0.12 + edge * edge * 1.1) continue; // dense at the rim (a wooded valley), airy inside
+      if (isWild(x, z, 1.5)) {
+        place(x, z);
+        count++;
+      }
     }
-    for (const f of FARMS) {
-      place(f.center[0] - 13.5, f.center[1] - 9);
-      place(f.center[0] + 13.5, f.center[1] - 11);
-    }
-    return byVariant;
+    return [...tiles.values()];
   }, []);
-  return <>{placements.map((mats, v) => (mats.length ? <TreeInstances key={v} variant={v} matrices={mats} /> : null))}</>;
+  return <>{placements.map(({ v, mats }, i) => <TreeInstances key={i} variant={v} matrices={mats} />)}</>;
 }
 
 function TreeInstances({ variant, matrices }: { variant: number; matrices: THREE.Matrix4[] }) {
@@ -179,7 +213,7 @@ function AutumnGroves() {
     const trees: Placement[][] = [[], [], []];
     const bushes: Placement[] = [];
     const leaves: Placement[] = [];
-    for (let g = 0; g < 26; g++) {
+    for (let g = 0; g < 60; g++) {
       const cx = (rand() * 2 - 1) * (WORLD_HALF - 6), cz = (rand() * 2 - 1) * (WORLD_HALF - 6);
       const kind = Math.floor(rand() * 3);
       for (let i = 0; i < 4; i++) {
@@ -209,20 +243,20 @@ function AutumnGroves() {
 const CHUNK = 20;
 const windTime = { value: 0 };
 
-/** One clump = 5 blocky blades, dark at the root and sun-bleached at the tip. */
+/** One clump = 7 short, thin blades, dark at the root and sun-bleached at the tip. */
 function bladeClump() {
   const rand = rng(5);
   const base = new THREE.Color("#2f7a2a"), tip = new THREE.Color("#a6dc63");
   const geos: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 5; i++) {
-    const h = 0.14 + rand() * 0.26;
-    const w = 0.07 + rand() * 0.04;
-    const g = new THREE.BoxGeometry(w, h, w).translate((rand() - 0.5) * 0.45, h / 2, (rand() - 0.5) * 0.45);
+  for (let i = 0; i < 7; i++) {
+    const h = 0.05 + rand() * 0.11;
+    const w = 0.03 + rand() * 0.02;
+    const g = new THREE.BoxGeometry(w, h, w).translate((rand() - 0.5) * 0.5, h / 2, (rand() - 0.5) * 0.5);
     const pos = g.attributes.position;
     const colors: number[] = [];
     const c = new THREE.Color();
     for (let v = 0; v < pos.count; v++) {
-      c.copy(base).lerp(tip, Math.min(1, pos.getY(v) / 0.4));
+      c.copy(base).lerp(tip, Math.min(1, pos.getY(v) / 0.16));
       colors.push(c.r, c.g, c.b);
     }
     g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
@@ -263,10 +297,10 @@ function Meadow() {
       list.push([x, z, rand()]);
       map.set(k, list);
     };
-    for (let x = -WORLD_HALF; x < WORLD_HALF; x += 0.8)
-      for (let z = -WORLD_HALF; z < WORLD_HALF; z += 0.8) {
-        const far = Math.hypot(x, z) > 52;
-        if (far && rand() < 0.6) continue; // thinner beyond the village, fog hides it anyway
+    for (let x = -WORLD_HALF; x < WORLD_HALF; x += 0.9)
+      for (let z = -WORLD_HALF; z < WORLD_HALF; z += 0.9) {
+        const busy = (x > TOWN[0] - 6 && x < TOWN[2] + 6 && z > TOWN[1] - 6 && z < TOWN[3] + 6) || FARMS.some((f) => Math.abs(x - f.center[0]) < 26 && Math.abs(z - f.center[1]) < 26);
+        if (!busy && rand() < 0.7) continue; // thinner in the wilds between places
         add(x + (rand() - 0.5) * 0.7, z + (rand() - 0.5) * 0.7);
       }
     return [...map.values()];
@@ -286,8 +320,8 @@ function MeadowChunk({ geometry, material, pts }: { geometry: THREE.BufferGeomet
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     pts.forEach(([x, z, r], i) => {
-      const k = 0.8 + r * 0.7;
-      ref.current!.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, r * 6.28), s.set(k, 0.75 + r * 0.6, k)));
+      const k = 0.9 + r * 0.4;
+      ref.current!.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, r * 6.28), s.set(k, 0.8 + r * 0.4, k)));
       ref.current!.setColorAt(i, c.setRGB(0.85 + r * 0.3, 0.95 + r * 0.1, 0.8 + r * 0.25));
     });
     ref.current!.instanceMatrix.needsUpdate = true;
@@ -308,7 +342,7 @@ function Flowers() {
     const rand = rng(7);
     const out: [number, number, number][] = [];
     // flowers grow in little patches, like a real meadow
-    for (let p = 0; p < 140; p++) {
+    for (let p = 0; p < 280; p++) {
       const cx = (rand() * 2 - 1) * WORLD_HALF, cz = (rand() * 2 - 1) * WORLD_HALF;
       const hue = rand();
       for (let i = 0; i < 12; i++) {
