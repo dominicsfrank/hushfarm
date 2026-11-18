@@ -1,0 +1,9 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+.DS_Store
+*.log
+# Third-party packs whose licence forbids redistribution stay local only
+frontend/public/models/_local/
