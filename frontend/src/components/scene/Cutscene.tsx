@@ -13,7 +13,7 @@ import { CUTSCENES, type Shot } from "@/game/cutscenes";
 import { useGame } from "@/game/store";
 import { FARMS, type FarmId, groundHeight } from "@/game/world";
 import type { AssetName } from "@/three/assets";
-import { barrel, bench, cloud, dock, letter, PAL, tree, trophy } from "@/three/models";
+import { barrel, bench, cloud, dock, PAL, tree, trophy } from "@/three/models";
 import { goldMaterial, pixelTexture, runtime, voxelMaterial } from "@/three/shared";
 import { rng, VoxelGrid } from "@/three/voxel";
 import { AnimatedModel, Baked, type Motion } from "./Assets3D";
@@ -61,34 +61,38 @@ const seated = (t: number, seed = 0): Partial<Record<Limb, Euler3>> => ({
 
 const POSES = {
   idle: (t: number) => breathe(t),
-  /** The letter held up in the right hand in front of the chest, head bowed over it. */
-  reading: (t: number) => ({
+  /** Empty-handed at the rail: hands relaxed, gazing out over the sea. */
+  gazing: (t: number) => ({
     ...breathe(t),
-    arm_upper_right: [0.35, 0, 0], arm_lower_right: [0.95, 0, 0],
-    head: [0.32 + Math.sin(t * 0.7) * 0.03, -0.12 + Math.sin(t * 1.5) * 0.05, 0],
+    arm_lower_right: [0.12, 0, 0], arm_lower_left: [0.12, 0, 0],
+    head: [-0.04 + Math.sin(t * 0.5) * 0.03, -0.35 + Math.sin(t * 0.25) * 0.25, 0],
   }),
-  /** A hand shading the eyes, looking out to the coast. */
+  /*
+   * Gestures use the LEFT arm: the mayor carries his map in his right hand,
+   * so raising the right one would push the map into his face.
+   * Mirror of the right arm: same x (forward), opposite z (out to the side).
+   */
+  /** The left hand shading the eyes, looking out to the coast. */
   shading: (t: number) => ({
     ...breathe(t),
-    arm_upper_right: [2.2, 0, 0], arm_lower_right: [1.2, 0, 0],
+    arm_upper_left: [2.2, 0, 0], arm_lower_left: [1.2, 0, 0],
     head: [-0.06, Math.sin(t * 0.4) * 0.1, 0],
   }),
-  /** The right arm raised, hand waving from the elbow. */
+  /** The left arm raised, the hand waving from the elbow. */
   waving: (t: number) => ({
     ...breathe(t),
-    arm_upper_right: [2.6, 0, 0.12], arm_lower_right: [0.35 + Math.sin(t * 7) * 0.35, 0, 0],
+    arm_upper_left: [2.6, 0, -0.12], arm_lower_left: [0.35 + Math.sin(t * 7) * 0.35, 0, 0],
   }),
-  /** "Come on over!" — arm out in front, beckoning with the forearm. */
+  /** "Come on over!" — the left arm out in front, beckoning with the forearm. */
   beckoning: (t: number) => ({
     ...breathe(t),
-    arm_upper_right: [1.2, 0, 0], arm_lower_right: [0.3 + (Math.sin(t * 4.5) * 0.5 + 0.5) * 0.9, 0, 0],
+    arm_upper_left: [1.2, 0, 0], arm_lower_left: [0.3 + (Math.sin(t * 4.5) * 0.5 + 0.5) * 0.9, 0, 0],
   }),
   seatedLooking: (t: number) => ({ ...seated(t), head: [0.02, Math.sin(t * 0.3) * 0.5, 0] }),
-  /** On the driver's bench, reins in both hands, giving them a little shake. */
+  /** On the driver's bench, reins in the left hand (the right, with the map, rests on the knee). */
   driving: (t: number) => ({
     ...seated(t, 2),
-    arm_upper_right: [0.9, 0, 0], arm_upper_left: [0.9, 0, 0],
-    arm_lower_right: [0.5 + Math.sin(t * 6) * 0.07, 0, 0], arm_lower_left: [0.5 + Math.sin(t * 6 + 0.4) * 0.07, 0, 0],
+    arm_upper_left: [0.9, 0, 0], arm_lower_left: [0.5 + Math.sin(t * 6) * 0.07, 0, 0],
   }),
   seated: (t: number) => seated(t, 3),
   /** Both arms up and pumping. */
@@ -97,10 +101,10 @@ const POSES = {
     arm_upper_right: [2.8, 0, 0.2 + Math.sin(t * 8) * 0.15], arm_upper_left: [2.8, 0, -0.2 - Math.sin(t * 8 + 1) * 0.15],
     arm_lower_right: [0.3, 0, 0], arm_lower_left: [0.3, 0, 0],
   }),
-  /** Mayor on stage: the right arm sweeping out over the crowd. */
+  /** Mayor on stage: the left arm sweeping out over the crowd. */
   speech: (t: number) => ({
     ...breathe(t),
-    arm_upper_right: [1.25 + Math.sin(t * 1.6) * 0.2, 0, 0.25 + Math.sin(t * 0.8) * 0.2], arm_lower_right: [0.35, 0, 0],
+    arm_upper_left: [1.25 + Math.sin(t * 1.6) * 0.2, 0, -0.25 - Math.sin(t * 0.8) * 0.2], arm_lower_left: [0.35, 0, 0],
   }),
 } satisfies Record<string, Pose>;
 
@@ -225,18 +229,10 @@ function noFlag(model: THREE.Object3D) {
   model.userData.noFlag = true;
 }
 
-function Letter() {
-  return (
-    <group rotation-y={Math.PI} rotation-x={-0.35} position={[0, -0.12, 0.08]} scale={2.2}>
-      <mesh geometry={letter()} material={voxelMaterial} />
-    </group>
-  );
-}
-
 /** Pixel sea, rolling ship with its crew, foam wake, gulls, islands and the coast with its lighthouse. */
 function SeaSet({ pro, shot }: { pro: MutableRefObject<ProState>; shot: Shot }) {
   const ship = useRef<THREE.Group>(null);
-  const farmer = usePoser(shot === "land-ho" ? POSES.shading : shot === "harbour" ? POSES.waving : POSES.reading);
+  const farmer = usePoser(shot === "land-ho" ? POSES.shading : shot === "harbour" ? POSES.waving : POSES.gazing);
   const beat = useGame((s) => s.beat);
   const mayor = usePoser(shot === "land-ho" || (shot === "harbour" && CUTSCENES.prologue[beat - 1]?.shot !== "harbour") ? POSES.waving : shot === "harbour" ? POSES.beckoning : POSES.idle);
   const gulls = useRef<THREE.Group>(null);
@@ -316,7 +312,6 @@ function SeaSet({ pro, shot }: { pro: MutableRefObject<ProState>; shot: Shot }) 
           name="farmer"
           clip={null}
           afterAnimate={farmer.apply}
-          hold={shot === "deck-letter" || shot === "sea-wide" ? <Letter /> : undefined}
           position={FARMER_DECK}
           rotation-y={Math.PI / 2}
           lod={false}
