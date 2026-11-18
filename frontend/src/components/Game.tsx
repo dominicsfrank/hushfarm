@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useGame } from "@/game/store";
+import { CutsceneOverlay } from "./hud/CutsceneOverlay";
 import { Hud } from "./hud/Hud";
 import { LoadingScreen, StartScreen } from "./hud/StartScreen";
 
@@ -18,7 +19,14 @@ export default function Game() {
   return (
     <main className="game">
       <World />
-      {started ? <Hud /> : <StartScreen />}
+      {started ? (
+        <>
+          <Hud />
+          <CutsceneOverlay />
+        </>
+      ) : (
+        <StartScreen />
+      )}
     </main>
   );
 }

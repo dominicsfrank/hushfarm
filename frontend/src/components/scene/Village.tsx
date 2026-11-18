@@ -13,12 +13,12 @@ import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { useGame } from "@/game/store";
 import {
-  BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
+  BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
   isBlocked, isDirt, LAKE, ORCHARD, PADDOCK, PASTURE, POND, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, TOWN_GATES, TOWN_SQUARE, TOWN_WALL, VEG_GARDEN,
   VIDEOTRON, WHEAT, type WallPiece,
 } from "@/game/world";
 import type { AssetName } from "@/three/assets";
-import { barrel, bench, chapel, cottage, dock, lanternPost, memo, planter, rowboat, shop, signboard, signpost, stall } from "@/three/models";
+import { barrel, bench, chapel, cottage, dock, lanternPost, memo, planter, rowboat, shippingBin, shop, signboard, signpost, stall } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { rng } from "@/three/voxel";
 import { AnimatedModel, Baked, BakedInstances, type Motion, type Placement, VoxelInstances, Wanderer } from "./Assets3D";
@@ -43,6 +43,8 @@ export function Village() {
       <Orchard />
       <Garden />
       <HomesteadLife />
+      <mesh geometry={shippingBin()} material={voxelMaterial} position={[SHIPPING_BIN[0], 0, SHIPPING_BIN[1]]} castShadow receiveShadow />
+      <TextSign text="Shipping Bin" height={0.32} position={[SHIPPING_BIN[0], 1.35, SHIPPING_BIN[1] + 0.5]} />
       <Videotron position={[FARM_VIDEOTRON.pos[0], 0, FARM_VIDEOTRON.pos[1]]} rotationY={FARM_VIDEOTRON.rotY} />
       <PondLife />
       <AnimatedModel name="windmill" position={[HILL_WINDMILL[0], 0, HILL_WINDMILL[1]]} rotation-y={0.5} />
@@ -425,13 +427,13 @@ function HarvestFestival() {
       <Baked name="sign_happy_harvest" position={[-3.4, 0, 32.4]} rotation-y={Math.PI * 0.85} scale={1.2} />
       <Baked name="pumpkin_giant" position={[-11, 0, 23.6]} rotation-y={0.3} />
       <BakedInstances name="pumpkin_round" placements={[[-12.4, 25.6, 0.4, 1.6], [-9.4, 25.2, 1, 1.5], [-11.8, 27.4, 2, 1.4]]} />
-      <BakedInstances name="corn_stalk_bundle" placements={[[-2, 25.4, 0.3], [-10.4, 32.2, 1.2], [-1.8, 31, 2.2]]} />
+      <BakedInstances name="corn_stalk_bundle" placements={[[-12.6, 30.2, 0.3], [-10.4, 32.2, 1.2], [-1.8, 31, 2.2]]} />
       <BakedInstances name="hay_bale_round" placements={[[9.6, 25.2, 0.6], [11.6, 28, 1.8]]} />
       <BakedInstances name="hay-bale" placements={[[3.6, 30.6, 0.4], [5, 31.6, -0.3]]} />
       <BakedInstances name="apple_basket_green" placements={[[3.4, 25.2, 0.5], [9.4, 22.6, 1.4]]} />
       <mesh geometry={barrel()} material={voxelMaterial} position={[13, 0, 23.6]} castShadow />
       <mesh geometry={barrel()} material={voxelMaterial} position={[12.4, 0, 24.6]} castShadow />
-      <Baked name="flag-large-green" position={[-2.4, 0, 24.6]} rotation-y={2.36} />
+      <Baked name="flag-large-green" position={[-9.8, 0, 24.4]} rotation-y={2.36} />
       <Baked name="flag-large-red" position={[-10.6, 0, 33]} rotation-y={2.36} />
       <Wanderer name="turkey_cute" area={[2, 24, 9, 30]} speed={0.8} seed={301} pause={[2, 5]} />
       <AnimatedModel name="carol-singer" position={[-6.6, 0.75, 28.6]} rotation-y={Math.PI * 0.75} />
@@ -640,11 +642,12 @@ function Lanterns() {
   const pool = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffb04a", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), []);
   const poolGeo = useMemo(() => new THREE.CircleGeometry(2.6, 20).rotateX(-Math.PI / 2).translate(0.1, 0.04, 0.1), []);
   const next = useRef(0);
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     pool.opacity = runtime.night * 0.22; // fake light pools under every lamp
     if (clock.elapsedTime > next.current) {
       next.current = clock.elapsedTime + 0.5;
-      const p = runtime.player;
+      // light the lamps nearest to what the camera looks at (works for cutscenes too)
+      const p = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(18).add(camera.position);
       const nearest = [...posts].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z)).slice(0, LIGHT_POOL);
       nearest.forEach(([x, z], i) => lights.current[i]?.position.set(x + 0.1, 2.6, z + 0.1));
     }
@@ -697,12 +700,14 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
   const wait = useRef(0);
   const lastPhase = useRef(useGame.getState().phase);
   const phase = useGame((s) => s.phase);
+  const labels = useGame((s) => s.started && !s.cutscene);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const g = group.current;
     if (!g) return;
     const p = pos.current;
+    g.visible = useGame.getState().cutscene !== "festival"; // they're on the festival benches then
     const current = useGame.getState().phase;
     if (current !== lastPhase.current) {
       lastPhase.current = current;
@@ -746,12 +751,14 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
   return (
     <group ref={group}>
       <AnimatedModel name={def.avatar} motion={motion} />
-      <Html position={[0, 2.75, 0]} center distanceFactor={12} zIndexRange={[8, 0]} style={{ pointerEvents: "none" }}>
-        <div className="npc-tag">
-          {phase === "MORNING" && <span className="npc-tag__bubble">psst…</span>}
-          {def.owner}
-        </div>
-      </Html>
+      {labels && (
+        <Html position={[0, 2.75, 0]} center distanceFactor={12} zIndexRange={[8, 0]} style={{ pointerEvents: "none" }}>
+          <div className="npc-tag">
+            {phase === "MORNING" && <span className="npc-tag__bubble">psst…</span>}
+            {def.owner}
+          </div>
+        </Html>
+      )}
     </group>
   );
 }

@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { type Phase, useGame } from "@/game/store";
+import { type Phase, type Tool, useGame } from "@/game/store";
 import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
 import { handTool, type ToolKind } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
@@ -63,7 +63,8 @@ function collide(p: THREE.Vector3) {
   p.z = THREE.MathUtils.clamp(p.z, -WORLD_HALF, WORLD_HALF);
 }
 
-export const PHASE_TOOL: Record<Phase, ToolKind> = { DAY: "can", DUSK: "hammer", NIGHT: "lantern", MORNING: "basket" };
+/** What the farmer carries: a lantern at night, the hammer when hiding traps, the watering can otherwise. */
+export const heldTool = (phase: Phase, tool: Tool | null): ToolKind => (phase === "NIGHT" ? "lantern" : tool === "trap" ? "hammer" : "can");
 const SWING_TIME = 0.55;
 
 /** The tool in the farmer's hand (the lantern's glow is the persistent hand light in <Player/>). */
@@ -80,6 +81,8 @@ const TOOL_KINDS: ToolKind[] = ["can", "hammer", "lantern", "basket"];
 
 export function Player() {
   const phase = useGame((s) => s.phase);
+  const tool = useGame((s) => s.tool);
+  const held = heldTool(phase, tool);
   const mode = useGame((s) => s.cameraMode);
   const swingAt = useRef(-10);
   const clock = useRef(0);
@@ -233,6 +236,13 @@ export function Player() {
     const g = group.current;
     if (!g) return;
     const s = useGame.getState();
+    if (s.cutscene) {
+      // the cutscene owns the camera and has its own actors
+      g.visible = false;
+      if (viewModel.current) viewModel.current.visible = false;
+      if (handLight.current) handLight.current.intensity = 0;
+      return;
+    }
     const pos = runtime.player;
     const m = s.cameraMode;
 
@@ -280,7 +290,7 @@ export function Player() {
     g.rotation.y = heading.current;
     g.visible = m !== "fps";
     if (handLight.current) {
-      handLight.current.intensity = PHASE_TOOL[s.phase] === "lantern" ? 6 : 0;
+      handLight.current.intensity = s.phase === "NIGHT" ? 6 : 0;
       handLight.current.position.set(pos.x, pos.y + 1.1, pos.z);
     }
 
@@ -358,7 +368,7 @@ export function Player() {
         const sw = swing();
         const sway = speed > 0 ? Math.sin(state.clock.elapsedTime * 10) * 0.02 : 0;
         const tool = vm.children[0];
-        const hang = PHASE_TOOL[s.phase] === "lantern" || PHASE_TOOL[s.phase] === "basket" ? 0.3 : 0; // hanging tools sit lower
+        const hang = s.phase === "NIGHT" ? 0.3 : 0; // the lantern hangs lower
         tool.position.set(0.34 + sway, -0.36 + hang + Math.abs(sway) - sw * 0.1, -0.75);
         tool.rotation.set(-0.15 - sw * 1.4, Math.PI + 0.25, 0);
       }
@@ -368,11 +378,11 @@ export function Player() {
   return (
     <>
       <group ref={group}>
-        <AnimatedModel name="farmer" motion={motion} hold={<HeldTool kind={PHASE_TOOL[phase]} />} afterAnimate={afterAnimate} />
+        <AnimatedModel name="farmer" motion={motion} hold={<HeldTool kind={held} />} afterAnimate={afterAnimate} />
       </group>
       <group ref={viewModel} visible={false}>
         <group scale={1.3}>
-          <HeldTool kind={PHASE_TOOL[phase]} />
+          <HeldTool kind={held} />
         </group>
       </group>
       <pointLight ref={handLight} color="#ffb04a" intensity={0} distance={7} decay={1.6} />

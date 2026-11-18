@@ -6,6 +6,7 @@ import { FARMS } from "@/game/world";
 import { preloadAssets } from "@/three/assets";
 import { DayNight } from "./DayNight";
 import { Farm } from "./Farm";
+import { Cutscene } from "./Cutscene";
 import { Player } from "./Player";
 import { Terrain } from "./Terrain";
 import { Ambient } from "./Ambient";
@@ -78,6 +79,7 @@ export default function World() {
         <Village />
         <Ambient />
         <Player />
+        <Cutscene />
         <ShaderWarmup />
         <ShadowThrottle />
       </Suspense>

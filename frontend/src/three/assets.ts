@@ -53,7 +53,7 @@ const PACKS: [readonly string[], string][] = [
 const PACK_OF = new Map<string, string>(PACKS.flatMap(([names, dir]) => names.map((n) => [n, dir] as [string, string])));
 const MEDIEVAL_SET = new Set<string>(MEDIEVAL_ASSETS);
 export const assetUrl = (name: AssetName) => `/models/${PACK_OF.get(name) ?? "blockimagine"}/glb/${name}.glb`;
-export const previewUrl = (name: AssetName) => `/models/blockimagine/previews/${name}.png`;
+export const previewUrl = (name: AssetName) => `/models/${PACK_OF.get(name) ?? "blockimagine"}/previews/${name}.png`;
 
 /** Main looping clip of each animated asset. */
 export const CLIPS: Partial<Record<AssetName, string>> = {
