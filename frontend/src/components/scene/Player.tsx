@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { type Phase, useGame } from "@/game/store";
-import { FARMS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, RIVER_HALF_WIDTH, riverZ, VILLAGE_COLLIDERS, WORLD_HALF } from "@/game/world";
+import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
 import { handTool, type ToolKind } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { AnimatedModel, type Motion } from "./Assets3D";
@@ -23,8 +23,13 @@ const RADIUS = 0.45;
 const EYE = 1.72;
 const ISO_OFFSET = new THREE.Vector3(12.5, 11, 12.5);
 const UP = new THREE.Vector3(0, 1, 0);
+/** The homestead videotron: the title shot keeps it in frame and the intro starts on it. */
+const VID_NORMAL = new THREE.Vector3(Math.sin(FARM_VIDEOTRON.rotY), 0, Math.cos(FARM_VIDEOTRON.rotY));
+const VID_SCREEN = new THREE.Vector3(FARM_VIDEOTRON.pos[0], 4.9, FARM_VIDEOTRON.pos[1]);
+const INTRO_SECONDS = 3.2;
 
-const COLLIDERS: Collider[] = [...FARMS.flatMap(farmColliders), ...VILLAGE_COLLIDERS];
+/** Buildings, walls, gates and every wooden fence. */
+const COLLIDERS: Collider[] = [...FARMS.flatMap(farmColliders), ...VILLAGE_COLLIDERS, ...FENCE_COLLIDERS];
 
 function collide(p: THREE.Vector3) {
   for (const [x0, z0, x1, z1] of COLLIDERS) {
@@ -44,6 +49,16 @@ function collide(p: THREE.Vector3) {
   // the river can only be crossed on a bridge
   const dz = p.z - riverZ(p.x);
   if (Math.abs(dz) < RIVER_HALF_WIDTH + 0.25 && !onBridge(p.x)) p.z = riverZ(p.x) + Math.sign(dz || 1) * (RIVER_HALF_WIDTH + 0.25);
+  // ponds and the lake: walk around them, or out along the jetty
+  for (const [wx, wz, r] of WATERS) {
+    const d = Math.hypot(p.x - wx, p.z - wz);
+    if (d >= r + 0.2 || onDock(p.x, p.z)) continue;
+    if (p.x > DOCK[0] && p.x < DOCK[2] && Math.abs(p.z - (DOCK[1] + DOCK[3]) / 2) < 3) p.z = THREE.MathUtils.clamp(p.z, DOCK[1] + 0.2, DOCK[3] - 0.2);
+    else {
+      p.x = wx + ((p.x - wx) / d) * (r + 0.2);
+      p.z = wz + ((p.z - wz) / d) * (r + 0.2);
+    }
+  }
   p.x = THREE.MathUtils.clamp(p.x, -WORLD_HALF, WORLD_HALF);
   p.z = THREE.MathUtils.clamp(p.z, -WORLD_HALF, WORLD_HALF);
 }
@@ -187,6 +202,7 @@ export function Player() {
     if (plot?.farm !== cur?.farm || plot?.index !== cur?.index) useGame.getState().setHovered(plot ? { farm: plot.farm, index: plot.index } : null);
   };
   const lookAt = useRef(new THREE.Vector3().copy(runtime.player));
+  const introAt = useRef<number | null>(null);
 
   // swing the tool arm whenever an action is performed
   useEffect(() => {
@@ -271,11 +287,20 @@ export function Player() {
       }
     }
 
-    // title screen: slow cinematic orbit around the homestead
+    // dev only: park the camera for screenshots (window.__camOverride = { pos: [x,y,z], look: [x,y,z] })
+    const ov = process.env.NODE_ENV !== "production" ? (window as unknown as { __camOverride?: { pos: number[]; look: number[] } }).__camOverride : undefined;
+    if (ov) {
+      camera.position.set(ov.pos[0], ov.pos[1], ov.pos[2]);
+      camera.lookAt(ov.look[0], ov.look[1], ov.look[2]);
+      return;
+    }
+
+    // title screen: slow cinematic sweep over the homestead, the Zama videotron rising behind it
     if (!s.started) {
-      const a = state.clock.elapsedTime * 0.06 + 0.6;
-      camera.position.set(Math.cos(a) * 30, 13 + Math.sin(a * 2) * 2, Math.sin(a) * 30);
-      lookAt.current.set(0, 1.5, -2);
+      const [hx, hz] = FARM_BY_ID.player.center;
+      const a = Math.PI / 2 - 0.35 + Math.sin(state.clock.elapsedTime * 0.06) * 0.75;
+      camera.position.set(hx + 2 + Math.cos(a) * 30, 13 + Math.sin(state.clock.elapsedTime * 0.12) * 2, hz - 4 + Math.sin(a) * 30);
+      lookAt.current.set(hx + 5, 2.5, hz - 6);
       camera.lookAt(lookAt.current);
       return;
     }
@@ -303,6 +328,16 @@ export function Player() {
     } else {
       camera.position.lerp(desired, ck);
       lookAt.current.lerp(tmp.look, ck);
+    }
+    // intro right after Start: hold on the videotron, then glide home to the farmer
+    introAt.current ??= state.clock.elapsedTime;
+    const ik = (state.clock.elapsedTime - introAt.current) / INTRO_SECONDS;
+    if (ik < 1) {
+      const e = THREE.MathUtils.smootherstep(ik, 0.3, 1);
+      const from = tmp.dir.copy(VID_SCREEN).addScaledVector(VID_NORMAL, 10).setY(6.2);
+      camera.position.lerpVectors(from, desired, e);
+      camera.position.y += Math.sin(e * Math.PI) * 5; // gentle arc over the farmhouse roof
+      lookAt.current.lerpVectors(VID_SCREEN, tmp.look, e);
     }
     camera.lookAt(lookAt.current);
     if (m !== "iso") updateAim(state.clock.elapsedTime);
