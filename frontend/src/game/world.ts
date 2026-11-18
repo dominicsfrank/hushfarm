@@ -64,8 +64,10 @@ export const LAKE: [number, number, number] = [44, 88, 14];
 export const DOCK: [number, number, number, number] = [29, 85, 38.5, 87];
 export const onDock = (x: number, z: number) => x > DOCK[0] && x < DOCK[2] && z > DOCK[1] && z < DOCK[3];
 export const PASTURE: [number, number, number, number] = [70, 28, 96, 46];
-export const ORCHARD: [number, number, number, number] = [16, -99, 36, -82];
+export const ORCHARD: [number, number, number, number] = [23, -99, 37, -82];
 export const GARDEN: [number, number, number, number] = [14, -48, 28, -40];
+/** Kitchen garden across the back lane, between the lane and Hilde's apple orchard. */
+export const KITCHEN_GARDEN: [number, number, number, number] = [23, -81.2, 35, -76.2];
 /** Pumpkin fair in the south-east corner of the town. */
 export const FAIRGROUND: [number, number, number, number] = [34, 50, 51, 63];
 export const HILL_WINDMILL: [number, number] = [-84, 42];
@@ -89,7 +91,7 @@ export const ROADS: Road[] = [
   { pts: [[0, -34], [36, -34], [36, -74]], w: 1.2 }, // Hilde's lane
   { pts: [[-3.2, -53], [-62, -53], [-62, 22]], w: 1.2 }, // homestead west gate -> west bridge -> mill road
   // spurs to the places in between, so no field or pond is cut off
-  { pts: [[26, -74], [26, -82]], w: 0.9 }, // -> Hilde's orchard
+  { pts: [[17.5, -74], [17.5, -84.4]], w: 0.9 }, // -> the beekeeper's house beside Oma Hilde
   { pts: [[62, 22], [66, 26], [66, 37], [70, 37]], w: 0.9 }, // -> sheep pasture gate
   { pts: [[1.4, -38.5], [21, -38.5], [21, -40]], w: 0.9 }, // -> community garden gate (outside your fence)
   // Back Lane: from your back gate past Oma Hilde's farm, looping round to Hilde's lane and the west lane
@@ -220,6 +222,7 @@ export const FENCES: Spot[] = [
   ...fenceRect(...PADDOCK, 1.6),
   ...fenceRect(...PASTURE),
   ...fenceRect(...GARDEN, 2),
+  ...fenceRect(...KITCHEN_GARDEN, 2),
   ...fenceRect(FAIRGROUND[0], FAIRGROUND[1] + 3, FAIRGROUND[2] - 6, FAIRGROUND[3]),
 ];
 
@@ -384,11 +387,13 @@ const HAMLET_POOL: Kind[] = [{ kind: "cottage" }, { kind: "cottage" }, { kind: "
 
 /** Country roads that get a hamlet of villagers' houses along them. */
 export const HAMLET_ROADS: Road[] = [
-  { pts: [[6, -74], [34, -74]], w: 1.2 }, // Back Lane cottages, between your wheat field and Hilde's orchard
   { pts: [[36, -72], [36, -36]], w: 1.2 }, // along Hilde's lane
   { pts: [[-30, -53], [-62, -53]], w: 1.2 }, // Millbrook, along the west lane
   { pts: [[0, 72], [0, 83], [-44, 83]], w: 1.2 }, // Lakeside
 ];
+
+/** The tall stone house next to Oma Hilde's farm, at the end of the path from the back lane. */
+export const BEEKEEPER_HOUSE: Building = { kind: "glb", asset: "house-3", pos: [17.5, -87.1], rotY: S };
 
 function layout() {
   const placed: Building[] = [...LANDMARKS];
@@ -412,12 +417,13 @@ function layout() {
     if (bb[0] < -edge || bb[2] > edge || bb[1] < -edge || bb[3] > edge) return false;
     if (overlaps(TOWN, bb, WALL_HALF + 3)) return false;
     for (const f of FARMS) if (overlaps([f.center[0] - 12.5, f.center[1] - 13.5, f.center[0] + 12.5, f.center[1] + 11.5], bb, 0.5)) return false;
-    for (const r of [PASTURE, ORCHARD, GARDEN, PADDOCK, WHEAT, VEG_GARDEN]) if (overlaps(r, bb, 1.5)) return false;
+    for (const r of [PASTURE, ORCHARD, GARDEN, KITCHEN_GARDEN, PADDOCK, WHEAT, VEG_GARDEN]) if (overlaps(r, bb, 1.5)) return false;
     for (const [wx, wz, r] of [POND, LAKE]) if (clearOf(bb, wx, wz, r + 2.5)) return false;
     if (clearOf(bb, ...FARM_VIDEOTRON.pos, 4) || clearOf(bb, ...HILL_WINDMILL, 5)) return false;
     for (let x = bb[0]; x <= bb[2]; x += 1) if (Math.abs(riverZ(x) - (bb[1] + bb[3]) / 2) < RIVER_HALF_WIDTH + 2 + (bb[3] - bb[1]) / 2) return false;
     return offRoads(bb, onRoad);
   };
+  placed.push(BEEKEEPER_HOUSE); // its path is the spur road from the back lane
   const walks = lineRoads(HAMLET_ROADS, HAMLET_POOL, placed, countryFit, 77, [4, 8]);
   return { placed, walks };
 }
@@ -513,7 +519,7 @@ export function isWild(x: number, z: number, margin = 0): boolean {
   }
   if (inTown(x, z, WALL_HALF + 2 + margin)) return false;
   for (const [wx, wz, r] of WATERS) if (Math.hypot(x - wx, z - wz) < r + 2 + margin) return false;
-  for (const r of [PASTURE, ORCHARD, PADDOCK, GARDEN]) if (inRect(x, z, r, 1 + margin)) return false;
+  for (const r of [PASTURE, ORCHARD, PADDOCK, GARDEN, KITCHEN_GARDEN]) if (inRect(x, z, r, 1 + margin)) return false;
   if (Math.hypot(x - HILL_WINDMILL[0], z - HILL_WINDMILL[1]) < 5 + margin) return false;
   if (inRiver(x, z, 1.2 + margin)) return false;
   const m = 1.5 + margin;

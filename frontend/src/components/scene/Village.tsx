@@ -13,7 +13,7 @@ import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { useGame } from "@/game/store";
 import {
-  BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
+  BEEKEEPER_HOUSE, BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, KITCHEN_GARDEN, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
   isBlocked, isDirt, LAKE, ORCHARD, PADDOCK, PASTURE, POND, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, TOWN_GATES, TOWN_SQUARE, TOWN_WALL, VEG_GARDEN,
   VIDEOTRON, WHEAT, type WallPiece,
 } from "@/game/world";
@@ -41,7 +41,8 @@ export function Village() {
       <Lakeside />
       <Pasture />
       <Orchard />
-      <Garden />
+      <Garden rect={GARDEN} />
+      <KitchenGarden />
       <HomesteadLife />
       <mesh geometry={shippingBin()} material={voxelMaterial} position={[SHIPPING_BIN[0], 0, SHIPPING_BIN[1]]} castShadow receiveShadow />
       <TextSign text="Shipping Bin" height={0.32} position={[SHIPPING_BIN[0], 1.35, SHIPPING_BIN[1] + 0.5]} />
@@ -594,8 +595,9 @@ function Orchard() {
   );
 }
 
-function Garden() {
-  const [x0, z0, x1, z1] = GARDEN;
+/** A fenced vegetable garden (the fence itself is in FENCES) with a gardener at work. */
+function Garden({ rect }: { rect: [number, number, number, number] }) {
+  const [x0, z0, x1, z1] = rect;
   const beds = useMemo(() => {
     const out: Placement[] = [];
     for (let x = x0 + 2.5; x < x1 - 1; x += 3.6) for (let z = z0 + 2; z < z1 - 1; z += 2.4) out.push([x, z, 0]);
@@ -606,6 +608,22 @@ function Garden() {
       <BakedInstances name="vegetable-bed" placements={beds} />
       <AnimatedModel name="gardener" position={[x1 - 2, 0, z0 + 3.3]} rotation-y={-Math.PI / 2} />
       <Baked name="wheelbarrow" position={[x1 - 1.6, 0, z1 - 1.8]} rotation-y={0.4} />
+    </>
+  );
+}
+
+/** Across the back lane, beside Hilde's orchard: a kitchen garden with beehives and a scarecrow. */
+function KitchenGarden() {
+  const [x0, z0, x1, z1] = KITCHEN_GARDEN;
+  return (
+    <>
+      <Garden rect={KITCHEN_GARDEN} />
+      <Baked name="scarecrow_harvest" position={[x0 + 1.4, 0, z0 + 2.8]} rotation-y={0.5} />
+      {[0, 1].map((i) => <AnimatedModel key={i} name="beehive" position={[x0 + 4 + i * 2.6, 0, z1 - 1.1]} phase={i / 2} />)}
+      <BakedInstances name="pumpkin_round" placements={[[x1 - 4.5, z1 - 1.2, 0.4, 1.3], [x1 - 6, z1 - 1, 1.6, 1.2]]} />
+      <Wanderer name="farmer-woman" area={[x0 + 5, z1 - 1.6, x1 - 4, z1 - 0.8]} speed={0.8} seed={880} pause={[3, 7]} />
+      {/* the beekeeper who lives next to Oma Hilde, pottering by the door */}
+      <Wanderer name="beekeeper" area={[BEEKEEPER_HOUSE.pos[0] - 1.6, BEEKEEPER_HOUSE.pos[1] + 3.2, BEEKEEPER_HOUSE.pos[0] + 1.6, BEEKEEPER_HOUSE.pos[1] + 4.4]} speed={0.8} seed={881} pause={[3, 7]} />
     </>
   );
 }
