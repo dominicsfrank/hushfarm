@@ -13,7 +13,7 @@
 export const SFX = [
   "seed-plant", "watering", "harvest-pop", "scythe-swish", "hoe-dig", "sell-coins", "buy",
   "not-enough-money", "shop-bell", "ui-click", "ui-confirm", "ui-back", "ui-error", "menu-open", "menu-close", "notification",
-  "typewriter-1", "typewriter-2", "typewriter-3", "typewriter-4", "sleep", "jingle-new-day", "jingle-good-night", "jingle-festival", "jingle-fail", "jingle-quest-complete",
+  "typing", "sleep", "jingle-new-day", "jingle-good-night", "jingle-festival", "jingle-fail", "jingle-quest-complete",
   "pickup-item", "pickup-rare", "place-item", "gate", "splash", "bush-rustle", "chest-open",
 ] as const;
 export type Sfx = (typeof SFX)[number];
@@ -94,6 +94,34 @@ export function sfx(name: Sfx, opts: { volume?: number; rate?: number; jitter?: 
   g.gain.value = volume;
   src.connect(g).connect(sfxGain);
   src.start();
+}
+
+/** Loop a clip until the returned `stop()` is called (it fades out). Used for typing under dialogue. */
+export function sfxLoop(name: Sfx, volume = 1): { stop: () => void } {
+  const buf = buffers.get(name);
+  if (!ctx || !sfxGain || muted || !buf) return { stop: () => {} };
+  if (ctx.state !== "running") void ctx.resume();
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const g = ctx.createGain();
+  const t = ctx.currentTime;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(volume, t + 0.05);
+  src.connect(g).connect(sfxGain);
+  src.start(t, Math.random() * buf.duration * 0.6); // start somewhere in the recording so lines don't all sound the same
+  let stopped = false;
+  return {
+    stop: () => {
+      if (stopped || !ctx) return;
+      stopped = true;
+      const now = ctx.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(g.gain.value, now);
+      g.gain.linearRampToValueAtTime(0, now + 0.12);
+      src.stop(now + 0.15);
+    },
+  };
 }
 
 function loadTrack(track: Track) {

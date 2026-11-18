@@ -2,12 +2,11 @@
 /** Letterbox bars, the dialogue box (typewriter), the festival scoreboard and reveals. */
 import { useEffect, useState } from "react";
 import { CUTSCENES, SPEAKERS } from "@/game/cutscenes";
-import { sfx } from "@/game/audio";
+import { sfxLoop } from "@/game/audio";
 import { PRIZE_CUSDT, useGame } from "@/game/store";
 import { previewUrl } from "@/three/assets";
 
 const CPS = 55; // typewriter characters per second
-const TYPE_KEYS = ["typewriter-1", "typewriter-2", "typewriter-3", "typewriter-4"] as const;
 
 export function CutsceneOverlay() {
   const id = useGame((s) => s.cutscene);
@@ -24,16 +23,19 @@ export function CutsceneOverlay() {
     const start = performance.now();
     const t = setInterval(() => {
       const n = Math.floor(((performance.now() - start) / 1000) * CPS);
-      setShown((prev) => {
-        const next = Math.min(n, text.length);
-        // a typewriter key every couple of letters (four recorded keys, picked at random)
-        if (Math.floor(next / 2) > Math.floor(prev / 2) && text[next - 1] !== " ") sfx(TYPE_KEYS[Math.floor(Math.random() * TYPE_KEYS.length)], { volume: 0.4, jitter: 0.04 });
-        return next;
-      });
+      setShown((prev) => Math.max(prev, Math.min(n, text.length))); // never undo a skip
       if (n >= text.length) clearInterval(t);
     }, 30);
     return () => clearInterval(t);
   }, [text, id, beat]);
+
+  // a typing sound runs underneath while the line is being written, and stops when it's done
+  const typing = !!text && shown < text.length;
+  useEffect(() => {
+    if (!typing) return;
+    const loop = sfxLoop("typing", 0.55);
+    return () => loop.stop();
+  }, [typing, text]);
 
   // click / space / enter: finish the line, then go on
   useEffect(() => {
