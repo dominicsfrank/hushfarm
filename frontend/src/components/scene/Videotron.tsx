@@ -1,22 +1,23 @@
 "use client";
 /**
- * Town-square LED billboard ("videotron"). Cycles through the official Zama
- * brand-kit logo, a Powered-by slide, live encrypted-state stats and the
- * Harvest Festival countdown, rendered to a canvas with an LED dot grid.
+ * Town-square LED billboard ("videotron") in the familiar Zama look (black on
+ * brand yellow #FFD207). Cycles the official brand-kit wordmark, a Powered-by
+ * slide, live encrypted-state stats and the Harvest Festival countdown.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DAYS_PER_SEASON, useGame } from "@/game/store";
 import { PAL } from "@/three/models";
-import { runtime, voxelMaterial } from "@/three/shared";
+import { voxelMaterial } from "@/three/shared";
 import { VoxelGrid } from "@/three/voxel";
 
 const W = 640, H = 360;
 const ZAMA_YELLOW = "#FFD207";
 const ZAMA_YELLOW_HEX = 0xffd207;
+const INK = "#000";
 const SLIDE_SECONDS = 4.5;
-const LOGOS = { z: "/brand/zama/zama-z-black.svg", word: "/brand/zama/zama-logo.svg", white: "/brand/zama/zama-logo-white.svg" };
+const LOGOS = { z: "/brand/zama/zama-z-black.svg", word: "/brand/zama/zama-logo.svg" };
 
 function frame() {
   const g = new VoxelGrid();
@@ -48,7 +49,6 @@ export function Videotron({ position, rotationY }: { position: [number, number, 
   const frameGeo = useMemo(frame, []);
   const images = useRef<Record<string, HTMLImageElement>>({});
   const slide = useRef(0);
-  const light = useRef<THREE.PointLight>(null);
 
   useEffect(() => {
     for (const [k, src] of Object.entries(LOGOS)) {
@@ -72,52 +72,45 @@ export function Videotron({ position, rotationY }: { position: [number, number, 
       ctx.fillText(txt, W / 2, y);
     };
     const which = slide.current % 4;
+    // every slide uses the Zama look: brand yellow, black type, black logo
+    ctx.fillStyle = ZAMA_YELLOW;
+    ctx.fillRect(0, 0, W, H);
     if (which === 0) {
-      // official logo lock-up on Zama yellow
-      ctx.fillStyle = ZAMA_YELLOW;
-      ctx.fillRect(0, 0, W, H);
-      if (ready(img.z)) ctx.drawImage(img.z, 70, 95, 150, 150);
-      if (ready(img.word)) ctx.drawImage(img.word, 250, 140, 320, 63);
-      center("Fully Homomorphic Encryption", 310, 30, "#111", font);
+      // the classic lock-up: big black wordmark centred on yellow
+      if (ready(img.word)) ctx.drawImage(img.word, W / 2 - 250, H / 2 - 49, 500, 98);
     } else if (which === 1) {
-      ctx.fillStyle = "#0e0e10";
-      ctx.fillRect(0, 0, W, H);
-      center("POWERED BY", 92, 34, ZAMA_YELLOW);
-      if (ready(img.white)) ctx.drawImage(img.white, W / 2 - 190, 120, 380, 72);
-      center("FHEVM on Sepolia", 250, 40, "#fff");
-      center("Every crop, trap & raid is an encrypted euint8", 305, 24, "#bbb", body);
+      center("POWERED BY", 92, 30, INK);
+      if (ready(img.word)) ctx.drawImage(img.word, W / 2 - 180, 122, 360, 71);
+      center("Fully Homomorphic Encryption", 255, 34, INK);
+      center("Every crop, trap & raid is an encrypted euint8", 305, 22, INK, body);
     } else if (which === 2) {
-      ctx.fillStyle = "#0b1020";
-      ctx.fillRect(0, 0, W, H);
       const planted = s.plots.filter((p) => p.crop || p.defense).length + Object.values(s.neighbourSprouts).flat().filter(Boolean).length;
       const raids = s.whispers.filter((w) => w.kind === "raid").length;
-      center("● LIVE  ENCRYPTED STATE", 70, 34, ZAMA_YELLOW);
-      const row = (label: string, value: string, y: number, color = "#fff") => {
+      if (ready(img.z)) ctx.drawImage(img.z, 60, 38, 46, 46);
+      ctx.font = `32px ${font}`;
+      ctx.fillStyle = INK;
+      ctx.textAlign = "left";
+      ctx.fillText("LIVE ENCRYPTED STATE", 122, 74);
+      ctx.fillRect(60, 100, W - 120, 4);
+      const row = (label: string, value: string, y: number) => {
         ctx.font = `30px ${font}`;
         ctx.textAlign = "left";
-        ctx.fillStyle = "#9fb3ff";
-        ctx.fillText(label, 70, y);
+        ctx.fillText(label, 60, y);
         ctx.textAlign = "right";
-        ctx.fillStyle = color;
-        ctx.fillText(value, W - 70, y);
+        ctx.fillText(value, W - 60, y);
       };
-      row("Encrypted plots", String(planted), 145);
-      row("Hidden traps", "???", 200, ZAMA_YELLOW);
-      row("Raid messages", String(raids), 255);
-      row("Plaintext leaks", "0", 310, "#5fd16a");
+      row("Encrypted plots", String(planted), 160);
+      row("Hidden traps", "???", 210);
+      row("Raid messages", String(raids), 260);
+      row("Plaintext leaks", "0", 310);
     } else {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#ff9a3c");
-      g.addColorStop(1, "#b5451b");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      center("HARVEST FESTIVAL", 120, 58, "#fff4d6");
-      center(`Season ${s.season} · Day ${s.day} / ${DAYS_PER_SEASON}`, 190, 38, ZAMA_YELLOW);
-      center("Grand reveal: who stole from whom?", 260, 28, "#fff4d6", body);
-      center("🎃  🌾  🔒  🌾  🎃", 320, 30, "#fff");
+      center("HUSHFARM", 118, 64, INK);
+      center("HARVEST FESTIVAL", 172, 38, INK);
+      center(`Season ${s.season} · Day ${s.day} / ${DAYS_PER_SEASON}`, 230, 30, INK);
+      center("Grand reveal: who stole from whom?", 290, 24, INK, body);
     }
     // LED dot-matrix + a slow scanline
-    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.fillStyle = "rgba(0,0,0,0.12)"; // light on yellow so the brand colour stays true
     for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
     for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 1, H);
     const scan = ((t * 60) % (H + 40)) - 20;
@@ -134,7 +127,6 @@ export function Videotron({ position, rotationY }: { position: [number, number, 
       last.current = t;
       draw(t);
     }
-    if (light.current) light.current.intensity = 2 + runtime.night * 10;
   });
 
   return (
@@ -144,7 +136,6 @@ export function Videotron({ position, rotationY }: { position: [number, number, 
         <planeGeometry args={[6.1, 3.3]} />
         <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
-      <pointLight ref={light} position={[0, 4.6, 1.6]} color="#ffe58a" distance={14} decay={1.6} />
     </group>
   );
 }
