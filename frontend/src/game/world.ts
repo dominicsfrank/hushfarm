@@ -176,6 +176,11 @@ export function plotLabel(index: number): string {
   return `${"ABCD"[index % GRID]}${Math.floor(index / GRID) + 1}`;
 }
 
+/** Where you sleep (your front door), ship crops (the bin by the porch) and buy seeds (the General Store counter). */
+export const HOME_DOOR: [number, number] = [PX - 5.6, PZ - 4.4];
+export const SHIPPING_BIN: [number, number] = [PX + 2.2, PZ - 3.4];
+export const STORE_COUNTER: [number, number] = [18, 20.4];
+
 /** Fence ring of every farm: 22 x 22 centred one unit behind the farm centre. */
 export const FARM_RING = { half: 11, dz: -1 };
 
@@ -379,6 +384,8 @@ const HAMLET_POOL: Kind[] = [{ kind: "cottage" }, { kind: "cottage" }, { kind: "
 
 /** Country roads that get a hamlet of villagers' houses along them. */
 export const HAMLET_ROADS: Road[] = [
+  { pts: [[6, -74], [34, -74]], w: 1.2 }, // Back Lane cottages, between your wheat field and Hilde's orchard
+  { pts: [[36, -72], [36, -36]], w: 1.2 }, // along Hilde's lane
   { pts: [[-30, -53], [-62, -53]], w: 1.2 }, // Millbrook, along the west lane
   { pts: [[0, 72], [0, 83], [-44, 83]], w: 1.2 }, // Lakeside
 ];
@@ -466,6 +473,7 @@ function gateColliders(): Collider[] {
 
 export const VILLAGE_COLLIDERS: Collider[] = [
   [HILL_WINDMILL[0] - 2.3, HILL_WINDMILL[1] - 1.2, HILL_WINDMILL[0] + 2.3, HILL_WINDMILL[1] + 1.2],
+  [SHIPPING_BIN[0] - 0.6, SHIPPING_BIN[1] - 0.45, SHIPPING_BIN[0] + 0.6, SHIPPING_BIN[1] + 0.45],
   ...[VIDEOTRON, FARM_VIDEOTRON].map(({ pos: [x, z] }): Collider => [x - 2.4, z - 2.4, x + 2.4, z + 2.4]),
   ...BUILDINGS.map(box),
   ...wallColliders(TOWN_WALL),

@@ -457,6 +457,37 @@ export function rowboat() {
   });
 }
 
+/** Lidded wooden shipping bin with a gold coin sign (crops dropped here sell overnight). Size 0.1. */
+export function shippingBin() {
+  return memo("shipping-bin", () => {
+    const g = new VoxelGrid();
+    g.box(0, 0, 0, 11, 7, 8, (x, y, z) => (x === 0 || x === 11 || z === 0 || z === 8 || y === 0 ? (y % 3 === 0 ? PAL.woodDark : hash3(x, y, z) > 0.5 ? PAL.wood : PAL.woodLight) : null));
+    g.box(-1, 8, -1, 12, 8, 9, (x) => (x % 3 === 0 ? PAL.woodDark : PAL.woodLight)); // lid
+    g.box(4, 3, 9, 7, 6, 9, PAL.gold); // coin sign on the front
+    g.box(5, 4, 10, 6, 5, 10, shade(PAL.gold, 0.7));
+    return g.toGeometry({ size: 0.1 });
+  });
+}
+
+/** Golden festival trophy cup on a plinth. Size 0.06. */
+export function trophy() {
+  return memo("trophy", () => {
+    const g = new VoxelGrid();
+    g.box(-4, 0, -4, 4, 2, 4, PAL.woodDark);
+    g.box(-1, 3, -1, 1, 7, 1, PAL.gold);
+    for (let y = 8; y <= 15; y++) {
+      const r = y < 10 ? 3 : y < 14 ? 4 : 5;
+      for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) if (x * x + z * z <= r * r && (y === 8 || x * x + z * z >= (r - 1) * (r - 1))) g.set(x, y, z, y % 4 === 0 ? shade(PAL.gold, 1.15) : PAL.gold);
+    }
+    for (const x of [-7, 7]) g.box(x, 10, 0, x, 14, 0, PAL.gold); // handles
+    g.box(-6, 14, 0, -5, 14, 0, PAL.gold);
+    g.box(5, 14, 0, 6, 14, 0, PAL.gold);
+    g.box(-6, 10, 0, -5, 10, 0, PAL.gold);
+    g.box(5, 10, 0, 6, 10, 0, PAL.gold);
+    return g.toGeometry({ size: 0.06 });
+  });
+}
+
 /** Arched plank bridge spanning `length` units along x, 3 units wide. Size 0.1. */
 export function bridge(length: number) {
   return memo(`bridge-${length}`, () => {

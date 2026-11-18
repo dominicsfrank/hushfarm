@@ -10,7 +10,7 @@ import { memo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three";
-import { Crop, Defense, useGame } from "@/game/store";
+import { Crop, CROPS, Defense, isRipe, useGame } from "@/game/store";
 import { type FarmId, PLOT_SIZE, plotLabel, plotPosition } from "@/game/world";
 import { carrotPatch, decoySign, goldenPlant, padlock, soilBed, sprouts } from "@/three/models";
 import { goldMaterial, voxelMaterial } from "@/three/shared";
@@ -33,11 +33,14 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
   const defense = plot?.defense ?? Defense.None;
   const pending = plot?.pending ?? false;
   const encrypted = own ? crop !== Crop.Empty || defense !== Defense.None : sprouted;
-  const golden = own && crop === Crop.Golden;
+  const ripe = !!plot && isRipe(plot);
+  const days = crop === Crop.Empty ? 1 : CROPS[crop].days;
+  /** 0..1 growth, drives the sprout size until the crop is ripe. */
+  const growth = plot ? Math.min(1, plot.stage / days) : 0;
+  const golden = own && crop === Crop.Golden && ripe;
 
   const actionable =
-    (own && tool === "plant" && phase === "DAY") ||
-    (own && tool === "trap" && phase === "DUSK") ||
+    (own && (tool === "farm" || tool === "trap") && phase !== "NIGHT") ||
     (!own && tool === "steal" && phase === "NIGHT");
 
   const onOver = (e: ThreeEvent<PointerEvent>) => {
@@ -62,9 +65,11 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
   let label: string | null = null;
   if (pending) label = own && defense !== Defense.None && tool === "trap" ? "ENCRYPTING DEFENSE…" : "ENCRYPTING…";
   else if (hovered) {
-    if (own) label = encrypted ? `ENCRYPTED · ${CROP_NAME[crop]}${defense ? ` + ${DEFENSE_NAME[defense]}` : ""}` : `${plotLabel(index)} · EMPTY`;
-    else label = sprouted ? `${plotLabel(index)} · ??? ENCRYPTED` : `${plotLabel(index)} · LOOKS EMPTY`;
-  } else if (golden) label = "GOLDEN SEED (HIDDEN)";
+    if (own) {
+      const state = crop === Crop.Empty ? "EMPTY · click to plant" : ripe ? "READY · click to harvest" : `day ${plot!.stage}/${days} · ${plot!.watered ? "watered" : "needs water"}`;
+      label = `${CROP_NAME[crop]}${defense ? ` + ${DEFENSE_NAME[defense]}` : ""} · ${state}`;
+    } else label = sprouted ? `${plotLabel(index)} · ??? ENCRYPTED` : `${plotLabel(index)} · LOOKS EMPTY`;
+  } else if (golden) label = "GOLDEN CROP (HIDDEN)";
 
   return (
     <group position={[x, 0, z]}>
@@ -78,13 +83,25 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
         onPointerOut={onOut}
         onClick={onClick}
       />
+      {own && plot!.watered && (
+        // wet, darker soil once watered today
+        <mesh position={[0, 0.215, 0]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[PLOT_SIZE * 0.82, PLOT_SIZE * 0.82]} />
+          <meshLambertMaterial color="#2a1a0e" transparent opacity={0.55} depthWrite={false} />
+        </mesh>
+      )}
       <group position={[-half, 0.2, -half]}>
-        {own && crop === Crop.Carrot && <mesh geometry={carrotPatch()} material={voxelMaterial} castShadow />}
-
+        {own && crop !== Crop.Empty && !ripe && (
+          // growing: sprouts get taller every night they were watered
+          <group position={[half, 0, half]} scale={[0.6 + growth * 0.4, 0.35 + growth * 0.75, 0.6 + growth * 0.4]}>
+            <mesh geometry={sprouts()} material={voxelMaterial} position={[-half, 0, -half]} castShadow />
+          </group>
+        )}
+        {own && ripe && crop === Crop.Carrot && <mesh geometry={carrotPatch()} material={voxelMaterial} castShadow />}
         {golden && <mesh geometry={goldenPlant()} material={goldMaterial} castShadow />}
         {!own && sprouted && <mesh geometry={sprouts()} material={voxelMaterial} />}
       </group>
-      {own && crop === Crop.Pumpkin && (
+      {own && ripe && crop === Crop.Pumpkin && (
         <group position={[0, 0.2, 0]}>
           <Baked name="pumpkin_round" position={[-0.4, 0, -0.35]} scale={1.7} rotation-y={0.4} />
           <Baked name="pumpkin_tall" position={[0.42, 0, 0.1]} scale={1.6} rotation-y={1.2} />

@@ -4,6 +4,7 @@
  * themed props / animals that make every neighbour's farm recognisable.
  */
 import { Html } from "@react-three/drei";
+import { useGame } from "@/game/store";
 import { type FarmDef, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
 import { AnimatedModel, Baked, BakedInstances, Wanderer } from "./Assets3D";
 import { Plot } from "./Plot";
@@ -11,6 +12,8 @@ import { Plot } from "./Plot";
 export function Farm({ def }: { def: FarmDef }) {
   const [cx, cz] = def.center;
   const isPlayer = def.id === "player";
+  // DOM labels only in play (not over the title screen or cutscenes)
+  const labels = useGame((s) => s.started && !s.cutscene);
   // pen in front of the house (left of the beds) and the back-right corner
   const pen: [number, number, number, number] = [cx - 10, cz + 1, cx - 4.4, cz + 8.6];
   const back: [number, number, number, number] = [cx + 3.4, cz - 10.6, cx + 10, cz - 4.6];
@@ -25,12 +28,14 @@ export function Farm({ def }: { def: FarmDef }) {
 
       <Theme def={def} pen={pen} back={back} />
 
-      <Html position={[cx, 2.4, cz + 10.6]} center distanceFactor={11} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-        <div className={`farm-sign ${isPlayer ? "farm-sign--home" : ""}`}>
-          {def.name}
-          {!isPlayer && <span>{def.direction}</span>}
-        </div>
-      </Html>
+      {labels && (
+        <Html position={[cx, 2.4, cz + 10.6]} center distanceFactor={11} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+          <div className={`farm-sign ${isPlayer ? "farm-sign--home" : ""}`}>
+            {def.name}
+            {!isPlayer && <span>{def.direction}</span>}
+          </div>
+        </Html>
+      )}
     </group>
   );
 }
