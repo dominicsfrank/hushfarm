@@ -209,36 +209,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .hud-left .brand { display: none; }
 }
 
-/* ------------------------------------------------- in-world labels */
-.plot-tag {
-  padding: 3px 9px; border-radius: 7px; white-space: nowrap;
-  font-family: var(--font-display); font-size: 13px; letter-spacing: 0.3px;
-  color: var(--cream); background: rgba(35, 20, 11, 0.9); border: 2px solid var(--gold-500);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
-}
-.plot-tag--gold { color: var(--wood-900); background: linear-gradient(180deg, #fff1b0, #f2c14e); border-color: #fff4c8; box-shadow: 0 0 16px rgba(255, 210, 80, 0.8); }
-.farm-sign {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 5px 14px; border-radius: 8px; white-space: nowrap;
-  font-family: var(--font-display); font-size: 22px; color: var(--cream);
-  background: linear-gradient(180deg, #7a5130, #4a2e18); border: 3px solid var(--wood-900);
-  box-shadow: inset 0 0 0 2px rgba(255, 220, 140, 0.25), 0 4px 10px rgba(0, 0, 0, 0.4);
-}
-.farm-sign span { font-family: var(--font-body); font-size: 13px; font-weight: 800; color: var(--gold-300); }
-.farm-sign--home { border-color: var(--gold-500); }
-.npc-tag { display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-display); font-size: 15px; color: #fff; text-shadow: 0 2px 0 #000, 0 0 6px #000; white-space: nowrap; }
-.npc-tag__bubble { font-family: var(--font-body); font-weight: 800; font-size: 12px; color: var(--wood-900); background: #fff8e6; padding: 1px 8px; border-radius: 9px; text-shadow: none; }
-.shop-sign { padding: 2px 12px; font-family: var(--font-display); font-size: 20px; color: #fff4d6; background: #5a3a20; border: 3px solid #2a170b; border-radius: 4px; white-space: nowrap; text-shadow: 0 2px 0 #2a160a; }
-.gate-sign { font-family: var(--font-display); font-size: 17px; color: #ffe08a; white-space: nowrap; text-shadow: 0 2px 0 #2a160a; backface-visibility: hidden; }
-.price-board { width: 300px; padding: 10px 16px; font-family: var(--font-display); font-size: 22px; line-height: 1.35; color: #fff4d6; text-shadow: 0 2px 0 #2a160a; }
-.price-board b { color: var(--gold-400); font-weight: 400; }
-.price-board__title { font-size: 26px; text-align: center; color: var(--gold-300); }
-.price-board__foot { font-family: var(--font-body); font-size: 12px; font-weight: 800; text-align: center; color: var(--muted); }
-
-@media (max-width: 900px) {
-  .hud-left, .hud-right { width: 180px; }
-  .hint { display: none; }
-}
+/* in-world labels are canvas textures now (see scene/Label.tsx) */
 
 /* ---------------------------------------------------- loading / title */
 .hud--enter { animation: hud-in 0.8s ease-out; }

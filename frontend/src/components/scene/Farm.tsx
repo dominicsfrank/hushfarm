@@ -3,10 +3,10 @@
  * A homestead: farmhouse, the 4x4 encrypted board (the fence ring is in FENCES) and the
  * themed props / animals that make every neighbour's farm recognisable.
  */
-import { Html } from "@react-three/drei";
 import { useGame } from "@/game/store";
 import { type FarmDef, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
 import { AnimatedModel, Baked, BakedInstances, Wanderer } from "./Assets3D";
+import { Label } from "./Label";
 import { Plot } from "./Plot";
 
 export function Farm({ def }: { def: FarmDef }) {
@@ -29,12 +29,7 @@ export function Farm({ def }: { def: FarmDef }) {
       <Theme def={def} pen={pen} back={back} />
 
       {labels && (
-        <Html position={[cx, 2.4, cz + 10.6]} center distanceFactor={11} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-          <div className={`farm-sign ${isPlayer ? "farm-sign--home" : ""}`}>
-            {def.name}
-            {!isPlayer && <span>{def.direction}</span>}
-          </div>
-        </Html>
+        <Label text={def.name} sub={isPlayer ? undefined : def.direction} style={isPlayer ? "home" : "sign"} height={isPlayer ? 0.55 : 0.8} position={[cx, 2.4, cz + 10.6]} />
       )}
     </group>
   );

@@ -8,13 +8,13 @@
  */
 import { memo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { Crop, CROPS, Defense, isRipe, useGame } from "@/game/store";
 import { type FarmId, PLOT_SIZE, plotLabel, plotPosition } from "@/game/world";
 import { carrotPatch, decoySign, goldenPlant, padlock, soilBed, sprouts } from "@/three/models";
 import { goldMaterial, voxelMaterial } from "@/three/shared";
 import { Baked } from "./Assets3D";
+import { Label } from "./Label";
 
 const CROP_NAME = ["Empty", "Carrot", "Pumpkin", "Golden Seed"];
 const DEFENSE_NAME = ["", "Scarecrow", "Guard Dog", "Decoy"];
@@ -66,8 +66,9 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
   if (pending) label = own && defense !== Defense.None && tool === "trap" ? "ENCRYPTING DEFENSE…" : "ENCRYPTING…";
   else if (hovered) {
     if (own) {
-      const state = crop === Crop.Empty ? "EMPTY · click to plant" : ripe ? "READY · click to harvest" : `day ${plot!.stage}/${days} · ${plot!.watered ? "watered" : "needs water"}`;
-      label = `${CROP_NAME[crop]}${defense ? ` + ${DEFENSE_NAME[defense]}` : ""} · ${state}`;
+      const trap = defense ? ` + ${DEFENSE_NAME[defense]}` : "";
+      if (crop === Crop.Empty) label = `${plotLabel(index)} · empty${trap} · click to plant`;
+      else label = `${CROP_NAME[crop]}${trap} · ${ripe ? "ready! click to harvest" : `day ${plot!.stage}/${days} · ${plot!.watered ? "watered" : "needs water"}`}`;
     } else label = sprouted ? `${plotLabel(index)} · ??? ENCRYPTED` : `${plotLabel(index)} · LOOKS EMPTY`;
   } else if (golden) label = "GOLDEN CROP (HIDDEN)";
 
@@ -112,9 +113,7 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
       {(hovered || golden || targeted) && <Frame half={half} color={frameColor} glow={golden || targeted} />}
       {encrypted && <Lock pending={pending} small={!own} />}
       {label && (
-        <Html position={[0, golden ? 2.6 : 2.2, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-          <div className={`plot-tag ${golden && !hovered ? "plot-tag--gold" : ""}`}>{label}</div>
-        </Html>
+        <Label text={label} style={golden && !hovered ? "gold" : "plot"} height={0.42} overlay position={[0, golden ? 2.6 : 2.2, 0]} />
       )}
     </group>
   );

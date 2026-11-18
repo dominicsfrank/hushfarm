@@ -9,7 +9,6 @@
  */
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { useGame } from "@/game/store";
 import {
@@ -22,6 +21,7 @@ import { barrel, bench, chapel, cottage, dock, lanternPost, memo, planter, rowbo
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { rng } from "@/three/voxel";
 import { AnimatedModel, Baked, BakedInstances, type Motion, type Placement, VoxelInstances, Wanderer } from "./Assets3D";
+import { Label, TextPanel } from "./Label";
 import { TextSign } from "./TextSign";
 import { Videotron } from "./Videotron";
 
@@ -374,6 +374,16 @@ function Lakeside() {
  */
 function TownSquare() {
   const prices = useGame((s) => s.prices);
+  const boardLines = useMemo(
+    () => [
+      { text: "Market Prices", size: 64, color: "#ffe7a3" },
+      { text: "Golden Crop: 600G", size: 46, color: "#fbefd6" },
+      { text: `Pumpkin: ${prices.pumpkin}G`, size: 46, color: "#fbefd6" },
+      { text: `Carrot: ${prices.carrot}G`, size: 46, color: "#fbefd6" },
+      { text: "from the encrypted total supply", size: 26, color: "#d8c3a0" },
+    ],
+    [prices.pumpkin, prices.carrot],
+  );
   const stalls: [number, number, number][] = [[4.6, 14.6, 0xc0392b], [8.6, 17.6, 0x2e7d32], [11, 14.2, 0x1f5fa8]];
   return (
     <group>
@@ -382,15 +392,7 @@ function TownSquare() {
       ))}
       <group position={[10.4, 0, 30.6]} rotation-y={-Math.PI * 0.75}>
         <mesh geometry={signboard()} material={voxelMaterial} castShadow receiveShadow />
-        <Html transform position={[0, 1.8, 0.12]} distanceFactor={5.5} zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
-          <div className="price-board">
-            <div className="price-board__title">Market Prices</div>
-            <div>Golden Crop: <b>{prices.golden ?? "???"}</b></div>
-            <div>Pumpkin: <b>{prices.pumpkin}</b></div>
-            <div>Carrot: <b>{prices.carrot}</b></div>
-            <div className="price-board__foot">from encrypted aggregate supply</div>
-          </div>
-        </Html>
+        <TextPanel lines={boardLines} width={3.2} height={1.36} position={[0, 1.78, 0.12]} />
       </group>
       <Videotron position={[VIDEOTRON.pos[0], 0, VIDEOTRON.pos[1]]} rotationY={VIDEOTRON.rotY} />
       {/* audience benches facing the videotron */}
@@ -769,12 +771,7 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
     <group ref={group}>
       <AnimatedModel name={def.avatar} motion={motion} />
       {labels && (
-        <Html position={[0, 2.75, 0]} center distanceFactor={12} zIndexRange={[8, 0]} style={{ pointerEvents: "none" }}>
-          <div className="npc-tag">
-            {phase === "MORNING" && <span className="npc-tag__bubble">psst…</span>}
-            {def.owner}
-          </div>
-        </Html>
+        <Label text={def.owner} sub={phase === "MORNING" ? "psst…" : undefined} style="tag" height={phase === "MORNING" ? 0.75 : 0.45} overlay position={[0, 2.75, 0]} />
       )}
     </group>
   );
