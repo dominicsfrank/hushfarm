@@ -16,7 +16,7 @@
  */
 import { create } from "zustand";
 import { sfx } from "./audio";
-import { FARMS, type FarmId, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
+import { FARMS, type FarmId, HOME_WELL, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
 
 export type Phase = "MORNING" | "DAY" | "DUSK" | "NIGHT";
 export const PHASES: Phase[] = ["MORNING", "DAY", "DUSK", "NIGHT"];
@@ -80,7 +80,9 @@ export interface Whisper {
 }
 
 /** What the farmer just did (drives the tool animation, particles and sound). */
-export type ActionKind = "plant" | "water" | "harvest" | "trap" | "steal" | "ship";
+export type ActionKind = "plant" | "water" | "harvest" | "trap" | "steal" | "ship" | "refill";
+/** How many beds a full watering can waters. */
+export const CAN_SIZE = 8;
 export interface LastAction { kind: ActionKind; at: number; pos: [number, number] }
 
 export interface PendingAction {
@@ -142,6 +144,12 @@ export interface GameState {
   lastAction: LastAction | null;
   /** Click on a plot = walk there, then run the tool action on arrival. */
   pendingAction: PendingAction | null;
+  /** Water left in the can (0..CAN_SIZE). */
+  water: number;
+  /** Walking to the well to fill the can. */
+  pendingRefill: boolean;
+  goRefill: () => void;
+  refillCan: () => void;
   moveTarget: [number, number] | null;
   teleportTo: [number, number] | null;
 
@@ -243,6 +251,13 @@ export const useGame = create<GameState>((set, get) => ({
   hovered: null,
   lastAction: null,
   pendingAction: null,
+  water: CAN_SIZE,
+  pendingRefill: false,
+  goRefill: () => set({ pendingRefill: true, pendingAction: null, moveTarget: [HOME_WELL[0] + 1.6, HOME_WELL[1]] }),
+  refillCan: () => {
+    set({ pendingRefill: false, water: CAN_SIZE, lastAction: { kind: "refill", at: Date.now(), pos: HOME_WELL } });
+    get().whisper("Watering can filled at the well. **8 beds** worth of water.", "system");
+  },
   moveTarget: null,
   teleportTo: null,
 
@@ -330,7 +345,7 @@ export const useGame = create<GameState>((set, get) => ({
   },
 
   setHovered: (hovered) => set({ hovered }),
-  clickPlot: (farm, index, position) => set({ pendingAction: { farm, index }, moveTarget: position }),
+  clickPlot: (farm, index, position) => set({ pendingAction: { farm, index }, pendingRefill: false, moveTarget: position }),
 
   performAction: ({ farm, index }) => {
     const s = get();
@@ -340,7 +355,7 @@ export const useGame = create<GameState>((set, get) => ({
     if (farm !== "player" && s.tool === "steal" && s.phase === "NIGHT") return mockRaid(farm, index);
   },
 
-  moveTo: (moveTarget) => set({ moveTarget, pendingAction: null }),
+  moveTo: (moveTarget) => set({ moveTarget, pendingAction: null, pendingRefill: false }),
   teleport: (p) => set({ teleportTo: p, moveTarget: null, pendingAction: null }),
   consumeTeleport: () => set({ teleportTo: null }),
   whisper: (text, kind = "system") => set((s) => ({ whispers: [mkWhisper(text, kind), ...s.whispers].slice(0, 30) })),
@@ -389,7 +404,12 @@ function farmPlot(index: number) {
     return s.whisper(`Harvested a **${CROPS[plot.crop as Exclude<Crop, Crop.Empty>].name}**! Drop it in the shipping bin to sell it.`, "system");
   }
   if (!plot.watered) {
+    if (s.water <= 0) {
+      sfx("ui-error");
+      return s.whisper("Your watering can is **empty**. Fill it at the **well** by your house.", "alert");
+    }
     act("water");
+    useGame.setState({ water: s.water - 1 });
     updatePlot(index, { watered: true });
   } else s.whisper("Already watered today. It will grow overnight.", "system");
 }
@@ -515,6 +535,7 @@ function overnight() {
     raidTarget: null,
     moveTarget: null,
     pendingAction: null,
+    pendingRefill: false,
     teleportTo: [0, -48], // wake up in front of your house
     tool: "farm",
   });

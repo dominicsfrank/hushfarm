@@ -2,7 +2,7 @@
 /** Dark-wood + gold HUD overlay laid out per the Hushfarm UI spec. */
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock, MIDNIGHT, PHASE_INFO, type Phase, type Tool, useGame, WAKE } from "@/game/store";
+import { CAN_SIZE, Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock, MIDNIGHT, PHASE_INFO, type Phase, type Tool, useGame, WAKE } from "@/game/store";
 import { FARMS, type FarmId, farmArrival, HOME_DOOR, SHIPPING_BIN, STORE_COUNTER } from "@/game/world";
 import { runtime } from "@/three/shared";
 import { type AssetName, previewUrl } from "@/three/assets";
@@ -194,6 +194,7 @@ function ToolOptions({ tool }: { tool: Tool }) {
 
 /** What you're carrying, plus the shipping bin button when you stand next to it. */
 function Rucksack() {
+  const water = useGame((s) => s.water);
   const bag = useGame((s) => s.bag);
   const shipping = useGame((s) => s.shipping);
   const near = useNear();
@@ -201,6 +202,16 @@ function Rucksack() {
   const binned = shipping[Crop.Carrot] + shipping[Crop.Pumpkin] + shipping[Crop.Golden];
   return (
     <div className="rucksack">
+      <div className="rucksack__row">
+        <span>💧 Watering can</span>
+        <b className={water === 0 ? "rucksack__empty" : ""}>{water}/{CAN_SIZE}</b>
+      </div>
+      <div className="can-meter"><i style={{ width: `${(water / CAN_SIZE) * 100}%` }} /></div>
+      {water < CAN_SIZE && (
+        <button className="mini-btn mini-btn--wide" onClick={() => useGame.getState().goRefill()}>
+          {water === 0 ? "Empty! Fill it at the well" : "Fill at the well"}
+        </button>
+      )}
       <div className="rucksack__row">
         <span>🧺 Rucksack</span>
         <b>🥕{bag[Crop.Carrot]} 🎃{bag[Crop.Pumpkin]} ⭐{bag[Crop.Golden]}</b>

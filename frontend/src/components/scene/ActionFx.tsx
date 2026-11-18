@@ -22,6 +22,7 @@ const PALETTE: Record<ActionKind, string[]> = {
   trap: ["#8a6a42", "#a98a5a", "#6e4f2e"],
   steal: ["#8a6a42", "#5fb246"],
   ship: ["#ffd23f", "#fff3c4"],
+  refill: ["#6bb4ec", "#9fd3f7", "#e8f6ff"],
 };
 
 export function ActionFx() {

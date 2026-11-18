@@ -78,9 +78,9 @@ function idleTool(s: GameState): ToolKind {
   }
   return "can";
 }
-const ACTION_TOOL: Record<ActionKind, ToolKind> = { plant: "seeds", water: "can", harvest: "sickle", trap: "hammer", steal: "lantern", ship: "basket" };
+const ACTION_TOOL: Record<ActionKind, ToolKind> = { plant: "seeds", water: "can", harvest: "sickle", trap: "hammer", steal: "lantern", ship: "basket", refill: "can" };
 /** How long each action's animation runs (seconds). */
-const ACTION_TIME: Record<ActionKind, number> = { plant: 1, water: 1.3, harvest: 0.8, trap: 0.9, steal: 0.9, ship: 0.7 };
+const ACTION_TIME: Record<ActionKind, number> = { plant: 1, water: 1.3, harvest: 0.8, trap: 0.9, steal: 0.9, ship: 0.7, refill: 1.6 };
 
 /** The tool in the farmer's hand. The hand bone's forward is the model's back, hence the half turn. */
 function HeldTool({ kind, inHand = true, visible = true }: { kind: ToolKind; inHand?: boolean; visible?: boolean }) {
@@ -150,6 +150,11 @@ export function Player() {
           useGame.getState().clickPlot(plot.farm, plot.index, [plot.x, plot.z]);
           return;
         }
+        for (let o: THREE.Object3D | null = hit.object; o; o = o.parent)
+          if (o.userData.well) {
+            useGame.getState().goRefill();
+            return;
+          }
         if (hit.object.userData.ground) return;
       }
     };
@@ -301,6 +306,10 @@ export function Player() {
       case "harvest": // raise the sickle, then sweep it across the crop
         pose(arm, 1.35 * e, (0.9 - 1.9 * k) * e);
         break;
+      case "refill": // lower the can over the well's rim and lift it back up, full
+        pose(arm, 0.75 * e);
+        pose(fore, 0.5 * e);
+        break;
       case "trap": // two hammer taps to drive the stake in
         pose(arm, 2.1 * Math.abs(Math.sin(k * Math.PI * 2)));
         break;
@@ -346,12 +355,13 @@ export function Player() {
     } else if (s.moveTarget) {
       dir.set(s.moveTarget[0] - pos.x, 0, s.moveTarget[1] - pos.z);
       const dist = dir.length();
-      const arrive = s.pendingAction ? 1.15 : 0.12;
+      const arrive = s.pendingAction ? 1.15 : s.pendingRefill ? 0.4 : 0.12;
       if (dist < arrive) {
         dir.set(0, 0, 0);
         const action = s.pendingAction;
         useGame.setState({ moveTarget: null });
         if (action) s.performAction(action);
+        else if (s.pendingRefill) s.refillCan();
       } else dir.divideScalar(dist);
     }
 

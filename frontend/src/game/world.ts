@@ -185,6 +185,10 @@ export const HOME_DOOR: [number, number] = [PX - 5.6, PZ - 4.4];
 export const SHIPPING_BIN: [number, number] = [PX + 2.2, PZ - 3.4];
 export const STORE_COUNTER: [number, number] = [18, 20.4];
 
+/** Every farm has a well inside its fence (front left, beside the pen): watering cans are filled there. */
+export const farmWell = (farm: FarmDef): [number, number] => [farm.center[0] - 8.6, farm.center[1] + 4.4];
+export const HOME_WELL = farmWell(FARM_BY_ID.player);
+
 /** Fence ring of every farm: 22 x 22 centred one unit behind the farm centre. */
 export const FARM_RING = { half: 11, dz: -1 };
 
@@ -450,7 +454,8 @@ export type Collider = [number, number, number, number];
 export function farmColliders(farm: FarmDef): Collider[] {
   const [cx, cz] = farm.center;
   const hx = cx + HOUSE_OFFSET[0], hz = cz + HOUSE_OFFSET[1];
-  const boxes: Collider[] = [[hx - 3.2, hz - 2.4, hx + 3.2, hz + 3.1]];
+  const [wx, wz] = farmWell(farm);
+  const boxes: Collider[] = [[hx - 3.2, hz - 2.4, hx + 3.2, hz + 3.1], [wx - 1, wz - 0.8, wx + 1, wz + 0.8]];
   if (farm.theme === "home") boxes.push([cx + 3.2, cz - 10.4, cx + 9.6, cz - 4.8], [cx + 5.4, cz - 4.4, cx + 7.8, cz - 1]); // barn, tractor
   if (farm.theme === "mill") boxes.push([cx + 4.4, cz - 9.6, cx + 8.6, cz - 5.6]); // windmill base
   if (farm.theme === "ranch") boxes.push([cx + 5.2, cz - 9.6, cx + 7.8, cz - 5.6]); // tractor

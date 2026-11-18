@@ -18,6 +18,7 @@ const ACTION_SFX: Record<ActionKind, [Parameters<typeof sfx>[0], number, number]
   trap: [["hoe-dig", 120, 1], ["hoe-dig", 520, 1], ["place-item", 760, 0.8]],
   steal: [["bush-rustle", 0, 1]],
   ship: [],
+  refill: [["splash", 250, 0.7], ["watering", 700, 0.6]],
 };
 
 function chooseTrack(): Track {

@@ -397,3 +397,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .cine__title--card { top: 50%; transform: translate(-50%, -50%); font-size: clamp(26px, 3.4vw, 42px); letter-spacing: 1px; color: #fff3d6; animation: cine-card 2.6s ease both; }
 @keyframes cine-card { 0% { opacity: 0; } 25%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .cine__box, .cine__skip { z-index: 3; }
+.can-meter { height: 5px; margin: 3px 0 2px; border-radius: 3px; background: var(--wood-900); overflow: hidden; }
+.can-meter i { display: block; height: 100%; background: linear-gradient(90deg, #3f8fd2, #8fd3ff); transition: width 0.3s; }
+.rucksack__empty { color: #ff8a7a; }
+.rucksack .rucksack__row + .rucksack__row { margin-top: 4px; }

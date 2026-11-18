@@ -4,7 +4,8 @@
  * themed props / animals that make every neighbour's farm recognisable.
  */
 import { useGame } from "@/game/store";
-import { type FarmDef, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
+import { type FarmDef, farmWell, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
+import type { ThreeEvent } from "@react-three/fiber";
 import { AnimatedModel, Baked, BakedInstances, Wanderer } from "./Assets3D";
 import { Label } from "./Label";
 import { Plot } from "./Plot";
@@ -27,10 +28,34 @@ export function Farm({ def }: { def: FarmDef }) {
       ))}
 
       <Theme def={def} pen={pen} back={back} />
+      <FarmWell def={def} />
 
       {labels && (
         <Label text={def.name} sub={isPlayer ? undefined : def.direction} style={isPlayer ? "home" : "sign"} height={isPlayer ? 0.55 : 0.8} position={[cx, 2.4, cz + 10.6]} />
       )}
+    </group>
+  );
+}
+
+/** The farm's well. Yours is clickable: the farmer walks over and fills the watering can. */
+function FarmWell({ def }: { def: FarmDef }) {
+  const [wx, wz] = farmWell(def);
+  const own = def.id === "player";
+  const onClick = (e: ThreeEvent<MouseEvent>) => {
+    if (!own || e.delta > 6 || useGame.getState().cameraMode !== "iso") return;
+    e.stopPropagation();
+    useGame.getState().goRefill();
+  };
+  return (
+    <group
+      position={[wx, 0, wz]}
+      onClick={onClick}
+      onPointerOver={() => own && (document.body.style.cursor = "pointer")}
+      onPointerOut={() => (document.body.style.cursor = "")}
+      userData={own ? { well: true } : undefined}
+    >
+      <AnimatedModel name="well" rotation-y={Math.PI / 2} />
+      {own && <Label text="Well" sub="fill your can" style="sign" height={0.5} position={[0, 3.1, 0]} />}
     </group>
   );
 }
@@ -78,7 +103,6 @@ function Theme({ def, pen, back }: { def: FarmDef; pen: Rect; back: Rect }) {
     case "dairy":
       return (
         <>
-          <AnimatedModel name="well" position={[cx - 8.6, 0, cz + 4.4]} rotation-y={Math.PI / 2} />
           <Baked name="water-trough" position={[cx + 6.6, 0, cz - 10.4]} />
           <Wanderer name="cow" area={back} speed={0.7} seed={seed} />
           <Wanderer name="cow" area={back} speed={0.7} seed={seed + 1} />
