@@ -286,7 +286,7 @@ function gableRoof(g: VoxelGrid, W: number, D: number, H: number, roof: number, 
   }
 }
 
-const COTTAGE_LOOKS = [
+export const COTTAGE_LOOKS = [
   { wall: 0xf3e9d2, roof: 0xb5452f, timber: true },
   { wall: 0xe8c9a0, roof: 0x3d6fb3, timber: false },
   { wall: 0xd8e8c8, roof: 0x8c4a2f, timber: true },
