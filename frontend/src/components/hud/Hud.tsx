@@ -2,8 +2,9 @@
 /** Dark-wood + gold HUD overlay laid out per the Hushfarm UI spec. */
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Crop, Defense, PHASE_INFO, PHASE_SECONDS, type Phase, type Tool, useGame } from "@/game/store";
-import { FARMS, type FarmId, farmArrival } from "@/game/world";
+import { Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock, MIDNIGHT, PHASE_INFO, type Phase, type Tool, useGame, WAKE } from "@/game/store";
+import { FARMS, type FarmId, farmArrival, HOME_DOOR, SHIPPING_BIN, STORE_COUNTER } from "@/game/world";
+import { runtime } from "@/three/shared";
 import { type AssetName, previewUrl } from "@/three/assets";
 import { ICONS, PixelIcon } from "./PixelIcon";
 import { Logo } from "./StartScreen";
@@ -14,57 +15,90 @@ function Portrait({ name, size }: { name: AssetName; size: number }) {
 }
 
 export function Hud() {
+  const cutscene = useGame((s) => s.cutscene);
+  if (cutscene) return null; // the cinematic overlay takes over
   return (
     <div className="hud hud--enter">
-      <TopLeft />
-      <PhaseBanner />
-      <TopRight />
-      <ActionsPanel />
-      <RightPanel />
+      {/* two stacked columns, so panels can never overlap each other */}
+      <div className="hud-left">
+        <Logo size="sm" />
+        <StatusCard />
+        <ActionsPanel />
+      </div>
+      <div className="hud-right">
+        <TopRight />
+        <RightPanel />
+      </div>
       <Hint />
       <Crosshair />
       <WhispersBar />
+      <ContextPanel />
+      <GazetteModal />
     </div>
   );
 }
 
-function TopLeft() {
+/** Which interaction spots the farmer is standing next to (polled, cheap). */
+function useNear() {
+  const [near, setNear] = useState({ home: false, bin: false, store: false });
+  useEffect(() => {
+    const id = setInterval(() => {
+      const p = runtime.player;
+      const d = ([x, z]: [number, number]) => Math.hypot(p.x - x, p.z - z);
+      const next = { home: d(HOME_DOOR) < 6, bin: d(SHIPPING_BIN) < 3.2, store: d(STORE_COUNTER) < 5 };
+      setNear((n) => (n.home === next.home && n.bin === next.bin && n.store === next.store ? n : next));
+    }, 300);
+    return () => clearInterval(id);
+  }, []);
+  return near;
+}
+
+/** Harvest-Moon style status card: time of day, date, gold, the day's progress and the sleep button. */
+function StatusCard() {
   const season = useGame((s) => s.season);
   const day = useGame((s) => s.day);
+  const gold = useGame((s) => s.gold);
+  const phase = useGame((s) => s.phase);
+  const clock = useGame((s) => Math.floor(s.clock / 10) * 10); // re-render every 10 in-game minutes
+  const paused = useGame((s) => s.paused);
+  const near = useNear();
+  const pct = ((clock - WAKE) / (MIDNIGHT - WAKE)) * 100;
   return (
-    <div className="hud-topleft">
-      <Logo size="sm" />
-      <div className="pill">Season {season} | Day {day}</div>
+    <div className={`panel status status--${phase.toLowerCase()}`}>
+      <div className="status__row">
+        <span className="status__time">{PHASE_ICON[phase]} {formatClock(clock)}</span>
+        <span className="status__gold">{gold}G</span>
+      </div>
+      <div className="status__row status__row--sub">
+        <span>{PHASE_INFO[phase].title}</span>
+        <span>S{season} · Day {day}/{DAYS_PER_SEASON}</span>
+      </div>
+      <div className="status__bar"><i style={{ width: `${pct}%` }} /></div>
+      <div className="status__row status__row--btns">
+        <button className="mini-btn" title={paused ? "Resume" : "Pause"} onClick={() => useGame.getState().togglePause()}>{paused ? "▶" : "❚❚"}</button>
+        <button className="mini-btn" title="Skip one hour (demo)" onClick={() => useGame.getState().skipHour()}>⏩</button>
+        <button
+          className={`mini-btn mini-btn--sleep ${near.home ? "" : "mini-btn--off"}`}
+          title={near.home ? "Go to bed and end the day" : "Walk to your front door to sleep"}
+          onClick={() => near.home && useGame.getState().sleep()}
+        >
+          🛏 Sleep
+        </button>
+      </div>
     </div>
   );
 }
 
 const PHASE_ICON: Record<Phase, string> = { DAY: "☀️", DUSK: "🌇", NIGHT: "🌙", MORNING: "🌅" };
 
-function PhaseBanner() {
-  const phase = useGame((s) => s.phase);
-  const endsAt = useGame((s) => s.phaseEndsAt);
-  const paused = useGame((s) => s.paused);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
-  }, []);
-  const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
-  const pct = Math.min(100, (left / PHASE_SECONDS) * 100);
+/** Confidential balance: encrypted until you choose to decrypt it (a user decryption in the real dapp). */
+function CusdtBalance() {
+  const cusdt = useGame((s) => s.cusdt);
+  const [shown, setShown] = useState(false);
   return (
-    <div className={`phase-banner phase-banner--${phase.toLowerCase()}`}>
-      <div className="phase-banner__ribbon">
-        <span className="phase-banner__icon">{PHASE_ICON[phase]}</span>
-        <span className="phase-banner__title">{PHASE_INFO[phase].title}</span>
-      </div>
-      <div className="phase-banner__meta">
-        <div className="phase-banner__bar"><i style={{ width: `${pct}%` }} /></div>
-        <span className="phase-banner__time">{paused ? "paused" : `0:${String(left).padStart(2, "0")}`}</span>
-        <button className="mini-btn" title={paused ? "Resume" : "Pause"} onClick={() => useGame.getState().togglePause()}>{paused ? "▶" : "❚❚"}</button>
-        <button className="mini-btn" title="Skip to next phase (demo)" onClick={() => useGame.getState().skipPhase()}>⏭</button>
-      </div>
-    </div>
+    <button className="wallet__net wallet__cusdt" onClick={() => setShown((v) => !v)} title="Confidential token: click to decrypt">
+      {shown ? `${cusdt} cUSDT` : "🔒 ••• cUSDT"} · Sepolia
+    </button>
   );
 }
 
@@ -72,12 +106,12 @@ function TopRight() {
   const mode = useGame((s) => s.cameraMode);
   const setMode = useGame((s) => s.setCameraMode);
   return (
-    <div className="hud-topright">
+    <div className="topright">
       <div className="panel wallet">
         <Portrait name="farmer" size={38} />
         <div>
           <div className="wallet__name">FarmerNeo.eth <i className="dot" /></div>
-          <div className="wallet__net">Zama · Sepolia Testnet</div>
+          <CusdtBalance />
         </div>
       </div>
       <div className="seg" title="Press V to switch view">
@@ -91,66 +125,88 @@ function TopRight() {
 
 /* ---------------------------------------------------------- left panel */
 
-const TOOL_PHASE: Record<Tool, Phase> = { plant: "DAY", trap: "DUSK", steal: "NIGHT" };
+const toolLive = (t: Tool, phase: Phase) => (t === "steal" ? phase === "NIGHT" : phase !== "NIGHT");
 
 function ActionsPanel() {
   const phase = useGame((s) => s.phase);
   const tool = useGame((s) => s.tool);
   const setTool = useGame((s) => s.setTool);
   const cards: { id: Tool; title: string; sub: string; icon: keyof typeof ICONS }[] = [
-    { id: "plant", title: "Plant Seed", sub: "(Encrypted)", icon: "seedBag" },
-    { id: "trap", title: "Place Trap", sub: "(Scarecrow/Dog)", icon: "scarecrow" },
-    { id: "steal", title: "Steal from", sub: "Neighbor", icon: "thief" },
+    { id: "farm", title: "Farm Work", sub: "Plant · Water · Harvest", icon: "seedBag" },
+    { id: "trap", title: "Hide a Trap", sub: "(Encrypted)", icon: "scarecrow" },
+    { id: "steal", title: "Night Raid", sub: "One per night", icon: "thief" },
   ];
   return (
     <div className="panel actions">
-      <h2 className="panel__title">Secret Actions</h2>
       {cards.map((c) => {
-        const live = TOOL_PHASE[c.id] === phase;
+        const live = toolLive(c.id, phase);
         return (
           <div key={c.id} className="action-wrap">
             <button
               className={`action-card ${tool === c.id && live ? "action-card--active" : ""} ${live ? "" : "action-card--idle"}`}
               onClick={() => live && setTool(c.id)}
-              title={live ? "" : `Available during ${TOOL_PHASE[c.id]}`}
+              title={live ? "" : c.id === "steal" ? "Only after 20:00" : "Not at night"}
             >
-              <PixelIcon sprite={ICONS[c.icon]} size={44} className="action-card__icon" />
+              <PixelIcon sprite={ICONS[c.icon]} size={30} className="action-card__icon" />
               <span className="action-card__text">
                 <b>{c.title}</b>
                 <small>{c.sub}</small>
               </span>
-              <PixelIcon sprite={ICONS.lock} size={20} className="action-card__lock" />
+              <PixelIcon sprite={ICONS.lock} size={14} className="action-card__lock" />
             </button>
             {live && tool === c.id && <ToolOptions tool={c.id} />}
           </div>
         );
       })}
+      <Rucksack />
     </div>
   );
 }
 
 function ToolOptions({ tool }: { tool: Tool }) {
   const seed = useGame((s) => s.seed);
+  const seeds = useGame((s) => s.seeds);
   const defense = useGame((s) => s.defense);
-  const goldenPlanted = useGame((s) => s.goldenPlanted);
+  const traps = useGame((s) => s.traps);
   const raidUsed = useGame((s) => s.raidUsed);
-  if (tool === "plant")
+  if (tool === "farm")
     return (
       <div className="chips">
-        <Chip on={seed === Crop.Carrot} onClick={() => useGame.getState().setSeed(Crop.Carrot)} icon={ICONS.carrot} label="Carrot" />
-        <Chip on={seed === Crop.Pumpkin} onClick={() => useGame.getState().setSeed(Crop.Pumpkin)} icon={ICONS.pumpkin} label="Pumpkin" />
-        <Chip on={seed === Crop.Golden} disabled={goldenPlanted} onClick={() => useGame.getState().setSeed(Crop.Golden)} icon={ICONS.golden} label={goldenPlanted ? "Used" : "Golden ×1"} gold />
+        <Chip on={seed === Crop.Carrot} onClick={() => useGame.getState().setSeed(Crop.Carrot)} icon={ICONS.carrot} label={`Carrot ×${seeds[Crop.Carrot]}`} />
+        <Chip on={seed === Crop.Pumpkin} onClick={() => useGame.getState().setSeed(Crop.Pumpkin)} icon={ICONS.pumpkin} label={`Pumpkin ×${seeds[Crop.Pumpkin]}`} />
+        <Chip on={seed === Crop.Golden} disabled={!seeds[Crop.Golden]} onClick={() => useGame.getState().setSeed(Crop.Golden)} icon={ICONS.golden} label={seeds[Crop.Golden] ? "Golden ×1" : "Golden used"} gold />
       </div>
     );
   if (tool === "trap")
     return (
       <div className="chips">
-        <Chip on={defense === Defense.Scarecrow} onClick={() => useGame.getState().setDefense(Defense.Scarecrow)} icon={ICONS.scarecrow} label="Scarecrow" />
-        <Chip on={defense === Defense.GuardDog} onClick={() => useGame.getState().setDefense(Defense.GuardDog)} icon={ICONS.dog} label="Guard Dog" />
-        <Chip on={defense === Defense.Decoy} onClick={() => useGame.getState().setDefense(Defense.Decoy)} icon={ICONS.decoy} label="Decoy" />
+        <Chip on={defense === Defense.Scarecrow} onClick={() => useGame.getState().setDefense(Defense.Scarecrow)} icon={ICONS.scarecrow} label={`Scarecrow ×${traps[Defense.Scarecrow]}`} />
+        <Chip on={defense === Defense.GuardDog} onClick={() => useGame.getState().setDefense(Defense.GuardDog)} icon={ICONS.dog} label={`Guard Dog ×${traps[Defense.GuardDog]}`} />
+        <Chip on={defense === Defense.Decoy} onClick={() => useGame.getState().setDefense(Defense.Decoy)} icon={ICONS.decoy} label={`Decoy ×${traps[Defense.Decoy]}`} />
       </div>
     );
-  return <div className="chips chips--note">{raidUsed ? "Raid submitted. Await your private result." : "1 raid left tonight · walk to a neighbour and click a plot"}</div>;
+  return <div className="chips chips--note">{raidUsed ? "Raid submitted. Await your private result." : "Walk to a neighbour's farm and click one plot."}</div>;
+}
+
+/** What you're carrying, plus the shipping bin button when you stand next to it. */
+function Rucksack() {
+  const bag = useGame((s) => s.bag);
+  const shipping = useGame((s) => s.shipping);
+  const near = useNear();
+  const carried = bag[Crop.Carrot] + bag[Crop.Pumpkin] + bag[Crop.Golden];
+  const binned = shipping[Crop.Carrot] + shipping[Crop.Pumpkin] + shipping[Crop.Golden];
+  return (
+    <div className="rucksack">
+      <div className="rucksack__row">
+        <span>🧺 Rucksack</span>
+        <b>🥕{bag[Crop.Carrot]} 🎃{bag[Crop.Pumpkin]} ⭐{bag[Crop.Golden]}</b>
+      </div>
+      {binned > 0 && <div className="rucksack__note">{binned} crop{binned > 1 ? "s" : ""} in the bin · sold overnight</div>}
+      <button className="mini-btn mini-btn--wide" disabled={!near.bin || !carried} onClick={() => useGame.getState().shipBag()}>
+        {near.bin ? "Ship everything" : "Shipping bin is by your porch"}
+      </button>
+    </div>
+  );
 }
 
 function Chip({ on, onClick, icon, label, disabled, gold }: { on: boolean; onClick: () => void; icon: (typeof ICONS)[keyof typeof ICONS]; label: string; disabled?: boolean; gold?: boolean }) {
@@ -162,24 +218,71 @@ function Chip({ on, onClick, icon, label, disabled, gold }: { on: boolean; onCli
   );
 }
 
+/** Pops up next to the General Store counter: seeds and traps for gold. */
+function ContextPanel() {
+  const near = useNear();
+  const gold = useGame((s) => s.gold);
+  if (!near.store) return null;
+  const buy = useGame.getState();
+  return (
+    <div className="panel shop">
+      <h2 className="panel__title">General Store</h2>
+      <div className="shop__grid">
+        {([Crop.Carrot, Crop.Pumpkin] as const).map((c) => (
+          <button key={c} className="shop__item" disabled={gold < CROPS[c].seedCost} onClick={() => buy.buySeed(c)}>
+            <PixelIcon sprite={c === Crop.Carrot ? ICONS.carrot : ICONS.pumpkin} size={22} />
+            <span>{CROPS[c].name} seeds<small>ripe in {CROPS[c].days} days</small></span>
+            <b>{CROPS[c].seedCost}G</b>
+          </button>
+        ))}
+        {([Defense.Scarecrow, Defense.GuardDog, Defense.Decoy] as const).map((d) => (
+          <button key={d} className="shop__item" disabled={gold < DEFENSES[d].cost} onClick={() => buy.buyTrap(d)}>
+            <PixelIcon sprite={d === Defense.Scarecrow ? ICONS.scarecrow : d === Defense.GuardDog ? ICONS.dog : ICONS.decoy} size={22} />
+            <span>{DEFENSES[d].name}<small>hidden trap</small></span>
+            <b>{DEFENSES[d].cost}G</b>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The morning paper: what happened overnight, decrypted just for you. */
+function GazetteModal() {
+  const g = useGame((s) => s.gazette);
+  if (!g) return null;
+  return (
+    <div className="gazette-backdrop">
+      <div className="gazette">
+        <div className="gazette__mast">The Hushfarm Gazette</div>
+        <div className="gazette__date">Season {g.season} · Day {g.day} of {DAYS_PER_SEASON}</div>
+        <ul>
+          {g.lines.map((l, i) => <li key={i}><Rich text={l} /></li>)}
+        </ul>
+        <div className="gazette__rumor"><b>Village gossip</b><Rich text={g.rumor} /></div>
+        <button className="big-btn" onClick={() => useGame.getState().closeGazette()}>Start the day</button>
+      </div>
+    </div>
+  );
+}
+
 /* --------------------------------------------------------- right panel */
 
-const STATUS: Record<Phase, string> = { DAY: "Planting…", DUSK: "Hiding traps…", NIGHT: "Asleep? 💤", MORNING: "At the market" };
+const STATUS: Record<Phase, string> = { DAY: "Tending fields…", DUSK: "Hiding traps…", NIGHT: "Asleep? 💤", MORNING: "At the market" };
 
 function RightPanel() {
   const phase = useGame((s) => s.phase);
   const prices = useGame((s) => s.prices);
-  const score = useGame((s) => s.score);
   const teleport = useGame((s) => s.teleport);
   const opponents = FARMS.filter((f) => f.id !== "player");
   const goTo = (id: FarmId) => teleport(farmArrival(id));
   return (
-    <div className="hud-right">
+    <>
       <div className="panel opponents">
-        <h2 className="panel__title">Opponent Farms (AI)</h2>
+        <h2 className="panel__title">Neighbours</h2>
         {opponents.map((f) => (
           <button key={f.id} className="opponent" onClick={() => goTo(f.id)} title="Teleport to this farm">
-            <Portrait name={f.avatar} size={46} />
+            <Portrait name={f.avatar} size={30} />
             <span className="opponent__info">
               <b>{f.owner}</b>
               <small>{f.direction} · {STATUS[phase]}</small>
@@ -193,13 +296,13 @@ function RightPanel() {
         </button>
       </div>
       <div className="panel market">
-        <h2 className="panel__title">Market Prices (Aggregate)</h2>
-        <div className="price price--gold"><PixelIcon sprite={ICONS.golden} size={18} />Golden Crop: <b>{prices.golden ?? "???"} Zama</b></div>
-        <div className="price"><PixelIcon sprite={ICONS.pumpkin} size={18} />Pumpkin: <b>{prices.pumpkin} Zama</b></div>
-        <div className="price"><PixelIcon sprite={ICONS.carrot} size={18} />Carrot: <b>{prices.carrot} Zama</b></div>
-        <div className="score">Sealed score: <b>{score}</b></div>
+        <h2 className="panel__title">Market</h2>
+        <div className="price price--gold"><PixelIcon sprite={ICONS.golden} size={18} />Golden Crop: <b>600G</b></div>
+        <div className="price"><PixelIcon sprite={ICONS.pumpkin} size={18} />Pumpkin: <b>{prices.pumpkin}G</b></div>
+        <div className="price"><PixelIcon sprite={ICONS.carrot} size={18} />Carrot: <b>{prices.carrot}G</b></div>
+        <div className="score">from the encrypted total supply</div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -227,11 +330,10 @@ function Crosshair() {
 function Hint() {
   const phase = useGame((s) => s.phase);
   const tool = useGame((s) => s.tool);
-  const live = tool && TOOL_PHASE[tool] === phase;
+  const live = tool && toolLive(tool, phase);
   return (
-    <div className="hint">
-      <b>{PHASE_INFO[phase].hint}</b>
-      <span>{live ? "Click a bed to walk there and act" : "Explore the village"} · WASD move · Shift run · V camera · Scroll zoom</span>
+    <div className="hint" title="WASD move · Shift run · V camera · Scroll zoom">
+      {PHASE_INFO[phase].hint} <span>· {live ? "click a bed to act" : "explore the village"}</span>
     </div>
   );
 }
@@ -252,7 +354,6 @@ function WhispersBar() {
   return (
     <div className="whispers-wrap">
       <div className="panel whispers">
-        <div className="whispers__tab">Daily Whispers &amp; Events</div>
         <ul>
           {whispers.slice(0, 3).map((w) => (
             <li key={w.id} className={`whisper whisper--${w.kind}`}>
@@ -266,8 +367,8 @@ function WhispersBar() {
         <small>Powered by</small>
         <span className="zama-badge__logo">
           {/* official assets from the Zama brand kit (zama.org/zama-brand-kit) */}
-          <Image src="/brand/zama/zama-z-yellow.svg" alt="" width={26} height={26} />
-          <Image src="/brand/zama/zama-logo-white.svg" alt="Zama" width={92} height={17} />
+          <Image src="/brand/zama/zama-z-yellow.svg" alt="" width={18} height={18} />
+          <Image src="/brand/zama/zama-logo-white.svg" alt="Zama" width={62} height={12} />
         </span>
         <b>FHEVM</b>
       </a>
