@@ -528,16 +528,45 @@ function MilkCow({ index }: { index: number }) {
   const g = useRef<THREE.Group>(null);
   const motion = useRef<Motion>({ speed: 0 });
   const milked = useGame((s) => s.milkedToday.includes(index));
-  const [x, z] = COW_STALLS[index];
-  const yaw = Math.PI; // facing the hay at the fence
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime + index * 1.7;
-    runtime.cows[index] = { x, z, yaw };
+  const [sx, sz] = COW_STALLS[index];
+  const rand = useMemo(() => rng(4100 + index * 77), [index]);
+  // each cow ambles around her own stall (so the row stays tidy), mostly facing the yard
+  const st = useRef({ x: sx, z: sz, yaw: 0, tx: sx, tz: sz, wait: 1 + index * 1.5 });
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
+    const s = useGame.getState();
+    const c = st.current;
+    const held = s.pendingMilk === index || s.milking?.cow === index;
+    let turnTo = c.yaw;
+    if (held) {
+      motion.current.speed = 0;
+    } else if (c.wait > 0) {
+      c.wait -= dt;
+      motion.current.speed = 0;
+      turnTo = 0; // idle: face the yard
+      if (c.wait <= 0) {
+        c.tx = sx + (rand() * 2 - 1) * 1;
+        c.tz = sz + (rand() * 2 - 1) * 0.8;
+      }
+    } else {
+      const dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz);
+      if (d < 0.08) c.wait = 2.5 + rand() * 5;
+      else {
+        c.x += (dx / d) * Math.min(d, 0.4 * dt);
+        c.z += (dz / d) * Math.min(d, 0.4 * dt);
+        turnTo = Math.atan2(dx, dz);
+        motion.current.speed = 0.5;
+      }
+    }
+    let diff = turnTo - c.yaw;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    c.yaw += diff * Math.min(1, dt * 2.5);
+    runtime.cows[index] = { x: c.x, z: c.z, yaw: c.yaw };
     const gr = g.current;
     if (!gr) return;
-    // standing at the stall: slow breathing, a little weight shift, now and then a dip of the head to the hay
-    gr.position.set(x, Math.sin(t * 1.6) * 0.012, z);
-    gr.rotation.set(Math.max(0, Math.sin(t * 0.35)) ** 8 * 0.06, yaw + Math.sin(t * 0.21) * 0.035, Math.sin(t * 0.8) * 0.012);
+    const t = clock.elapsedTime + index * 1.7;
+    gr.position.set(c.x, motion.current.speed ? 0 : Math.sin(t * 1.6) * 0.012, c.z); // breathing while she stands
+    gr.rotation.set(0, c.yaw, motion.current.speed ? 0 : Math.sin(t * 0.8) * 0.012);
   });
   const click = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6 || useGame.getState().cameraMode !== "iso") return;
@@ -556,7 +585,7 @@ function MilkCow({ index }: { index: number }) {
         <AnimatedModel name="cow" motion={motion} />
         {!milked && <Label text="🥛 Milk me" style="tag" height={0.36} position={[0, 2.25, 0]} />}
       </group>
-      <Baked name="hay-bale" position={[x, 0, z - 2.1]} rotation-y={Math.PI / 2} scale={0.9} />
+      <Baked name="hay-bale" position={[sx, 0, sz + 2.7]} rotation-y={Math.PI / 2} scale={0.9} />
     </>
   );
 }
@@ -576,10 +605,10 @@ function HomesteadLife() {
     <>
       {Array.from({ length: COWS }, (_, i) => <MilkCow key={i} index={i} />)}
       {/* the other animals each graze their own patch of the yard south of the cow row, so they never bump into each other */}
-      <Wanderer name="pig" area={[px0 + 1.4, pz0 + 6, px0 + 3.4, pz1 - 1.4]} speed={0.8} seed={203} />
-      <Wanderer name="pig" area={[px0 + 4.4, pz0 + 6, px0 + 6.2, pz1 - 1.4]} speed={0.8} seed={204} />
-      <Wanderer name="horse" area={[px0 + 7.6, pz0 + 6.4, px0 + 8.6, pz1 - 1.6]} speed={1} seed={205} />
-      <Wanderer name="sheep" area={[px1 - 2.4, pz0 + 6, px1 - 1.3, pz1 - 1.4]} speed={0.6} seed={206} />
+      <Wanderer name="pig" area={[px0 + 1.4, pz0 + 7, px0 + 3.4, pz1 - 1.4]} speed={0.8} seed={203} />
+      <Wanderer name="pig" area={[px0 + 4.4, pz0 + 7, px0 + 6.2, pz1 - 1.4]} speed={0.8} seed={204} />
+      <Wanderer name="horse" area={[px0 + 7.6, pz0 + 7.2, px0 + 8.6, pz1 - 1.6]} speed={1} seed={205} />
+      <Wanderer name="sheep" area={[px1 - 2.4, pz0 + 7, px1 - 1.3, pz1 - 1.4]} speed={0.6} seed={206} />
       <Baked name="water-trough" position={[px1 - 1.5, 0, pz0 + 4.2]} rotation-y={Math.PI / 2} />
 
       <BakedInstances name="vegetable-bed" placements={beds} />

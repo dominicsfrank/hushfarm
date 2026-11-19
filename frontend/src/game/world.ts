@@ -76,8 +76,8 @@ export const BACK_WINDMILL: [number, number] = [-7.5, -69];
 /** Around the homestead, so the starting view is as busy as a real farm. */
 export const PADDOCK: [number, number, number, number] = [PX - 26, PZ - 15, PX - 14, PZ - 4.5];
 /**
- * Milking stalls: your cows stand in a neat row along the north fence of the
- * paddock, heads to a hay bale, tails to the yard (they face -z).
+ * Milking stalls: your cows keep to a neat row along the north fence of the
+ * paddock, each ambling around her own stall and facing the yard (+z).
  */
 export const COW_STALLS: [number, number][] = [0, 1, 2].map((i) => [PADDOCK[0] + 2.2 + i * 3.4, PADDOCK[1] + 3.3]);
 export const WHEAT: [number, number, number, number] = [PX + 12.5, PZ - 14.5, PX + 22, PZ - 4.5];
@@ -492,7 +492,6 @@ function gateColliders(): Collider[] {
 export const VILLAGE_COLLIDERS: Collider[] = [
   [HILL_WINDMILL[0] - 2.3, HILL_WINDMILL[1] - 1.2, HILL_WINDMILL[0] + 2.3, HILL_WINDMILL[1] + 1.2],
   [BACK_WINDMILL[0] - 2.2, BACK_WINDMILL[1] - 2.2, BACK_WINDMILL[0] + 2.2, BACK_WINDMILL[1] + 2.2],
-  ...COW_STALLS.map(([x, z]): Collider => [x - 0.55, z - 1.6, x + 0.55, z + 1.3]),
   [SHIPPING_BIN[0] - 0.6, SHIPPING_BIN[1] - 0.45, SHIPPING_BIN[0] + 0.6, SHIPPING_BIN[1] + 0.45],
   ...[VIDEOTRON, FARM_VIDEOTRON].map(({ pos: [x, z] }): Collider => [x - 3.2, z - 3.2, x + 3.2, z + 3.2]),
   ...BUILDINGS.map(box),
