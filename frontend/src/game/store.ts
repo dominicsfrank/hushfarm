@@ -303,7 +303,7 @@ export const useGame = create<GameState>((set, get) => ({
       const grade = MILK_GRADES[Math.min(next.misses, MILK_GRADES.length - 1)];
       set({ milking: null, milkBag: [...s.milkBag, grade.price], milkedToday: [...s.milkedToday, m.cow] });
       sfx("jingle-quest-complete", { jitter: 0 });
-      s.whisper(`You got a bottle of **${grade.name}** (${grade.price}G)! Ship it in the bin to sell it.`, "system");
+      s.whisper(`You got a bottle of **${grade.name}** ($${grade.price})! Ship it in the bin to sell it.`, "system");
     } else if (next.misses >= MILK_MAX_MISSES) {
       set({ milking: null, milkedToday: [...s.milkedToday, m.cow] });
       sfx("jingle-fail", { jitter: 0 });
@@ -505,7 +505,7 @@ function mockRaid(farm: FarmId, index: number) {
       useGame.setState({ bag: { ...g.bag, [Crop.Golden]: g.bag[Crop.Golden] + 1 } });
       log(`__FarmerNeo__ stole a **Golden Crop** from __${owner}__`);
     } else if (roll < 0.4) {
-      g.whisper(`Caught! A hidden **Guard Dog** chased you off __${owner}__'s farm. You dropped 60G.`, "raid");
+      g.whisper(`Caught! A hidden **Guard Dog** chased you off __${owner}__'s farm. You dropped $60.`, "raid");
       useGame.setState({ gold: Math.max(0, g.gold - 60) });
       log(`__FarmerNeo__ was chased off __${owner}__'s farm by a guard dog`);
     } else if (roll < 0.8) {
@@ -538,7 +538,7 @@ function overnight() {
   const sold =
     s.shipping[Crop.Carrot] * price[Crop.Carrot] + s.shipping[Crop.Pumpkin] * price[Crop.Pumpkin] + s.shipping[Crop.Golden] * price[Crop.Golden] +
     s.milkShipped.reduce((a, b) => a + b, 0);
-  if (sold) lines.push(`The shipping bin sold for **${sold}G**.`);
+  if (sold) lines.push(`The shipping bin sold for **$${sold}**.`);
 
   // watered beds grow one stage
   let grew = 0, dry = 0;
@@ -583,7 +583,7 @@ function overnight() {
   // aggregate supply -> new prices (only the sum is ever decrypted)
   const jitter = (v: number) => Math.max(30, Math.round(v * (0.85 + Math.random() * 0.35)));
   const prices = { golden: null, pumpkin: jitter(s.prices.pumpkin), carrot: jitter(s.prices.carrot) };
-  lines.push(`Market (from the encrypted total supply): Carrot **${prices.carrot}G**, Pumpkin **${prices.pumpkin}G**.`);
+  lines.push(`Market (from the encrypted total supply): Carrot **$${prices.carrot}**, Pumpkin **$${prices.pumpkin}**.`);
 
   const day = s.day + 1;
   useGame.setState({

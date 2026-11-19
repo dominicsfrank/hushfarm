@@ -21,7 +21,26 @@ export function PixelIcon({ sprite, size = 40, className }: { sprite: Sprite; si
   );
 }
 
+/** A gold amount: pixel coin + number (the game's currency, later cGOLD). */
+export function Gold({ amount, size = 14 }: { amount: number | string; size?: number }) {
+  return (
+    <span className="gold">
+      <PixelIcon sprite={ICONS.coin} size={size} />
+      {typeof amount === "number" ? amount.toLocaleString("en-US") : amount}
+    </span>
+  );
+}
+
+/** Renders the `$123` gold tokens used in whispers and the Gazette as coins. */
+export function withCoins(text: string): React.ReactNode[] {
+  return text.split(/(\$\d[\d,]*)/g).map((p, i) => (p.startsWith("$") ? <Gold key={i} amount={p.slice(1)} size={13} /> : p));
+}
+
 export const ICONS = {
+  coin: {
+    rows: ["..kkkk..", ".kYYYYk.", "kYwYYYOk", "kYwYOYOk", "kYYYOYOk", "kYYYYOOk", ".kOOOOk.", "..kkkk.."],
+    palette: { k: "#6b3a08", Y: "#ffc928", w: "#fff6c2", O: "#d99a1c" },
+  },
   seedBag: {
     rows: [
       "....kkkk....", "...kddddk...", "....kddk....", "...kbbbbk...", "..kbbbbbbk..", ".kbbbgbbbbk.",

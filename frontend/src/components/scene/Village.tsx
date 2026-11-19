@@ -379,9 +379,9 @@ function TownSquare() {
   const boardLines = useMemo(
     () => [
       { text: "Market Prices", size: 64, color: "#ffe7a3" },
-      { text: "Golden Crop: 600G", size: 46, color: "#fbefd6" },
-      { text: `Pumpkin: ${prices.pumpkin}G`, size: 46, color: "#fbefd6" },
-      { text: `Carrot: ${prices.carrot}G`, size: 46, color: "#fbefd6" },
+      { text: "Golden Crop: 600 gold", size: 46, color: "#fbefd6" },
+      { text: `Pumpkin: ${prices.pumpkin} gold`, size: 46, color: "#fbefd6" },
+      { text: `Carrot: ${prices.carrot} gold`, size: 46, color: "#fbefd6" },
       { text: "from the encrypted total supply", size: 26, color: "#d8c3a0" },
     ],
     [prices.pumpkin, prices.carrot],

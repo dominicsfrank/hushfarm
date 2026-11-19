@@ -5,6 +5,7 @@ import { CUTSCENES, SPEAKERS } from "@/game/cutscenes";
 import { sfxLoop } from "@/game/audio";
 import { PRIZE_LABEL, useGame } from "@/game/store";
 import { previewUrl } from "@/three/assets";
+import { Gold, withCoins } from "./PixelIcon";
 
 const CPS = 55; // typewriter characters per second
 
@@ -87,7 +88,7 @@ export function CutsceneOverlay() {
             <div key={s.id} className={`board__row ${s.id === "player" ? "board__row--you" : ""}`} style={{ animationDelay: `${0.4 + i * 0.6}s` }}>
               <span className="board__rank">{all.length - i}.</span>
               {s.name}
-              <b>{s.gold}G</b>
+              <b><Gold amount={s.gold} /></b>
             </div>
           ))}
           <div className="board__prize">🏆 Golden Trophy + {PRIZE_LABEL} cUSDT</div>
@@ -112,7 +113,7 @@ function Rich({ text }: { text: string }) {
   return (
     <>
       {parts.map((p, i) =>
-        p.startsWith("**") ? <em key={i} className="hl-gold">{p.slice(2, -2)}</em> : p.startsWith("__") ? <em key={i} className="hl-name">{p.slice(2, -2)}</em> : <span key={i}>{p}</span>,
+        p.startsWith("**") ? <em key={i} className="hl-gold">{withCoins(p.slice(2, -2))}</em> : p.startsWith("__") ? <em key={i} className="hl-name">{p.slice(2, -2)}</em> : <span key={i}>{withCoins(p)}</span>,
       )}
     </>
   );

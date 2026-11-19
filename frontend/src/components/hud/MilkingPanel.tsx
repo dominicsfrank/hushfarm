@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { MILK_GRADES, MILK_MAX_MISSES, MILK_SQUEEZES, useGame } from "@/game/store";
+import { Gold } from "./PixelIcon";
 
 const ZONE = 0.2; // width of the sweet spot, as a fraction of the gauge
 
@@ -75,7 +76,7 @@ export function MilkingPanel() {
         <b>{"❤️".repeat(MILK_MAX_MISSES - milking.misses)}{"🤍".repeat(milking.misses)}</b>
       </div>
       <div className="milking__hint">
-        <b>Space</b> / click in the green zone · now: {grade.name} ({grade.price}G) · <b>Esc</b> to stop
+        <b>Space</b> / click in the green zone · now: {grade.name} (<Gold amount={grade.price} />) · <b>Esc</b> to stop
       </div>
     </div>
   );

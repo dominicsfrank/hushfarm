@@ -6,7 +6,7 @@ import { CAN_SIZE, Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock,
 import { FARMS, type FarmId, farmArrival, HOME_DOOR, SHIPPING_BIN, STORE_COUNTER } from "@/game/world";
 import { runtime } from "@/three/shared";
 import { type AssetName, previewUrl } from "@/three/assets";
-import { ICONS, PixelIcon } from "./PixelIcon";
+import { Gold, ICONS, PixelIcon, withCoins } from "./PixelIcon";
 import { MapModal, Minimap, PinChip } from "./MapView";
 import { MilkingPanel } from "./MilkingPanel";
 import { Logo } from "./StartScreen";
@@ -73,7 +73,7 @@ function StatusCard() {
     <div className={`panel status status--${phase.toLowerCase()}`}>
       <div className="status__row">
         <span className="status__time">{PHASE_ICON[phase]} {formatClock(clock)}</span>
-        <span className="status__gold">{gold}G</span>
+        <span className="status__gold"><Gold amount={gold} size={16} /></span>
       </div>
       <div className="status__row status__row--sub">
         <span>{PHASE_INFO[phase].title}</span>
@@ -251,14 +251,14 @@ function ContextPanel() {
           <button key={c} className="shop__item" disabled={gold < CROPS[c].seedCost} onClick={() => buy.buySeed(c)}>
             <PixelIcon sprite={c === Crop.Carrot ? ICONS.carrot : ICONS.pumpkin} size={22} />
             <span>{CROPS[c].name} seeds<small>ripe in {CROPS[c].days} days</small></span>
-            <b>{CROPS[c].seedCost}G</b>
+            <b><Gold amount={CROPS[c].seedCost} /></b>
           </button>
         ))}
         {([Defense.Scarecrow, Defense.GuardDog, Defense.Decoy] as const).map((d) => (
           <button key={d} className="shop__item" disabled={gold < DEFENSES[d].cost} onClick={() => buy.buyTrap(d)}>
             <PixelIcon sprite={d === Defense.Scarecrow ? ICONS.scarecrow : d === Defense.GuardDog ? ICONS.dog : ICONS.decoy} size={22} />
             <span>{DEFENSES[d].name}<small>hidden trap</small></span>
-            <b>{DEFENSES[d].cost}G</b>
+            <b><Gold amount={DEFENSES[d].cost} /></b>
           </button>
         ))}
       </div>
@@ -316,9 +316,9 @@ function RightPanel() {
       </div>
       <div className="panel market">
         <h2 className="panel__title">Market</h2>
-        <div className="price price--gold"><PixelIcon sprite={ICONS.golden} size={18} />Golden Crop: <b>600G</b></div>
-        <div className="price"><PixelIcon sprite={ICONS.pumpkin} size={18} />Pumpkin: <b>{prices.pumpkin}G</b></div>
-        <div className="price"><PixelIcon sprite={ICONS.carrot} size={18} />Carrot: <b>{prices.carrot}G</b></div>
+        <div className="price price--gold"><PixelIcon sprite={ICONS.golden} size={18} />Golden Crop: <b><Gold amount={600} /></b></div>
+        <div className="price"><PixelIcon sprite={ICONS.pumpkin} size={18} />Pumpkin: <b><Gold amount={prices.pumpkin} /></b></div>
+        <div className="price"><PixelIcon sprite={ICONS.carrot} size={18} />Carrot: <b><Gold amount={prices.carrot} /></b></div>
         <div className="score">from the encrypted total supply</div>
       </div>
     </>
@@ -362,7 +362,7 @@ function Rich({ text }: { text: string }) {
   return (
     <>
       {parts.map((p, i) =>
-        p.startsWith("**") ? <em key={i} className="hl-gold">{p.slice(2, -2)}</em> : p.startsWith("__") ? <em key={i} className="hl-name">{p.slice(2, -2)}</em> : <span key={i}>{p}</span>,
+        p.startsWith("**") ? <em key={i} className="hl-gold">{withCoins(p.slice(2, -2))}</em> : p.startsWith("__") ? <em key={i} className="hl-name">{p.slice(2, -2)}</em> : <span key={i}>{withCoins(p)}</span>,
       )}
     </>
   );
