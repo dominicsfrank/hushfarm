@@ -48,7 +48,6 @@ export function LoadingScreen({ progress, label }: { progress: number; label?: s
   return (
     <div className="loading-screen">
       <div className="loading-screen__sky" />
-      <div className="loading-screen__hills" />
       <div className="loading-screen__body">
         <Logo />
         <p className="tagline">A cozy farming village where every secret is encrypted.</p>
