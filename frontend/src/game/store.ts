@@ -36,7 +36,7 @@ export const NIGHT_AT = 20 * 60;
 export const MIDNIGHT = 24 * 60;
 export const DAYS_PER_SEASON = 7;
 /** The festival champion's prize, paid in cUSDT (a confidential ERC-7984 token: balances stay encrypted). */
-export const PRIZE_CUSDT = 10_000;
+export const PRIZE_CUSDT = 1_000;
 /** The prize as shown in dialogue and on boards, e.g. "10,000". */
 export const PRIZE_LABEL = PRIZE_CUSDT.toLocaleString("en-US");
 
