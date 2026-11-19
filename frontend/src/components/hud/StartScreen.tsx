@@ -9,15 +9,15 @@ import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
 import { ICONS, PixelIcon } from "./PixelIcon";
 
 /**
- * Gold "HUSHFARM" wordmark (a sprout on the A, a padlock on the M) on the
- * loading and title screens; the farmer badge + title in the HUD. The art lives
- * in /public/brand/hushfarm (logo.png is the full illustrated version).
+ * Voxel "HUSHFARM" wordmark (grass-topped honey blocks, a padlock in the U, a
+ * sprout on the A) on the loading and title screens; the farmer badge + title
+ * in the HUD. Both are rendered with three.js into /public/brand/hushfarm.
  */
 export function Logo({ size = "lg" }: { size?: "sm" | "lg" }) {
   if (size === "lg") {
     return (
       <div className="brand brand--lg">
-        <img className="brand__art" src="/brand/hushfarm/wordmark.png" alt="Hushfarm" width={1200} height={390} draggable={false} />
+        <img className="brand__art" src="/brand/hushfarm/wordmark.png" alt="Hushfarm" width={1252} height={425} draggable={false} />
       </div>
     );
   }
