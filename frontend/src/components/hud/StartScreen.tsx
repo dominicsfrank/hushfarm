@@ -8,23 +8,26 @@ import { useProgress } from "@react-three/drei";
 import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
 import { ICONS, PixelIcon } from "./PixelIcon";
 
-/** Pixel emblem (sprout growing out of a golden padlock) + the gold title. */
+/**
+ * Gold "HUSHFARM" wordmark (a sprout on the A, a padlock on the M) on the
+ * loading and title screens; the farmer badge + title in the HUD. The art lives
+ * in /public/brand/hushfarm (logo.png is the full illustrated version).
+ */
 export function Logo({ size = "lg" }: { size?: "sm" | "lg" }) {
+  if (size === "lg") {
+    return (
+      <div className="brand brand--lg">
+        <img className="brand__art" src="/brand/hushfarm/wordmark.png" alt="Hushfarm" width={1200} height={390} draggable={false} />
+      </div>
+    );
+  }
   return (
-    <div className={`brand brand--${size}`}>
-      <PixelIcon sprite={EMBLEM} size={size === "lg" ? 96 : 40} className="brand__emblem" />
+    <div className="brand brand--sm">
+      <img className="brand__badge" src="/brand/hushfarm/icon-512.png" alt="" width={40} height={40} draggable={false} />
       <h1 className="logo">Hushfarm</h1>
     </div>
   );
 }
-
-const EMBLEM = {
-  rows: [
-    ".....gg.....", "....gGGg....", "...gGg.gg...", "......g.....", "..yyyyyyyy..", ".y........y.",
-    ".y........y.", "YYYYYYYYYYYY", "YLLLLLLLLLLY", "YLLLLkkLLLLY", "YLLLLkkLLLLY", "YLLLLLkLLLLY", "YLLLLLLLLLLY", "YYYYYYYYYYYY",
-  ],
-  palette: { g: "#7cc35a", G: "#3f8a32", y: "#fff3c4", Y: "#9a6b12", L: "#ffc928", k: "#5d3a00" },
-};
 
 const TIPS = [
   "Neighbours only ever see a padlock — your crops are encrypted onchain with Zama FHEVM.",
