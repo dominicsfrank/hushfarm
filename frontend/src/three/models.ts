@@ -690,3 +690,109 @@ export function biplane() {
     };
   });
 }
+
+/* -------------------------------------------------------------- vehicles */
+
+const hex = (c: string | number) => (typeof c === "number" ? c : new THREE.Color(c).getHex());
+/** A wheel in the y/z plane: tyre ring, spokes or a solid hub. */
+function wheel(g: VoxelGrid, cz: number, cy: number, r: number, w: number, spokes: boolean) {
+  for (let y = -r; y <= r; y++)
+    for (let z = -r; z <= r; z++) {
+      const d = Math.hypot(y, z);
+      if (d > r + 0.4) continue;
+      const tyre = d > r - 1.1;
+      const hub = d < 1.2;
+      const spoke = spokes && (y === 0 || z === 0 || Math.abs(y) === Math.abs(z));
+      if (!tyre && !hub && !spoke && spokes) continue;
+      for (let x = -w; x <= w; x++) g.set(x, cy + y, cz + z, tyre ? 0x262626 : hub ? 0xd8dee6 : spokes ? 0xb8c0c8 : 0x9aa3ad);
+    }
+}
+/** A straight tube of voxels between two (y, z) points at x. */
+function tube(g: VoxelGrid, y0: number, z0: number, y1: number, z1: number, color: number, x0 = 0, x1 = 0) {
+  const n = Math.ceil(Math.max(Math.abs(y1 - y0), Math.abs(z1 - z0)) * 1.5) + 1;
+  for (let i = 0; i <= n; i++) {
+    const y = Math.round(y0 + ((y1 - y0) * i) / n), z = Math.round(z0 + ((z1 - z0) * i) / n);
+    for (let x = x0; x <= x1; x++) g.set(x, y, z, color);
+  }
+}
+
+/**
+ * Vintage scooter, front along +z, in the chosen paint: round rear cowl,
+ * leg shield, chrome trim, a cream seat. Size 0.06 (seat top ~0.72, bars ~1.1).
+ */
+export function scooter(paint: string) {
+  return memo(`scooter-${paint}`, () => {
+    const g = new VoxelGrid();
+    const body = hex(paint), dark = shade(body, 0.72), chrome = 0xd8dee6, seat = 0x6b3f22, deck = 0x3a3a3a;
+    wheel(g, -10, 4, 4, 1, false);
+    wheel(g, 11, 4, 4, 1, false);
+    // rear cowl: a fat rounded body over the engine and back wheel
+    for (let z = -15; z <= -2; z++)
+      for (let y = 3; y <= 10; y++)
+        for (let x = -5; x <= 5; x++) {
+          const e = ((z + 8.5) / 6.8) ** 2 + ((y - 6.5) / 3.8) ** 2 + (x / 5.4) ** 2;
+          if (e <= 1) g.set(x, y, z, y === 3 ? dark : body);
+        }
+    g.box(-4, 4, -16, 4, 4, -14, chrome); // rear bumper
+    g.box(-1, 7, -16, 1, 8, -16, 0xd23b3b); // tail light
+    g.box(-3, 11, -11, 3, 12, -2, seat); // saddle
+    g.box(-3, 12, -11, 3, 12, -10, shade(seat, 1.2));
+    g.box(-3, 3, -2, 3, 3, 7, deck); // floorboard
+    for (let y = 3; y <= 15; y++) g.box(-4 + (y > 12 ? 1 : 0), y, 7 + Math.floor((y - 3) / 6), 4 - (y > 12 ? 1 : 0), y, 8 + Math.floor((y - 3) / 6), body); // leg shield
+    g.box(-2, 6, 8, 2, 7, 15, body); // front fender
+    g.box(-2, 7, 8, 2, 7, 15, shade(body, 1.12));
+    g.box(-1, 8, 10, 1, 18, 11, dark); // steering column
+    g.box(-7, 18, 9, 7, 19, 11, body); // handlebar housing
+    g.box(-8, 18, 10, -7, 18, 10, 0x2a2a2a).box(7, 18, 10, 8, 18, 10, 0x2a2a2a); // grips
+    g.box(-1, 16, 12, 1, 17, 12, 0xfff3b0); // headlamp
+    g.box(-2, 15, 12, 2, 18, 12, (x, y) => (Math.abs(x) === 2 || y === 15 || y === 18 ? chrome : null));
+    g.box(-6, 20, 10, -6, 22, 10, chrome).box(6, 20, 10, 6, 22, 10, chrome); // mirrors
+    g.box(-6, 23, 10, -5, 23, 10, chrome).box(5, 23, 10, 6, 23, 10, chrome);
+    g.box(-5, 7, -12, -5, 8, -5, chrome).box(5, 7, -12, 5, 8, -5, chrome); // side trim
+    return g.toGeometry({ size: 0.06 });
+  });
+}
+
+/** Village bicycle with a wicker basket of vegetables, front along +z. Size 0.05 (saddle ~0.95). */
+export function bicycle(paint: string) {
+  return memo(`bicycle-${paint}`, () => {
+    const g = new VoxelGrid();
+    const frame = hex(paint);
+    const R = 7, AY = 7, REAR = -11, FRONT = 11;
+    wheel(g, REAR, AY, R, 0, true);
+    wheel(g, FRONT, AY, R, 0, true);
+    const crank = { y: 6, z: -1 }, seatTop = { y: 17, z: -5 }, head = { y: 17, z: 8 };
+    tube(g, AY, REAR, crank.y, crank.z, frame); // chain stay
+    tube(g, AY, REAR, seatTop.y - 1, seatTop.z, frame); // seat stay
+    tube(g, crank.y, crank.z, seatTop.y, seatTop.z, frame); // seat tube
+    tube(g, crank.y, crank.z, head.y - 2, head.z, frame); // down tube
+    tube(g, seatTop.y - 1, seatTop.z, head.y, head.z, frame); // top tube
+    tube(g, head.y + 3, head.z, AY, FRONT, frame); // fork
+    g.box(-1, 19, -7, 1, 19, -3, 0x5a3a1f); // saddle
+    g.box(-1, 18, -5, 1, 18, -5, 0x3a3a3a);
+    g.box(0, 20, 8, 0, 21, 8, 0x3a3a3a); // stem
+    g.box(-5, 21, 7, 5, 21, 7, 0x3a3a3a); // handlebar
+    g.box(-5, 21, 6, -4, 21, 6, 0x6b3f22).box(4, 21, 6, 5, 21, 6, 0x6b3f22);
+    g.box(-2, 4, -3, 2, 4, 1, 0x555555); // pedals and crank
+    g.box(-2, 8, -1, -2, 8, 1, 0x555555).box(2, 4, -3, 2, 4, -1, 0x555555);
+    // wicker basket over the front wheel, full of the harvest
+    g.box(-3, 17, 9, 3, 21, 14, (x, y, z) => (Math.abs(x) === 3 || z === 9 || z === 14 || y === 17 ? ((x + y + z) % 2 ? 0xc8964f : 0xa8773a) : null));
+    g.box(-2, 21, 10, -1, 22, 11, PAL.carrot).box(1, 21, 11, 2, 22, 13, PAL.pumpkin).box(-1, 22, 12, 0, 23, 13, 0x7cb342);
+    return g.toGeometry({ size: 0.05 });
+  });
+}
+
+/** Gold ring with a little gem, standing upright (for the wedding). Size 0.025. */
+export function weddingRing() {
+  return memo("wedding-ring", () => {
+    const g = new VoxelGrid();
+    for (let a = 0; a < Math.PI * 2; a += 0.05) {
+      const x = Math.round(Math.cos(a) * 6), y = Math.round(Math.sin(a) * 6) + 6;
+      g.box(x, y, -1, x, y, 1, hash3(x, y, 0) > 0.5 ? PAL.gold : shade(PAL.gold, 1.15));
+    }
+    g.box(-1, 12, -1, 1, 14, 1, 0xbfe9ff);
+    g.box(0, 15, 0, 0, 15, 0, 0xffffff);
+    g.box(-2, 13, 0, 2, 13, 0, 0x9fd8f5);
+    return g.toGeometry({ size: 0.025, jitter: 0 });
+  });
+}

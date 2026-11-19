@@ -3,9 +3,13 @@
  * A homestead: farmhouse, the 4x4 encrypted board (the fence ring is in FENCES) and the
  * themed props / animals that make every neighbour's farm recognisable.
  */
+import { useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { PAINTS, SUITORS, useLife } from "@/game/life";
 import { useGame } from "@/game/store";
-import { type FarmDef, farmWell, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
+import { type FarmDef, farmWell, HOME_DOOR, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
 import type { ThreeEvent } from "@react-three/fiber";
+import { useBaked } from "@/three/assets";
 import { AnimatedModel, Baked, BakedInstances, Wanderer } from "./Assets3D";
 import { Label } from "./Label";
 import { Plot } from "./Plot";
@@ -21,7 +25,11 @@ export function Farm({ def }: { def: FarmDef }) {
 
   return (
     <group>
-      <Baked name="farmhouse" position={[cx + HOUSE_OFFSET[0], 0, cz + HOUSE_OFFSET[1]]} scale={[def.mirror ? -HOUSE_SCALE : HOUSE_SCALE, HOUSE_SCALE, HOUSE_SCALE]} />
+      {isPlayer ? (
+        <PaintedHouse position={[cx + HOUSE_OFFSET[0], 0, cz + HOUSE_OFFSET[1]]} scale={[def.mirror ? -HOUSE_SCALE : HOUSE_SCALE, HOUSE_SCALE, HOUSE_SCALE]} />
+      ) : (
+        <Baked name="farmhouse" position={[cx + HOUSE_OFFSET[0], 0, cz + HOUSE_OFFSET[1]]} scale={[def.mirror ? -HOUSE_SCALE : HOUSE_SCALE, HOUSE_SCALE, HOUSE_SCALE]} />
+      )}
 
       {Array.from({ length: PLOT_COUNT }, (_, i) => (
         <Plot key={i} farm={def.id} index={i} />
@@ -35,6 +43,65 @@ export function Farm({ def }: { def: FarmDef }) {
       )}
     </group>
   );
+}
+
+/** Paint uniforms shared by the player's farmhouse materials (linear colours). */
+const paint = { uWall: { value: new THREE.Color("#ffffff") }, uRoof: { value: new THREE.Color("#c0392b") }, uRoofOn: { value: 0 } };
+
+/**
+ * Your farmhouse, in the paint you bought: light wall texels are tinted, the red
+ * roof texels take the new roof colour (shading kept), everything else is untouched.
+ * Always this material, so a new coat of paint never recompiles a shader.
+ */
+function PaintedHouse(props: { position: [number, number, number]; scale: [number, number, number] }) {
+  const parts = useBaked("farmhouse");
+  const coat = useLife((s) => s.paint);
+  const painted = useMemo(
+    () =>
+      parts.map((p) => {
+        const m = p.material.clone();
+        m.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, paint);
+          shader.fragmentShader = shader.fragmentShader
+            .replace("void main() {", "uniform vec3 uWall;\nuniform vec3 uRoof;\nuniform float uRoofOn;\nvoid main() {")
+            .replace(
+              "#include <map_fragment>",
+              `#include <map_fragment>
+              {
+                vec3 c = diffuseColor.rgb;
+                float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+                if (uRoofOn > 0.5 && c.r > c.g * 1.6 && c.r > c.b * 1.6 && mx - mn > 0.08) diffuseColor.rgb = uRoof * clamp(c.r / 0.32, 0.45, 1.5);
+                else if (mn > 0.38) diffuseColor.rgb *= uWall;
+              }`,
+            );
+        };
+        m.customProgramCacheKey = () => "painted-house";
+        return { geometry: p.geometry, material: m };
+      }),
+    [parts],
+  );
+  useEffect(() => {
+    const p = PAINTS.find((x) => x.id === coat) ?? PAINTS[0];
+    paint.uWall.value.set(p.wall);
+    paint.uRoofOn.value = p.roof ? 1 : 0;
+    if (p.roof) paint.uRoof.value.set(p.roof);
+  }, [coat]);
+  return (
+    <group {...props}>
+      {painted.map((p, i) => (
+        <mesh key={i} geometry={p.geometry} material={p.material} castShadow receiveShadow />
+      ))}
+    </group>
+  );
+}
+
+/** Your husband or wife, pottering about the yard once you're married. */
+function Spouse({ area }: { area: [number, number, number, number] }) {
+  const id = useLife((s) => s.spouse);
+  const cutscene = useGame((s) => s.cutscene);
+  const who = SUITORS.find((x) => x.id === id);
+  if (!who || cutscene === "wedding") return null;
+  return <Wanderer name={who.model} area={area} speed={0.8} seed={77} pause={[3, 8]} />;
 }
 
 /** The farm's well. Yours is clickable: the farmer walks over and fills the watering can. */
@@ -77,6 +144,7 @@ function Theme({ def, pen, back }: { def: FarmDef; pen: Rect; back: Rect }) {
           <AnimatedModel name="tractor" position={[cx + 6.6, 0, cz - 2.7]} rotation-y={-0.45} />
           {[0, 1, 2].map((i) => <Wanderer key={i} name="hen" area={pen} speed={0.7} seed={seed + i} />)}
           <Wanderer name="sheepdog" area={pen} speed={1.6} seed={seed + 9} pause={[3, 8]} />
+          <Spouse area={[HOME_DOOR[0] - 1.6, HOME_DOOR[1] + 1.4, HOME_DOOR[0] + 0.8, HOME_DOOR[1] + 2.8]} />
         </>
       );
     case "orchard":

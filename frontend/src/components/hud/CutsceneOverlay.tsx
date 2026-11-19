@@ -1,7 +1,7 @@
 "use client";
 /** Letterbox bars, the dialogue box (typewriter), the festival scoreboard and reveals. */
 import { useEffect, useState } from "react";
-import { CUTSCENES, SPEAKERS } from "@/game/cutscenes";
+import { CUTSCENES, SPEAKERS, spouse } from "@/game/cutscenes";
 import { sfxLoop } from "@/game/audio";
 import { PRIZE_LABEL, useGame } from "@/game/store";
 import { previewUrl } from "@/three/assets";
@@ -57,7 +57,7 @@ export function CutsceneOverlay() {
     if (!done) setShown(text.length);
     else useGame.getState().nextBeat();
   }
-  const speaker = b.speaker ? SPEAKERS[b.speaker] : null;
+  const speaker = b.speaker === "spouse" ? { name: spouse().name, portrait: spouse().model } : b.speaker ? SPEAKERS[b.speaker] : null;
   const portrait = speaker?.portrait;
 
   return (

@@ -22,6 +22,7 @@ import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { rng } from "@/three/voxel";
 import { AnimatedModel, Baked, BakedInstances, type Motion, type Placement, VoxelInstances, Wanderer } from "./Assets3D";
 import { Label, TextPanel } from "./Label";
+import { SUITORS, useLife } from "@/game/life";
 import { TextSign } from "./TextSign";
 import { Videotron } from "./Videotron";
 
@@ -367,6 +368,21 @@ function Lakeside() {
   );
 }
 
+/** A villager you could marry, with their name above; gone from here once they move in with you. */
+function Suitor({ id, area, seed }: { id: string; area: [number, number, number, number]; seed: number }) {
+  const who = SUITORS.find((x) => x.id === id)!;
+  const married = useLife((s) => s.spouse === id);
+  const labels = useGame((s) => s.started && !s.cutscene);
+  const ring = useLife((s) => s.ring && !s.spouse);
+  if (married) return null;
+  return (
+    <>
+      <Wanderer name={who.model} area={area} speed={0.7} seed={seed} pause={[3, 7]} />
+      {labels && <Label text={who.name} sub={ring ? "♥ propose in the cUSDT shop" : undefined} style="tag" height={0.42} position={[(area[0] + area[2]) / 2, 2.75, (area[1] + area[3]) / 2]} />}
+    </>
+  );
+}
+
 /* --------------------------------------------------------- town square */
 
 /**
@@ -444,6 +460,8 @@ function HarvestFestival() {
       <AnimatedModel name="carol-singer" position={[-6.6, 0.75, 28.6]} rotation-y={Math.PI * 0.75} />
       <Wanderer name="baker" area={[-1.4, 37, 1.4, 43]} speed={0.9} seed={302} pause={[3, 7]} />
       <Wanderer name="merchant" area={[4, 11.5, 10, 13]} speed={0.9} seed={303} pause={[3, 7]} />
+      {/* Anna minds the green dairy stall */}
+      <Suitor id="anna" area={[7.2, 18.8, 9.4, 19.6]} seed={304} />
     </>
   );
 }
@@ -693,8 +711,8 @@ function KitchenGarden() {
       {[0, 1].map((i) => <AnimatedModel key={i} name="beehive" position={[x0 + 4 + i * 2.6, 0, z1 - 1.1]} phase={i / 2} />)}
       <BakedInstances name="pumpkin_round" placements={[[x1 - 4.5, z1 - 1.2, 0.4, 1.3], [x1 - 6, z1 - 1, 1.6, 1.2]]} />
       <Wanderer name="farmer-woman" area={[x0 + 5, z1 - 1.6, x1 - 4, z1 - 0.8]} speed={0.8} seed={880} pause={[3, 7]} />
-      {/* the beekeeper who lives next to Oma Hilde, pottering by the door */}
-      <Wanderer name="beekeeper" area={[BEEKEEPER_HOUSE.pos[0] - 1.6, BEEKEEPER_HOUSE.pos[1] + 3.2, BEEKEEPER_HOUSE.pos[0] + 1.6, BEEKEEPER_HOUSE.pos[1] + 4.4]} speed={0.8} seed={881} pause={[3, 7]} />
+      {/* Theo, the beekeeper who lives next to Oma Hilde, pottering by the door (until he marries you) */}
+      <Suitor id="theo" area={[BEEKEEPER_HOUSE.pos[0] - 1.6, BEEKEEPER_HOUSE.pos[1] + 3.2, BEEKEEPER_HOUSE.pos[0] + 1.6, BEEKEEPER_HOUSE.pos[1] + 4.4]} seed={881} />
     </>
   );
 }

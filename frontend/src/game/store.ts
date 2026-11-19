@@ -16,6 +16,7 @@
  */
 import { create } from "zustand";
 import { sfx } from "./audio";
+import { lifeOvernight, useLife } from "./life";
 import { FARMS, type FarmId, HOME_WELL, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
 
 export type Phase = "MORNING" | "DAY" | "DUSK" | "NIGHT";
@@ -72,7 +73,7 @@ export const isRipe = (p: Plot) => p.crop !== Crop.Empty && p.stage >= CROPS[p.c
 export type Tool = "farm" | "trap" | "steal";
 export type CameraMode = "iso" | "tps" | "fps";
 export const CAMERA_MODES: CameraMode[] = ["iso", "tps", "fps"];
-export type CutsceneId = "prologue" | "festival";
+export type CutsceneId = "prologue" | "festival" | "wedding";
 
 export interface Whisper {
   id: number;
@@ -426,6 +427,10 @@ export const useGame = create<GameState>((set, get) => ({
     const s = get();
     set({ cutscene: null, beat: 0, lastTick: Date.now() });
     if (s.cutscene === "festival") newSeason();
+    if (s.cutscene === "wedding") {
+      set({ teleportTo: [0, -48] }); // the newlyweds walk home together
+      useLife.getState().marry();
+    }
     if (s.cutscene === "prologue") set({ teleportTo: [0, -44.5] }); // hop off the cart at your gate
     if (s.cutscene === "prologue") s.whisper("Tip: click a bed to **plant**, click again to **water**. Ripe crops go in the **shipping bin** by your house.", "system");
   },
@@ -540,9 +545,12 @@ function overnight() {
     s.milkShipped.reduce((a, b) => a + b, 0);
   if (sold) lines.push(`The shipping bin sold for **$${sold}**.`);
 
+  // your spouse waters a few dry beds; letters from home arrive
+  const life = lifeOvernight(s.plots, s.day + 1);
+
   // watered beds grow one stage
   let grew = 0, dry = 0;
-  let plots = s.plots.map((p) => {
+  let plots = life.plots.map((p) => {
     if (p.crop === Crop.Empty) return p;
     if (!p.watered) {
       dry++;
@@ -551,6 +559,7 @@ function overnight() {
     grew++;
     return { ...p, stage: p.stage + 1, watered: false };
   });
+  lines.push(...life.lines);
   if (grew) lines.push(`${grew} watered bed${grew > 1 ? "s" : ""} grew overnight.`);
   if (dry) lines.push(`${dry} bed${dry > 1 ? "s were" : " was"} too dry to grow — remember to water!`);
 

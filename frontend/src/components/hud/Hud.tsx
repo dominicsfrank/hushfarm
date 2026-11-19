@@ -9,6 +9,8 @@ import { type AssetName, previewUrl } from "@/three/assets";
 import { Gold, ICONS, PixelIcon, withCoins } from "./PixelIcon";
 import { MapModal, Minimap, PinChip } from "./MapView";
 import { MilkingPanel } from "./MilkingPanel";
+import { LifeShop } from "./LifeShop";
+import { OUTFITS, RIDES, useLife } from "@/game/life";
 import { Logo } from "./StartScreen";
 
 /** Head-and-shoulders crop of the BlockImagine preview render, so portraits match the 3D model. */
@@ -40,6 +42,7 @@ export function Hud() {
       <Minimap />
       <MapModal />
       <GazetteModal />
+      <LifeShop />
     </div>
   );
 }
@@ -111,14 +114,20 @@ function CusdtBalance() {
 function TopRight() {
   const mode = useGame((s) => s.cameraMode);
   const setMode = useGame((s) => s.setCameraMode);
+  const look = useLife((s) => OUTFITS.find((o) => o.id === s.outfit)?.model ?? "farmer");
+  const news = useLife((s) => !!s.need || s.awaitingThanks > 0);
   return (
     <div className="topright">
       <div className="panel wallet">
-        <Portrait name="farmer" size={38} />
+        <Portrait name={look} size={38} />
         <div>
           <div className="wallet__name">FarmerNeo.eth <i className="dot" /></div>
           <CusdtBalance />
         </div>
+        <button className={`wallet__shop ${news ? "wallet__shop--news" : ""}`} onClick={() => useLife.getState().openShop()} title="cUSDT shop: look, house paint, rides, love, family">
+          <PixelIcon sprite={ICONS.heart} size={14} />
+          Shop
+        </button>
       </div>
       <div className="seg" title="Press V to switch view">
         <button className={mode === "iso" ? "on" : ""} onClick={() => setMode("iso")}>Isometric</button>
@@ -220,11 +229,26 @@ function Rucksack() {
         <span>🧺 Rucksack</span>
         <b>🥕{bag[Crop.Carrot]} 🎃{bag[Crop.Pumpkin]} ⭐{bag[Crop.Golden]} 🥛{milk}</b>
       </div>
+      <RideButton />
       {binned > 0 && <div className="rucksack__note">{binned} crop{binned > 1 ? "s" : ""} in the bin · sold overnight</div>}
       <button className="mini-btn mini-btn--wide" disabled={!near.bin || !carried} onClick={() => useGame.getState().shipBag()}>
         {near.bin ? "Ship everything" : "Shipping bin is by your porch"}
       </button>
     </div>
+  );
+}
+
+/** Hop on / off your bike or scooter (also the R key). */
+function RideButton() {
+  const rides = useLife((s) => s.rides);
+  const riding = useLife((s) => s.riding);
+  const parked = useLife((s) => s.parked);
+  const which = riding ?? parked ?? (rides.scooter ? "scooter" : rides.bike ? "bike" : null);
+  if (!which) return null;
+  return (
+    <button className="mini-btn mini-btn--wide" onClick={() => useLife.getState().toggleRide()}>
+      <PixelIcon sprite={ICONS[which === "bike" ? "bike" : "scooter"]} size={14} /> {riding ? `Get off the ${RIDES[which].name.split(" ").pop()?.toLowerCase()}` : `Ride the ${RIDES[which].name.split(" ").pop()?.toLowerCase()} (R)`}
+    </button>
   );
 }
 

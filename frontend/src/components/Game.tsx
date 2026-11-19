@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import dynamic from "next/dynamic";
+import { useLife } from "@/game/life";
 import { useGame } from "@/game/store";
 import { AudioDirector, MuteButton } from "./hud/AudioDirector";
 import { CutsceneOverlay } from "./hud/CutsceneOverlay";
@@ -13,7 +14,7 @@ const World = dynamic(() => import("./scene/World"), { ssr: false, loading: () =
 export default function Game() {
   const started = useGame((s) => s.started);
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production") Object.assign(window, { __game: useGame });
+    if (process.env.NODE_ENV !== "production") Object.assign(window, { __game: useGame, __life: useLife });
     const id = setInterval(() => useGame.getState().tick(Date.now()), 250);
     return () => clearInterval(id);
   }, []);

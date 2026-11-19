@@ -13,7 +13,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { type ActionKind, Crop, type GameState, isRipe, MILK_SQUEEZES, useGame } from "@/game/store";
 import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
-import { handTool, type ToolKind } from "@/three/models";
+import { OUTFITS, PORCH, RIDES, type RideId, useLife } from "@/game/life";
+import { bicycle, handTool, scooter, type ToolKind } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { ActionFx } from "./ActionFx";
 import { AnimatedModel, type Motion } from "./Assets3D";
@@ -100,6 +101,22 @@ const TOOL_KINDS: ToolKind[] = ["can", "hammer", "lantern", "basket", "seeds", "
 function ToolRack({ held, inHand = true }: { held: ToolKind | null; inHand?: boolean }) {
   return <>{TOOL_KINDS.map((k) => <HeldTool key={k} kind={k} inHand={inHand} visible={k === held} />)}</>;
 }
+/** How high the farmer sits above the ground on each ride, and how far the ride sits ahead of the hips. */
+const RIDE_SEAT: Record<RideId, number> = { bike: 0.4, scooter: 0.2 };
+const RIDE_FORWARD: Record<RideId, number> = { bike: 0.32, scooter: 0.5 };
+/** The voxel rides are modelled at real size; the chunky BlockImagine farmer needs them a little bigger. */
+const RIDE_SCALE: Record<RideId, number> = { bike: 1.25, scooter: 1.3 };
+
+/** The vehicles you own, each in its chosen paint (only the active one is shown). */
+function Rides() {
+  const rides = useLife((s) => s.rides);
+  return (
+    <>
+      {rides.bike && <mesh name="bike" geometry={bicycle(rides.bike)} material={voxelMaterial} scale={RIDE_SCALE.bike} castShadow />}
+      {rides.scooter && <mesh name="scooter" geometry={scooter(rides.scooter)} material={voxelMaterial} scale={RIDE_SCALE.scooter} castShadow />}
+    </>
+  );
+}
 const env = (k: number, edge = 0.18) => Math.max(0, Math.min(1, k / edge, (1 - k) / edge)); // ease in, hold, ease out
 
 export function Player() {
@@ -110,8 +127,10 @@ export function Player() {
     if (lastAction) setActing(lastAction.kind);
   }, [lastAction]);
   const milkingNow = useGame((s) => !!s.milking);
-  const held: ToolKind | null = milkingNow ? null : acting ? ACTION_TOOL[acting] : idle;
+  const onRide = useLife((s) => !!s.riding);
+  const held: ToolKind | null = milkingNow || onRide ? null : acting ? ACTION_TOOL[acting] : idle;
   const mode = useGame((s) => s.cameraMode);
+  const outfit = useLife((s) => OUTFITS.find((o) => o.id === s.outfit)?.model ?? "farmer");
   /** The running action; `elapsed` grows by (capped) frame time, so a slow frame never skips the animation. */
   const action = useRef<{ kind: ActionKind; elapsed: number; pos: [number, number] } | null>(null);
   const clock = useRef(0);
@@ -129,6 +148,9 @@ export function Player() {
   const marker = useRef<THREE.Mesh>(null);
   const milkProps = useRef<THREE.Group>(null);
   const milkWalk = useRef(0);
+  const ride = useRef<THREE.Group>(null);
+  const parkedRide = useRef<THREE.Group>(null);
+  const pedal = useRef(0);
   // Always mounted, only its intensity changes: adding/removing a light makes three.js recompile every shader.
   const handLight = useRef<THREE.PointLight>(null);
 
@@ -171,6 +193,7 @@ export function Player() {
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
       const key = e.key.toLowerCase();
       if (key === "v" && !e.repeat) useGame.getState().cycleCamera();
+      if (key === "r" && !e.repeat) useLife.getState().toggleRide();
       keys.current.add(key);
     };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
@@ -257,6 +280,7 @@ export function Player() {
       if (st.lastAction && st.lastAction !== last) {
         last = st.lastAction;
         action.current = { kind: last.kind, elapsed: 0, pos: last.pos };
+        if (useLife.getState().riding) useLife.getState().toggleRide(); // hop off to work the bed
       }
     });
   }, []);
@@ -319,8 +343,55 @@ export function Player() {
     set("head_bone", 0.38 + Math.sin(t * 0.7) * 0.03);
     return true;
   };
+  const rideRest = useRef<Map<THREE.Object3D, THREE.Euler> | null>(null);
+  /** On the scooter: sitting tall, hands on the bars. On the bike: pedalling. */
+  const ridingPose = (model: THREE.Object3D) => {
+    const riding = useLife.getState().riding;
+    const names = ["leg_upper_right_bone", "leg_upper_left_bone", "leg_lower_right_bone", "leg_lower_left_bone", "arm_upper_right_bone", "arm_upper_left_bone", "arm_lower_right_bone", "arm_lower_left_bone"];
+    if (!riding) {
+      if (rideRest.current) {
+        rideRest.current.forEach((e, b) => b.rotation.copy(e));
+        rideRest.current = null;
+      }
+      return false;
+    }
+    if (!rideRest.current) {
+      rideRest.current = new Map();
+      for (const n of names) {
+        const b = model.getObjectByName(n);
+        if (b) rideRest.current.set(b, b.rotation.clone());
+      }
+    }
+    const set = (n: string, x: number) => {
+      const b = model.getObjectByName(n);
+      const r = b && rideRest.current!.get(b);
+      if (b && r) b.rotation.set(r.x + x, r.y, r.z);
+    };
+    if (riding === "bike") {
+      const a = pedal.current;
+      set("leg_upper_right_bone", 1.0 + Math.sin(a) * 0.38);
+      set("leg_upper_left_bone", 1.0 - Math.sin(a) * 0.38);
+      set("leg_lower_right_bone", -1.05 + Math.cos(a) * 0.35);
+      set("leg_lower_left_bone", -1.05 - Math.cos(a) * 0.35);
+      set("arm_upper_right_bone", 1.05);
+      set("arm_upper_left_bone", 1.05);
+      set("arm_lower_right_bone", 0.35);
+      set("arm_lower_left_bone", 0.35);
+    } else {
+      set("leg_upper_right_bone", 1.45);
+      set("leg_upper_left_bone", 1.45);
+      set("leg_lower_right_bone", -1.3);
+      set("leg_lower_left_bone", -1.3);
+      set("arm_upper_right_bone", 1.2);
+      set("arm_upper_left_bone", 1.2);
+      set("arm_lower_right_bone", 0.3);
+      set("arm_lower_left_bone", 0.3);
+    }
+    return true;
+  };
   const afterAnimate = (model: THREE.Object3D) => {
     if (milkingPose(model)) return;
+    if (ridingPose(model)) return;
     const k = progress();
     const a = action.current;
     const arm = model.getObjectByName("arm_upper_right_bone");
@@ -461,11 +532,15 @@ export function Player() {
     }
 
     const running = k.has("shift") || (s.moveTarget && Math.hypot(s.moveTarget[0] - pos.x, s.moveTarget[1] - pos.z) > 12);
-    const speed = dir.lengthSq() > 0 ? (running ? RUN : WALK) : 0;
+    const life = useLife.getState();
+    const riding = life.riding;
+    if (riding && (s.pendingMilk !== null || s.pendingRefill)) life.toggleRide(); // off the saddle to milk or fetch water
+    const speed = dir.lengthSq() > 0 ? (riding ? WALK * RIDES[riding].speed * (running ? 1.25 : 1) : running ? RUN : WALK) : 0;
     pos.addScaledVector(dir, speed * dt);
     collide(pos);
     pos.y = groundHeight(pos.x, pos.z);
-    motion.current.speed = speed === 0 ? 0 : running ? 1.7 : 1.1;
+    motion.current.speed = riding || speed === 0 ? 0 : running ? 1.7 : 1.1;
+    pedal.current += speed * dt * 1.6;
 
     // face where we walk (fps: always face where we look)
     // during an action, turn to face the bed being worked on
@@ -476,8 +551,27 @@ export function Player() {
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     heading.current += diff * Math.min(1, dt * 12);
     g.position.copy(pos);
+    if (riding) g.position.y += RIDE_SEAT[riding];
     g.rotation.y = heading.current;
     g.visible = m !== "fps";
+    // the bike / scooter under the farmer, or parked where they got off
+    if (ride.current) {
+      ride.current.visible = !!riding;
+      if (riding) {
+        ride.current.position.set(pos.x + Math.sin(heading.current) * RIDE_FORWARD[riding], pos.y, pos.z + Math.cos(heading.current) * RIDE_FORWARD[riding]);
+        ride.current.rotation.y = heading.current;
+        ride.current.children.forEach((c) => (c.visible = c.name === riding));
+      }
+    }
+    if (parkedRide.current) {
+      const parked = !riding && life.parked;
+      parkedRide.current.visible = !!parked;
+      if (parked) {
+        const at = life.parkedAt ?? PORCH;
+        parkedRide.current.position.set(at[0], groundHeight(at[0], at[1]), at[1]);
+        parkedRide.current.children.forEach((c) => (c.visible = c.name === parked));
+      }
+    }
     if (handLight.current) {
       handLight.current.intensity = s.phase === "NIGHT" ? 6 : 0;
       handLight.current.position.set(pos.x, pos.y + 1.1, pos.z);
@@ -567,7 +661,13 @@ export function Player() {
   return (
     <>
       <group ref={group}>
-        <AnimatedModel name="farmer" motion={motion} hold={<ToolRack held={held} />} afterAnimate={afterAnimate} lod={false} />
+        <AnimatedModel key={outfit} name={outfit} motion={motion} hold={<ToolRack held={held} />} afterAnimate={afterAnimate} lod={false} />
+      </group>
+      <group ref={ride} visible={false}>
+        <Rides />
+      </group>
+      <group ref={parkedRide} visible={false} rotation-y={-0.6}>
+        <Rides />
       </group>
       <ActionFx />
       <group ref={viewModel} visible={false}>

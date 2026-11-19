@@ -3,17 +3,19 @@
  * 3D side of the cutscenes: sets, actors and camera shots. The prologue sails
  * in on a cargo ship (a sea set far beyond the valley) to the harbour, where
  * the mayor waits on the pier, then rides the cart through town to your farm; the
- * festival has the seated crowd, the mayor, trophy and confetti.
+ * festival has the seated crowd, the mayor, trophy and confetti; the wedding
+ * puts the couple in front of the chapel with the mayor and the guests.
  * The dialogue box itself is DOM (<CutsceneOverlay/>).
  */
 import { type MutableRefObject, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { CUTSCENES, type Shot } from "@/game/cutscenes";
+import { CUTSCENES, type Shot, spouse } from "@/game/cutscenes";
+import { OUTFITS, useLife } from "@/game/life";
 import { useGame } from "@/game/store";
 import { FARMS, type FarmId, groundHeight } from "@/game/world";
 import type { AssetName } from "@/three/assets";
-import { barrel, bench, cloud, dock, PAL, tree, trophy } from "@/three/models";
+import { barrel, bench, cloud, dock, PAL, tree, trophy, weddingRing } from "@/three/models";
 import { goldMaterial, pixelTexture, runtime, voxelMaterial } from "@/three/shared";
 import { rng, VoxelGrid } from "@/three/voxel";
 import { AnimatedModel, Baked, type Motion } from "./Assets3D";
@@ -456,7 +458,8 @@ const winnerSeat = (id?: FarmId) => SEATS.seated.find((s) => s.id === id) ?? SEA
 /** One festival-goer on the benches; the winner stands up and cheers. */
 function Spectator({ seat, standing, rotY }: { seat: Seat; standing: boolean; rotY: number }) {
   const poser = usePoser(standing ? POSES.cheering : POSES.seated);
-  return <AnimatedModel name={seat.who} clip={null} afterAnimate={poser.apply} position={[seat.pos.x, standing ? 0 : 0.02, seat.pos.z]} rotation-y={rotY} />;
+  const look = useLife((s) => OUTFITS.find((o) => o.id === s.outfit)?.model ?? "farmer");
+  return <AnimatedModel key={seat.id === "player" ? look : seat.who} name={seat.id === "player" ? look : seat.who} clip={null} afterAnimate={poser.apply} position={[seat.pos.x, standing ? 0 : 0.02, seat.pos.z]} rotation-y={rotY} />;
 }
 
 function Festival({ cheering }: { cheering: boolean }) {
@@ -545,6 +548,59 @@ function Confetti({ active, at }: { active: boolean; at: THREE.Vector3 }) {
   );
 }
 
+
+/* -------------------------------------------------------------- wedding */
+
+/** Between the couple, just in front of the chapel door (the chapel faces -z). */
+const ALTAR = v(-14, 0, 47);
+const WEDDING_GUESTS: AssetName[] = ["baker", "cook", "lumberjack", "merchant", "gardener", "carol-singer", "grandma", "grandpa"];
+
+function Wedding({ shot: current, cheering }: { shot: Shot; cheering: boolean }) {
+  const look = useLife((s) => OUTFITS.find((o) => o.id === s.outfit)?.model ?? "farmer");
+  const partner = spouse();
+  const facing = current === "vows" || current === "ring";
+  const you = usePoser(cheering ? POSES.cheering : POSES.idle);
+  const them = usePoser(cheering ? POSES.waving : POSES.idle);
+  const mayor = usePoser(cheering ? POSES.waving : POSES.speech);
+  const ring = useRef<THREE.Mesh>(null);
+  const guests = useMemo(
+    () => WEDDING_GUESTS.map((who, i) => ({ who, pos: ALTAR.clone().add(v((i % 4 < 2 ? -1 : 1) * (1.3 + (i % 2) * 1.0), 0.02, -4.6 - Math.floor(i / 4) * 1.8)) })),
+    [],
+  );
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (ring.current) {
+      ring.current.visible = current === "ring";
+      ring.current.position.set(ALTAR.x, 1.15 + Math.sin(t * 2) * 0.05, ALTAR.z - 0.05);
+      ring.current.rotation.y = t * 1.4;
+    }
+    runtime.player.copy(ALTAR).add(v(0, 0, -4)); // light + shadows on the chapel steps
+  });
+  return (
+    <>
+      {[0, 1].map((row) =>
+        [-1, 1].map((side) => (
+          <mesh key={`${row}${side}`} geometry={bench()} material={voxelMaterial} position={ALTAR.clone().add(v(side * 1.8, 0, -4.75 - row * 1.8))} castShadow />
+        )),
+      )}
+      {guests.map((g, i) => (
+        <Guest key={i} who={g.who} pos={g.pos} cheering={cheering} />
+      ))}
+      <AnimatedModel key={look} name={look} clip={null} afterAnimate={you.apply} position={ALTAR.clone().add(v(-0.65, 0, 0))} rotation-y={cheering ? Math.PI : facing ? Math.PI / 2 : 0} />
+      <AnimatedModel key={partner.model} name={partner.model} clip={null} afterAnimate={them.apply} position={ALTAR.clone().add(v(0.65, 0, 0))} rotation-y={cheering ? Math.PI : facing ? -Math.PI / 2 : 0} />
+      <AnimatedModel name="quartermaster" clip={null} afterAnimate={mayor.apply} position={ALTAR.clone().add(v(0, 0, 1.3))} rotation-y={Math.PI} />
+      <mesh ref={ring} geometry={weddingRing()} material={voxelMaterial} scale={1.6} visible={false} />
+      <Confetti active={cheering} at={ALTAR} />
+    </>
+  );
+}
+
+/** A wedding guest on the benches, up on their feet to cheer at the end. */
+function Guest({ who, pos, cheering }: { who: AssetName; pos: THREE.Vector3; cheering: boolean }) {
+  const poser = usePoser(cheering ? POSES.cheering : POSES.seated);
+  return <AnimatedModel name={who} clip={null} afterAnimate={poser.apply} position={[pos.x, cheering ? 0 : pos.y, pos.z]} />;
+}
+
 /* --------------------------------------------------------------- camera */
 
 function shot(name: Shot, t: number, pro: ProState, winner?: FarmId): { pos: THREE.Vector3; look: THREE.Vector3 } {
@@ -601,11 +657,21 @@ function shot(name: Shot, t: number, pro: ProState, winner?: FarmId): { pos: THR
     }
     case "finale":
       return { pos: v(18, 16, 46).lerp(v(10, 22, 52), k), look: crowd.clone().add(v(0, 1, 0)) };
+    case "chapel": // down the street to the chapel, drifting in over the guests
+      return { pos: v(-4, 8.5, 33).lerp(v(-8, 5.5, 38), k), look: v(-14, 3, 50) };
+    case "altar": // from the back of the benches, up the aisle
+      return { pos: ALTAR.clone().add(v(0, 3.6, -8.4 + k * 0.8)), look: ALTAR.clone().add(v(0, 1.5, 0.6)) };
+    case "vows": // side on, the couple facing each other
+      return { pos: ALTAR.clone().add(v(3.4, 1.85, -2.2)), look: ALTAR.clone().add(v(0, 1.5, 0.1)) };
+    case "ring": // close on their hands and the ring
+      return { pos: ALTAR.clone().add(v(1.7, 1.75, -2.6)), look: ALTAR.clone().add(v(0, 1.25, 0)) };
+    case "married": // pulling back over the guests as they cheer
+      return { pos: ALTAR.clone().add(v(0, 4.2 + k * 2.4, -9 - k * 3)), look: ALTAR.clone().add(v(0, 1.4, 0.5)) };
   }
 }
 
 /** Shots that cut instead of gliding from the previous one (new location or a hard cut). */
-const CUTS = new Set<Shot>(["sea-wide", "deck-letter", "harbour", "ride-side", "ride-town", "ride-bridge", "reveal", "black"]);
+const CUTS = new Set<Shot>(["sea-wide", "deck-letter", "harbour", "ride-side", "ride-town", "ride-bridge", "reveal", "black", "chapel"]);
 
 /** Runs the current cutscene: beat timing, actors, camera. */
 export function Cutscene() {
@@ -676,5 +742,6 @@ export function Cutscene() {
 
   if (id === "prologue") return <Prologue pro={pro} />;
   if (id === "festival") return <Festival cheering={!!CUTSCENES.festival[beat]?.cheer} />;
+  if (id === "wedding") return <Wedding shot={CUTSCENES.wedding[beat]?.shot ?? "chapel"} cheering={!!CUTSCENES.wedding[beat]?.cheer} />;
   return null;
 }

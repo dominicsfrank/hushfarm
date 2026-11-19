@@ -89,4 +89,28 @@ export const ICONS = {
     rows: [".wwwwww.", "wwkkkkww", "wwwwwkww", "wwwkkwww", "wwwkwwww", ".wwwwww.", "...pp...", "...pp..."],
     palette: { w: "#d6a866", k: "#2b1d14", p: "#6b4423" },
   },
+  scooter: {
+    rows: ["..........kk", "........kkcc", "........k.c.", "..sss...k.c.", ".ccccc..kcc.", "cccccccccccc", "cccccccccc..", ".kk.....kk..", "kwwk...kwwk.", ".kk.....kk.."],
+    palette: { c: "#8fd3c7", s: "#7a4a24", k: "#262626", w: "#d8dee6" },
+  },
+  bike: {
+    rows: ["........bbb.", "..ss.....b..", "...g...gggg.", "...gg.g..g..", ".kk.gg..kkk.", "k..kgg.k.g.k", "k..k...k...k", ".kk.....kkk."],
+    palette: { g: "#2f8f5b", s: "#5a3a1f", k: "#262626", b: "#c8964f" },
+  },
+  ring: {
+    rows: ["....dd....", "...dwwd...", "....dd....", "..YYYYYY..", ".Y......Y.", "Y........Y", "Y........Y", ".Y......Y.", "..YYYYYY.."],
+    palette: { Y: "#ffc928", d: "#9fd8f5", w: "#ffffff" },
+  },
+  heart: {
+    rows: [".rr..rr.", "rwrrrrrr", "rrrrrrrr", "rrrrrrrr", ".rrrrrr.", "..rrrr..", "...rr..."],
+    palette: { r: "#e2445c", w: "#ffd0d8" },
+  },
+  letter: {
+    rows: ["kkkkkkkkkk", "kpPppppPpk", "kppPppPppk", "kpppPPpppk", "kpppprpppk", "kppppppppk", "kkkkkkkkkk"],
+    palette: { k: "#7a5a2a", p: "#f6ecd2", P: "#d9c79e", r: "#c0392b" },
+  },
+  paint: {
+    rows: ["...bbb....", "..bbbbb...", "...www....", "...www....", "kkkkkkkk..", "kccccccck.", "kcccccck..", "kccccccck.", ".kkkkkk..."],
+    palette: { b: "#e57a8a", w: "#d8c3a0", k: "#3a2314", c: "#7fb2e5" },
+  },
 } satisfies Record<string, Sprite>;

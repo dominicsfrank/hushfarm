@@ -4,13 +4,16 @@
  * after `dur` seconds for beats without dialogue.
  */
 import type { AssetName } from "@/three/assets";
+import { SUITORS, useLife } from "./life";
 import { type CutsceneId, DAYS_PER_SEASON, type FestivalResult, PRIZE_LABEL } from "./store";
 
 export type Shot =
   // prologue: at sea, the lake jetty, the cart ride, the farm reveal
   | "sea-wide" | "deck-letter" | "land-ho" | "harbour" | "black" | "ride-side" | "ride-town" | "ride-bridge" | "reveal"
   // festival
-  | "square" | "stage" | "crowd" | "board" | "winner" | "finale";
+  | "square" | "stage" | "crowd" | "board" | "winner" | "finale"
+  // wedding, in front of the chapel
+  | "chapel" | "altar" | "vows" | "ring" | "married";
 
 export interface Beat {
   shot: Shot;
@@ -30,6 +33,15 @@ export const SPEAKERS = {
   mayor: { name: "Mayor Bram", portrait: "quartermaster" as AssetName },
   navigator: { name: "Navigator Ines", portrait: "navigator" as AssetName },
   narrator: { name: "", portrait: null },
+  /** Whoever you're marrying (resolved from the life state when shown). */
+  spouse: { name: "", portrait: null },
+};
+
+/** The suitor you proposed to. */
+export const spouse = () => SUITORS.find((x) => x.id === useLife.getState().spouse) ?? SUITORS[0];
+const VOWS: Record<string, string> = {
+  anna: "I'll keep the milk pails full and your beds watered... and I'll never peek at your fields. Promise.",
+  theo: "Honey on your bread every morning, and I'll guard your secrets like I guard my hives.",
 };
 
 const won = (f: FestivalResult | null) => f?.winner.id === "player";
@@ -89,5 +101,13 @@ export const CUTSCENES: Record<CutsceneId, Beat[]> = {
           : "A new season starts tomorrow. Plant smarter, hide better... and keep your secrets.",
       dur: 7,
     },
+  ],
+  wedding: [
+    { shot: "chapel", speaker: "narrator", title: "A Wedding in Hushfarm", text: "The chapel bells ring out across the valley. Half the town has squeezed onto the benches, and the other half is peeking over the hedges...", fade: "in", dur: 8 },
+    { shot: "altar", speaker: "mayor", text: () => `Friends, neighbours! We're here to join FarmerNeo and ${spouse().name}, the first wedding this valley has seen in years!` },
+    { shot: "vows", speaker: "spouse", text: () => VOWS[spouse().id] ?? "I promise to keep all of your secrets." },
+    { shot: "ring", speaker: "narrator", text: () => `You slide the ring onto ${spouse().name}'s finger. It was paid with a confidential cUSDT transfer: nobody in the valley will ever know what it cost.` },
+    { shot: "married", speaker: "mayor", cheer: true, text: "By the power vested in me by the Hushfarm Council... you're married! Everyone, cheer!" },
+    { shot: "married", speaker: "narrator", cheer: true, title: "Just Married!", text: () => `${spouse().name} moves into your farmhouse. Two farmers, one secret field.`, dur: 7, fade: "out" },
   ],
 };
