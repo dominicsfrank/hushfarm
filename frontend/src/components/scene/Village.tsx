@@ -8,11 +8,11 @@
  * errands and the four AI neighbours walking their daily routine.
  */
 import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { useGame } from "@/game/store";
+import { COWS, useGame } from "@/game/store";
 import {
-  BACK_WINDMILL, BEEKEEPER_HOUSE, BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, KITCHEN_GARDEN, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
+  BACK_WINDMILL, BEEKEEPER_HOUSE, COW_STALLS, BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, KITCHEN_GARDEN, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
   isBlocked, isDirt, LAKE, ORCHARD, PADDOCK, PASTURE, POND, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, TOWN_GATES, TOWN_SQUARE, TOWN_WALL, VEG_GARDEN,
   VIDEOTRON, WHEAT, type WallPiece,
 } from "@/game/world";
@@ -520,11 +520,51 @@ function Stroller({ name, route, seed }: { name: AssetName; route: [number, numb
 
 /* ------------------------------------------------- busy homestead edges */
 
+/**
+ * One of your milk cows: grazes around the paddock, stands still while you walk
+ * over or milk her, and is clickable (or aimable with the crosshair) to start.
+ */
+function MilkCow({ index }: { index: number }) {
+  const g = useRef<THREE.Group>(null);
+  const motion = useRef<Motion>({ speed: 0 });
+  const milked = useGame((s) => s.milkedToday.includes(index));
+  const [x, z] = COW_STALLS[index];
+  const yaw = Math.PI; // facing the hay at the fence
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + index * 1.7;
+    runtime.cows[index] = { x, z, yaw };
+    const gr = g.current;
+    if (!gr) return;
+    // standing at the stall: slow breathing, a little weight shift, now and then a dip of the head to the hay
+    gr.position.set(x, Math.sin(t * 1.6) * 0.012, z);
+    gr.rotation.set(Math.max(0, Math.sin(t * 0.35)) ** 8 * 0.06, yaw + Math.sin(t * 0.21) * 0.035, Math.sin(t * 0.8) * 0.012);
+  });
+  const click = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 6 || useGame.getState().cameraMode !== "iso") return;
+    e.stopPropagation();
+    useGame.getState().goMilk(index);
+  };
+  return (
+    <>
+      <group
+        ref={g}
+        userData={{ cow: index }}
+        onClick={click}
+        onPointerOver={() => (document.body.style.cursor = "pointer")}
+        onPointerOut={() => (document.body.style.cursor = "")}
+      >
+        <AnimatedModel name="cow" motion={motion} />
+        {!milked && <Label text="🥛 Milk me" style="tag" height={0.36} position={[0, 2.25, 0]} />}
+      </group>
+      <Baked name="hay-bale" position={[x, 0, z - 2.1]} rotation-y={Math.PI / 2} scale={0.9} />
+    </>
+  );
+}
+
 /** Livestock paddock, wheat field and kitchen garden around the player's farm, with farmhands at work. */
 function HomesteadLife() {
   const [hx, hz] = FARM_BY_ID.player.center;
   const [px0, pz0, px1, pz1] = PADDOCK;
-  const inner: [number, number, number, number] = [px0 + 1.2, pz0 + 1.2, px1 - 1.2, pz1 - 1.2];
   const [vx0, vz0, vx1, vz1] = VEG_GARDEN;
   const beds = useMemo(() => {
     const out: Placement[] = [];
@@ -534,14 +574,13 @@ function HomesteadLife() {
   const [wx0, wz0, wx1, wz1] = WHEAT;
   return (
     <>
-      <Wanderer name="cow" area={inner} speed={0.6} seed={201} />
-      <Wanderer name="cow" area={inner} speed={0.6} seed={202} />
-      <Wanderer name="pig" area={inner} speed={0.8} seed={203} />
-      <Wanderer name="pig" area={inner} speed={0.8} seed={204} />
-      <Wanderer name="horse" area={inner} speed={1} seed={205} />
-      <Wanderer name="sheep" area={inner} speed={0.6} seed={206} />
-      <Baked name="water-trough" position={[px0 + 2.6, 0, pz1 - 1.6]} />
-      <BakedInstances name="hay-bale" placements={[[px1 - 2, pz0 + 1.8, 0.2], [px1 - 3.4, pz0 + 1.6, -0.3], [px1 - 2.6, pz0 + 2.9, 1.2]]} />
+      {Array.from({ length: COWS }, (_, i) => <MilkCow key={i} index={i} />)}
+      {/* the other animals each graze their own patch of the yard south of the cow row, so they never bump into each other */}
+      <Wanderer name="pig" area={[px0 + 1.4, pz0 + 6, px0 + 3.4, pz1 - 1.4]} speed={0.8} seed={203} />
+      <Wanderer name="pig" area={[px0 + 4.4, pz0 + 6, px0 + 6.2, pz1 - 1.4]} speed={0.8} seed={204} />
+      <Wanderer name="horse" area={[px0 + 7.6, pz0 + 6.4, px0 + 8.6, pz1 - 1.6]} speed={1} seed={205} />
+      <Wanderer name="sheep" area={[px1 - 2.4, pz0 + 6, px1 - 1.3, pz1 - 1.4]} speed={0.6} seed={206} />
+      <Baked name="water-trough" position={[px1 - 1.5, 0, pz0 + 4.2]} rotation-y={Math.PI / 2} />
 
       <BakedInstances name="vegetable-bed" placements={beds} />
       <AnimatedModel name="gardener" position={[vx1 - 0.6, 0, vz0 + 2.2]} rotation-y={-Math.PI / 2} phase={0.4} />
@@ -550,12 +589,11 @@ function HomesteadLife() {
       <Wanderer name="hen" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.7} seed={209} />
 
       <BakedInstances name="wheat_sheaf" placements={[[wx0 + 0.6, wz1 + 0.6, 0.2], [wx0 + 4, wz1 + 0.7, 1], [wx1 - 0.6, wz1 + 0.6, 2.1], [wx1 - 3.4, wz1 + 0.8, 0.7]]} />
-      <BakedInstances name="hay_bale_round" placements={[[px0 + 2, pz0 + 2, 0.4], [px1 - 5, pz1 - 1.6, 1.3]]} />
       <Baked name="sign_pumpkin_patch" position={[hx - 4.2, 0, hz + 11.4]} rotation-y={0.25} />
       <Baked name="wheelbarrow_pumpkins" position={[hx + 4.6, 0, hz + 11.6]} rotation-y={-0.5} />
       <BakedInstances name="corn_stalk_bundle" placements={[[hx - 10.6, hz + 9.6, 0.4], [hx + 10.6, hz + 9.6, 1.1], [hx + 10.6, hz - 11.6, 2.4]]} />
       <BakedInstances name="pumpkin_round" placements={[[hx - 3.2, hz - 3.6, 0.3, 1.5], [hx - 2.4, hz - 3.2, 1.4, 1.3], [hx - 9.6, hz - 4.2, 2, 1.6]]} />
-      <Wanderer name="turkey_wild" area={inner} speed={0.7} seed={211} />
+      <Wanderer name="turkey_wild" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.7} seed={211} />
       <Wanderer name="turkey_poult" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.6} seed={212} />
       <Wanderer name="turkey_poult" area={[vx0, vz1, vx1, vz1 + 2]} speed={0.6} seed={213} />
       <Wanderer name="grandpa" area={[wx0, wz1, wx1, wz1 + 1.5]} speed={0.8} seed={210} pause={[2, 6]} />

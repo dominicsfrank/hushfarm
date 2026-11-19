@@ -13,6 +13,8 @@ export const runtime = {
   night: 0,
   /** Camera heading (radians, like the player's yaw) so the HUD compass can point at the pin. */
   camYaw: Math.PI / 4,
+  /** Where each of your milk cows is right now (x, z, heading), kept up to date by <MilkCow/>. */
+  cows: [] as { x: number; z: number; yaw: number }[],
   /** Set during the prologue cart ride: villagers standing where this returns true step out of view. */
   keepClear: null as ((x: number, z: number) => boolean) | null,
   /** Current guide route to the pinned place (world x, z), maintained by <Guide/>. */

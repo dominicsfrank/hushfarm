@@ -48,8 +48,8 @@ const breathe = (t: number, seed = 0): Partial<Record<Limb, Euler3>> => ({
   torso: [Math.sin(t * 2.1 + seed) * 0.015, 0, 0],
 });
 const seatedLegs: Partial<Record<Limb, Euler3>> = {
-  leg_upper_right: [-Math.PI / 2, 0, 0], leg_upper_left: [-Math.PI / 2, 0, 0],
-  leg_lower_right: [Math.PI / 2, 0, 0], leg_lower_left: [Math.PI / 2, 0, 0],
+  leg_upper_right: [Math.PI / 2, 0, 0], leg_upper_left: [Math.PI / 2, 0, 0],
+  leg_lower_right: [-Math.PI / 2, 0, 0], leg_lower_left: [-Math.PI / 2, 0, 0],
 };
 /** Sitting with the hands resting on the knees. */
 const seated = (t: number, seed = 0): Partial<Record<Limb, Euler3>> => ({
@@ -159,7 +159,7 @@ interface ProState { shipZ: number; cartS: number; t: number; shotT: Partial<Rec
 const SEA = v(0, 0, 700);
 const SHIP_START = SEA.z + 52, SHIP_SPEED = 2.2;
 const DECK = 2.6;
-const FARMER_DECK = v(1.9, DECK, 0.5);
+const FARMER_DECK = v(0.9, DECK, -0.9); // on the deck between the masts, clear of the rail
 const COAST_Z = SEA.z - 45;
 // II. the harbour: a pier off the coast, the ship ties up alongside it (starboard)
 const PIER_X = SEA.x + 6.2, PIER_LEN = 28;
@@ -307,7 +307,8 @@ function SeaSet({ pro, shot }: { pro: MutableRefObject<ProState>; shot: Shot }) 
         <meshBasicMaterial color="#f2fbff" transparent opacity={0.85} />
       </instancedMesh>
       <group ref={ship}>
-        <AnimatedModel name="pirate-ship" afterAnimate={noFlag} lod={false} />
+        {/* the model's bow faces +z; turned round so it sails bow-first towards the coast (-z) */}
+        <AnimatedModel name="pirate-ship" afterAnimate={noFlag} lod={false} rotation-y={Math.PI} />
         <AnimatedModel
           name="farmer"
           clip={null}
@@ -316,7 +317,7 @@ function SeaSet({ pro, shot }: { pro: MutableRefObject<ProState>; shot: Shot }) 
           rotation-y={Math.PI / 2}
           lod={false}
         />
-        <AnimatedModel name="navigator" position={[0.2, DECK + 0.4, -5.6]} rotation-y={Math.PI} lod={false} />
+        <AnimatedModel name="navigator" position={[0.2, DECK, -5.2]} rotation-y={Math.PI} lod={false} />
         <DeckWalker />
         <mesh geometry={barrel()} material={voxelMaterial} position={[-1.7, DECK, -1.6]} castShadow />
         <mesh geometry={barrel()} material={voxelMaterial} position={[-1.1, DECK, -2.3]} castShadow />
@@ -562,7 +563,7 @@ function shot(name: Shot, t: number, pro: ProState, winner?: FarmId): { pos: THR
     }
     case "land-ho": { // from off the bow, past the navigator, to the coast and its lighthouse
       const at = shipPos(pro);
-      return { pos: at.clone().add(v(2.6, DECK + 2.3, -3.1)), look: v(SEA.x - 6, 7, COAST_Z) };
+      return { pos: at.clone().add(v(4.8, DECK + 3, -6.5)), look: v(SEA.x - 6, 7, COAST_Z) }; // off the bow, clear of the sails
     }
     case "harbour": // on the pier behind the mayor, the ship sliding in alongside
       return { pos: v(PIER_X + 3.2, 3.7, DOCK_Z + 8.5), look: v(SEA.x + 3, 2.6, DOCK_Z - 1.5) };

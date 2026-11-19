@@ -8,6 +8,7 @@ import { runtime } from "@/three/shared";
 import { type AssetName, previewUrl } from "@/three/assets";
 import { ICONS, PixelIcon } from "./PixelIcon";
 import { MapModal, Minimap, PinChip } from "./MapView";
+import { MilkingPanel } from "./MilkingPanel";
 import { Logo } from "./StartScreen";
 
 /** Head-and-shoulders crop of the BlockImagine preview render, so portraits match the 3D model. */
@@ -34,6 +35,7 @@ export function Hud() {
       <Crosshair />
       <WhispersBar />
       <ContextPanel />
+      <MilkingPanel />
       <PinChip />
       <Minimap />
       <MapModal />
@@ -198,8 +200,10 @@ function Rucksack() {
   const bag = useGame((s) => s.bag);
   const shipping = useGame((s) => s.shipping);
   const near = useNear();
-  const carried = bag[Crop.Carrot] + bag[Crop.Pumpkin] + bag[Crop.Golden];
-  const binned = shipping[Crop.Carrot] + shipping[Crop.Pumpkin] + shipping[Crop.Golden];
+  const milk = useGame((s) => s.milkBag.length);
+  const milkBinned = useGame((s) => s.milkShipped.length);
+  const carried = bag[Crop.Carrot] + bag[Crop.Pumpkin] + bag[Crop.Golden] + milk;
+  const binned = shipping[Crop.Carrot] + shipping[Crop.Pumpkin] + shipping[Crop.Golden] + milkBinned;
   return (
     <div className="rucksack">
       <div className="rucksack__row">
@@ -214,7 +218,7 @@ function Rucksack() {
       )}
       <div className="rucksack__row">
         <span>🧺 Rucksack</span>
-        <b>🥕{bag[Crop.Carrot]} 🎃{bag[Crop.Pumpkin]} ⭐{bag[Crop.Golden]}</b>
+        <b>🥕{bag[Crop.Carrot]} 🎃{bag[Crop.Pumpkin]} ⭐{bag[Crop.Golden]} 🥛{milk}</b>
       </div>
       {binned > 0 && <div className="rucksack__note">{binned} crop{binned > 1 ? "s" : ""} in the bin · sold overnight</div>}
       <button className="mini-btn mini-btn--wide" disabled={!near.bin || !carried} onClick={() => useGame.getState().shipBag()}>

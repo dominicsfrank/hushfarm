@@ -401,3 +401,17 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .can-meter i { display: block; height: 100%; background: linear-gradient(90deg, #3f8fd2, #8fd3ff); transition: width 0.3s; }
 .rucksack__empty { color: #ff8a7a; }
 .rucksack .rucksack__row + .rucksack__row { margin-top: 4px; }
+
+/* milking mini-game */
+.milking { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); width: min(380px, 80vw); padding: 0 6px 6px; cursor: pointer; user-select: none; }
+.milk-gauge { position: relative; height: 22px; margin: 4px 0 8px; border-radius: 11px; background: var(--wood-900); box-shadow: inset 0 0 0 2px var(--wood-600); overflow: hidden; transition: box-shadow 0.15s; }
+.milk-gauge--good { box-shadow: inset 0 0 0 2px #7cf08a, 0 0 14px rgba(124, 240, 138, 0.7); }
+.milk-gauge--miss { box-shadow: inset 0 0 0 2px #ff6a5a, 0 0 14px rgba(255, 106, 90, 0.7); }
+.milk-gauge__zone { position: absolute; top: 3px; bottom: 3px; border-radius: 8px; background: linear-gradient(180deg, #8fe39a, #3fb35a); transition: left 0.25s ease; }
+.milk-gauge__marker { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; border-radius: 3px; background: #fff8e6; box-shadow: 0 0 6px #fff; }
+.milking__row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+.milk-pail { display: flex; gap: 4px; }
+.milk-pail i { width: 18px; height: 12px; border-radius: 3px; background: var(--wood-800); border: 1px solid var(--wood-500); }
+.milk-pail i.on { background: #fbf8ef; border-color: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.6); }
+.milking__hint { font-size: 11px; color: var(--muted); text-align: center; }
+.milking__hint b { color: var(--gold-300); }

@@ -23,6 +23,7 @@ const PALETTE: Record<ActionKind, string[]> = {
   steal: ["#8a6a42", "#5fb246"],
   ship: ["#ffd23f", "#fff3c4"],
   refill: ["#6bb4ec", "#9fd3f7", "#e8f6ff"],
+  milk: ["#ffffff", "#f6f1e4", "#fffaf0"],
 };
 
 export function ActionFx() {
@@ -59,6 +60,14 @@ export function ActionFx() {
       };
       const r = (s: number) => (Math.random() - 0.5) * s;
       switch (a.kind) {
+        case "milk": { // a squirt from the udder down into the pail
+          const cow = runtime.cows[s.milking?.cow ?? 0];
+          if (!cow) break;
+          const fx = Math.sin(cow.yaw), fz = Math.cos(cow.yaw), sx = Math.cos(cow.yaw), sz = -Math.sin(cow.yaw);
+          const udder = new THREE.Vector3(cow.x - fx * 0.15 + sx * 0.25, 0.72, cow.z - fz * 0.15 + sz * 0.25);
+          for (let i = 0; i < 10; i++) add(udder.clone().add(new THREE.Vector3(r(0.04), 0, r(0.04))), new THREE.Vector3(sx * 0.6 + r(0.15), -1.2, sz * 0.6 + r(0.15)), i * 0.02, 0.35, 0.05);
+          break;
+        }
         case "plant": // three little tosses of seeds
           for (let i = 0; i < 18; i++)
             add(hand.clone().add(new THREE.Vector3(r(0.2), 0, r(0.2))), toBed.clone().multiplyScalar(0.9 + Math.random()).add(new THREE.Vector3(r(1.2), 1 + Math.random(), r(1.2))), 0.15 + Math.floor(i / 6) * 0.25, 0.9, 0.06);

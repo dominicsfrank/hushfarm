@@ -19,6 +19,7 @@ const ACTION_SFX: Record<ActionKind, [Parameters<typeof sfx>[0], number, number]
   steal: [["bush-rustle", 0, 1]],
   ship: [],
   refill: [["splash", 250, 0.7], ["watering", 700, 0.6]],
+  milk: [["splash", 60, 0.35]],
 };
 
 function chooseTrack(): Track {

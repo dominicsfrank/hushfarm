@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { type ActionKind, Crop, type GameState, isRipe, useGame } from "@/game/store";
+import { type ActionKind, Crop, type GameState, isRipe, MILK_SQUEEZES, useGame } from "@/game/store";
 import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
 import { handTool, type ToolKind } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
@@ -78,9 +78,9 @@ function idleTool(s: GameState): ToolKind {
   }
   return "can";
 }
-const ACTION_TOOL: Record<ActionKind, ToolKind> = { plant: "seeds", water: "can", harvest: "sickle", trap: "hammer", steal: "lantern", ship: "basket", refill: "can" };
+const ACTION_TOOL: Record<ActionKind, ToolKind> = { plant: "seeds", water: "can", harvest: "sickle", trap: "hammer", steal: "lantern", ship: "basket", refill: "can", milk: "basket" };
 /** How long each action's animation runs (seconds). */
-const ACTION_TIME: Record<ActionKind, number> = { plant: 1, water: 1.3, harvest: 0.8, trap: 0.9, steal: 0.9, ship: 0.7, refill: 1.6 };
+const ACTION_TIME: Record<ActionKind, number> = { plant: 1, water: 1.3, harvest: 0.8, trap: 0.9, steal: 0.9, ship: 0.7, refill: 1.6, milk: 0.3 };
 
 /** The tool in the farmer's hand. The hand bone's forward is the model's back, hence the half turn. */
 function HeldTool({ kind, inHand = true, visible = true }: { kind: ToolKind; inHand?: boolean; visible?: boolean }) {
@@ -97,7 +97,7 @@ function HeldTool({ kind, inHand = true, visible = true }: { kind: ToolKind; inH
 const TOOL_KINDS: ToolKind[] = ["can", "hammer", "lantern", "basket", "seeds", "sickle"];
 
 /** Every tool is mounted in the hand at once and only the held one is shown: switching never mounts anything. */
-function ToolRack({ held, inHand = true }: { held: ToolKind; inHand?: boolean }) {
+function ToolRack({ held, inHand = true }: { held: ToolKind | null; inHand?: boolean }) {
   return <>{TOOL_KINDS.map((k) => <HeldTool key={k} kind={k} inHand={inHand} visible={k === held} />)}</>;
 }
 const env = (k: number, edge = 0.18) => Math.max(0, Math.min(1, k / edge, (1 - k) / edge)); // ease in, hold, ease out
@@ -109,7 +109,8 @@ export function Player() {
   useEffect(() => {
     if (lastAction) setActing(lastAction.kind);
   }, [lastAction]);
-  const held = acting ? ACTION_TOOL[acting] : idle;
+  const milkingNow = useGame((s) => !!s.milking);
+  const held: ToolKind | null = milkingNow ? null : acting ? ACTION_TOOL[acting] : idle;
   const mode = useGame((s) => s.cameraMode);
   /** The running action; `elapsed` grows by (capped) frame time, so a slow frame never skips the animation. */
   const action = useRef<{ kind: ActionKind; elapsed: number; pos: [number, number] } | null>(null);
@@ -126,6 +127,8 @@ export function Player() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const marker = useRef<THREE.Mesh>(null);
+  const milkProps = useRef<THREE.Group>(null);
+  const milkWalk = useRef(0);
   // Always mounted, only its intensity changes: adding/removing a light makes three.js recompile every shader.
   const handLight = useRef<THREE.PointLight>(null);
 
@@ -150,11 +153,16 @@ export function Player() {
           useGame.getState().clickPlot(plot.farm, plot.index, [plot.x, plot.z]);
           return;
         }
-        for (let o: THREE.Object3D | null = hit.object; o; o = o.parent)
+        for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
           if (o.userData.well) {
             useGame.getState().goRefill();
             return;
           }
+          if (typeof o.userData.cow === "number") {
+            useGame.getState().goMilk(o.userData.cow);
+            return;
+          }
+        }
         if (hit.object.userData.ground) return;
       }
     };
@@ -270,7 +278,49 @@ export function Player() {
   /** Rest pose of every bone we bend, captured when an action starts and put back when it ends. */
   const rest = useRef<Map<THREE.Object3D, THREE.Euler> | null>(null);
   /** Per-tool arm poses, added on top of the rest pose. */
+  const milkRest = useRef<Map<THREE.Object3D, THREE.Euler> | null>(null);
+  /** Sitting on the milking stool, both hands at the udder; each squeeze pulls one hand down. */
+  const milkingPose = (model: THREE.Object3D) => {
+    const st = useGame.getState();
+    const names = ["leg_upper_right_bone", "leg_upper_left_bone", "leg_lower_right_bone", "leg_lower_left_bone", "arm_upper_right_bone", "arm_upper_left_bone", "arm_lower_right_bone", "arm_lower_left_bone", "head_bone"];
+    if (!st.milking) {
+      if (milkRest.current) {
+        milkRest.current.forEach((e, b) => b.rotation.copy(e));
+        milkRest.current = null;
+      }
+      return false;
+    }
+    if (!milkRest.current) {
+      milkRest.current = new Map();
+      for (const n of names) {
+        const b = model.getObjectByName(n);
+        if (b) milkRest.current.set(b, b.rotation.clone());
+      }
+    }
+    const since = (Date.now() - (st.lastAction?.kind === "milk" ? st.lastAction.at : 0)) / 1000;
+    const pull = since < 0.35 ? Math.sin((since / 0.35) * Math.PI) : 0; // a squeeze-and-release on every try
+    const right = (st.milking.squeezes + st.milking.misses) % 2 === 1; // the hands take turns
+    const t = performance.now() / 1000;
+    const knead = Math.sin(t * 5) * 0.05; // hands never quite still at the udder
+    const set = (n: string, x: number) => {
+      const b = model.getObjectByName(n);
+      const r = b && milkRest.current!.get(b);
+      if (b && r) b.rotation.set(r.x + x, r.y, r.z);
+    };
+    // thighs forward (positive x, like the arms), shins back down to the ground
+    set("leg_upper_right_bone", Math.PI / 2);
+    set("leg_upper_left_bone", Math.PI / 2);
+    set("leg_lower_right_bone", -Math.PI / 2);
+    set("leg_lower_left_bone", -Math.PI / 2);
+    set("arm_upper_right_bone", 1.05 + knead - (right ? pull * 0.4 : 0));
+    set("arm_upper_left_bone", 1.05 - knead - (!right ? pull * 0.4 : 0));
+    set("arm_lower_right_bone", 0.35 + (right ? pull * 0.25 : 0));
+    set("arm_lower_left_bone", 0.35 + (!right ? pull * 0.25 : 0));
+    set("head_bone", 0.38 + Math.sin(t * 0.7) * 0.03);
+    return true;
+  };
   const afterAnimate = (model: THREE.Object3D) => {
+    if (milkingPose(model)) return;
     const k = progress();
     const a = action.current;
     const arm = model.getObjectByName("arm_upper_right_bone");
@@ -340,6 +390,51 @@ export function Player() {
       s.consumeTeleport();
     }
 
+    // walking over to a cow: aim for her side, start milking on arrival (or after a few seconds if fences are in the way)
+    const cowAt = (i: number) => runtime.cows[i];
+    if (s.pendingMilk !== null && !s.milking) {
+      const c = cowAt(s.pendingMilk);
+      if (c) {
+        const side: [number, number] = [c.x + Math.cos(c.yaw) * 1.15, c.z - Math.sin(c.yaw) * 1.15];
+        if (!s.moveTarget || Math.hypot(s.moveTarget[0] - side[0], s.moveTarget[1] - side[1]) > 0.3) useGame.setState({ moveTarget: side });
+        milkWalk.current += dt;
+        if (Math.hypot(pos.x - side[0], pos.z - side[1]) < 0.6 || milkWalk.current > 5) {
+          milkWalk.current = 0;
+          s.startMilking(s.pendingMilk);
+        }
+      }
+    } else milkWalk.current = 0;
+    if (s.milking) {
+      // seated at the cow's side, facing her flank
+      const c = cowAt(s.milking.cow);
+      if (c) {
+        pos.set(c.x + Math.cos(c.yaw) * 1.05 - Math.sin(c.yaw) * 0.2, 0, c.z - Math.sin(c.yaw) * 1.05 - Math.cos(c.yaw) * 0.2);
+        heading.current = c.yaw - Math.PI / 2;
+        g.position.set(pos.x, -0.12, pos.z);
+        g.rotation.y = heading.current;
+        g.visible = true;
+        motion.current.speed = 0;
+        if (keys.current.has("escape")) s.stopMilking();
+        // the milking shot: low, over the farmer's shoulder, onto the udder and the pail
+        const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+        const camK = 1 - Math.exp(-dt * 4);
+        tmp.desired.set(c.x + rx * 2.6 - fx * 4.2, 2.3, c.z + rz * 2.6 - fz * 4.2); // from behind the cow: the farmer in profile, the udder and pail between them
+        tmp.look.set(c.x + rx * 0.45 - fx * 0.15, 0.6, c.z + rz * 0.45 - fz * 0.15);
+        camera.position.lerp(tmp.desired, camK);
+        lookAt.current.lerp(tmp.look, camK);
+        camera.lookAt(lookAt.current);
+        if (milkProps.current) {
+          milkProps.current.visible = true;
+          milkProps.current.position.set(pos.x, 0, pos.z);
+          milkProps.current.rotation.y = heading.current;
+          const milkTop = milkProps.current.getObjectByName("milk-level");
+          if (milkTop) milkTop.position.y = 0.06 + (s.milking.squeezes / MILK_SQUEEZES) * 0.34;
+        }
+        return;
+      }
+    }
+    if (milkProps.current) milkProps.current.visible = false;
+
     // camera-relative input
     const k = keys.current;
     const ix = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
@@ -351,7 +446,7 @@ export function Player() {
     const dir = tmp.dir.set(0, 0, 0);
     if (ix || iz) {
       dir.set(ix, 0, iz).normalize().applyAxisAngle(UP, camYaw);
-      if (s.moveTarget) useGame.setState({ moveTarget: null, pendingAction: null });
+      if (s.moveTarget) useGame.setState({ moveTarget: null, pendingAction: null, pendingMilk: null });
     } else if (s.moveTarget) {
       dir.set(s.moveTarget[0] - pos.x, 0, s.moveTarget[1] - pos.z);
       const dist = dir.length();
@@ -478,6 +573,34 @@ export function Player() {
       <group ref={viewModel} visible={false}>
         <group scale={1.3}>
           <ToolRack held={held} inHand={false} />
+        </group>
+      </group>
+      <group ref={milkProps} visible={false}>
+        {/* three-legged milking stool under the farmer */}
+        <mesh position={[0, 0.62, -0.15]} castShadow>
+          <cylinderGeometry args={[0.28, 0.28, 0.08, 8]} />
+          <meshLambertMaterial color="#8b5a2b" />
+        </mesh>
+        {[0, 2.1, 4.2].map((a) => (
+          <mesh key={a} position={[Math.sin(a) * 0.17, 0.3, -0.15 + Math.cos(a) * 0.17]} castShadow>
+            <boxGeometry args={[0.06, 0.6, 0.06]} />
+            <meshLambertMaterial color="#5a3a1f" />
+          </mesh>
+        ))}
+        {/* the pail, under the udder, filling up with every good squeeze */}
+        <group position={[0, 0, 0.62]}>
+          <mesh position={[0, 0.22, 0]} castShadow>
+            <cylinderGeometry args={[0.24, 0.2, 0.44, 10, 1, true]} />
+            <meshLambertMaterial color="#9aa3ad" side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.01, 0]}>
+            <cylinderGeometry args={[0.2, 0.2, 0.02, 10]} />
+            <meshLambertMaterial color="#7c848d" />
+          </mesh>
+          <mesh name="milk-level" position={[0, 0.06, 0]}>
+            <cylinderGeometry args={[0.215, 0.215, 0.02, 10]} />
+            <meshLambertMaterial color="#fbf8ef" />
+          </mesh>
         </group>
       </group>
       <pointLight ref={handLight} color="#ffb04a" intensity={0} distance={7} decay={1.6} />

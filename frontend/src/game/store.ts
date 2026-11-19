@@ -80,7 +80,19 @@ export interface Whisper {
 }
 
 /** What the farmer just did (drives the tool animation, particles and sound). */
-export type ActionKind = "plant" | "water" | "harvest" | "trap" | "steal" | "ship" | "refill";
+export type ActionKind = "plant" | "water" | "harvest" | "trap" | "steal" | "ship" | "refill" | "milk";
+
+/** Milking: hit the green zone this many times to fill the pail; this many misses and the cow walks off. */
+export const MILK_SQUEEZES = 5;
+export const MILK_MAX_MISSES = 3;
+/** Price of a bottle by how cleanly it was milked (misses: 0, 1, 2). */
+export const MILK_GRADES = [
+  { name: "Golden Milk", price: 180 },
+  { name: "Fresh Milk", price: 130 },
+  { name: "Milk", price: 90 },
+] as const;
+export const COWS = 3;
+export interface Milking { cow: number; squeezes: number; misses: number; at: number }
 /** How many beds a full watering can waters. */
 export const CAN_SIZE = 8;
 export interface LastAction { kind: ActionKind; at: number; pos: [number, number] }
@@ -144,6 +156,18 @@ export interface GameState {
   lastAction: LastAction | null;
   /** Click on a plot = walk there, then run the tool action on arrival. */
   pendingAction: PendingAction | null;
+  /** Bottles of milk in the rucksack / in the shipping bin (each is its sale price). */
+  milkBag: number[];
+  milkShipped: number[];
+  /** Cows already milked today (one bottle per cow per day). */
+  milkedToday: number[];
+  /** The cow the farmer is walking over to milk. */
+  pendingMilk: number | null;
+  milking: Milking | null;
+  goMilk: (cow: number) => void;
+  startMilking: (cow: number) => void;
+  squeeze: (good: boolean) => void;
+  stopMilking: () => void;
   /** Water left in the can (0..CAN_SIZE). */
   water: number;
   /** Walking to the well to fill the can. */
@@ -253,6 +277,38 @@ export const useGame = create<GameState>((set, get) => ({
   pendingAction: null,
   water: CAN_SIZE,
   pendingRefill: false,
+  milkBag: [],
+  milkShipped: [],
+  milkedToday: [],
+  pendingMilk: null,
+  milking: null,
+  goMilk: (cow) => {
+    const s = get();
+    if (s.milking) return;
+    if (s.phase === "NIGHT") return s.whisper("The cows are asleep. Milk them in the daytime.", "system");
+    if (s.milkedToday.includes(cow)) return s.whisper("You already milked this cow today. Come back tomorrow!", "system");
+    set({ pendingMilk: cow, pendingAction: null, pendingRefill: false });
+  },
+  startMilking: (cow) => set({ pendingMilk: null, moveTarget: null, milking: { cow, squeezes: 0, misses: 0, at: Date.now() } }),
+  squeeze: (good) => {
+    const s = get();
+    const m = s.milking;
+    if (!m) return;
+    const next = { ...m, squeezes: m.squeezes + (good ? 1 : 0), misses: m.misses + (good ? 0 : 1) };
+    set({ milking: next, lastAction: { kind: "milk", at: Date.now(), pos: [0, 0] } });
+    sfx(good ? "pickup-item" : "ui-error", { volume: good ? 0.7 : 0.6 });
+    if (next.squeezes >= MILK_SQUEEZES) {
+      const grade = MILK_GRADES[Math.min(next.misses, MILK_GRADES.length - 1)];
+      set({ milking: null, milkBag: [...s.milkBag, grade.price], milkedToday: [...s.milkedToday, m.cow] });
+      sfx("jingle-quest-complete", { jitter: 0 });
+      s.whisper(`You got a bottle of **${grade.name}** (${grade.price}G)! Ship it in the bin to sell it.`, "system");
+    } else if (next.misses >= MILK_MAX_MISSES) {
+      set({ milking: null, milkedToday: [...s.milkedToday, m.cow] });
+      sfx("jingle-fail", { jitter: 0 });
+      s.whisper("The cow got fed up and wandered off. Be gentler tomorrow!", "alert");
+    }
+  },
+  stopMilking: () => set({ milking: null, pendingMilk: null }),
   goRefill: () => set({ pendingRefill: true, pendingAction: null, moveTarget: [HOME_WELL[0] + 1.6, HOME_WELL[1]] }),
   refillCan: () => {
     set({ pendingRefill: false, water: CAN_SIZE, lastAction: { kind: "refill", at: Date.now(), pos: HOME_WELL } });
@@ -333,11 +389,13 @@ export const useGame = create<GameState>((set, get) => ({
   },
   shipBag: () => {
     const s = get();
-    const n = s.bag[Crop.Carrot] + s.bag[Crop.Pumpkin] + s.bag[Crop.Golden];
+    const n = s.bag[Crop.Carrot] + s.bag[Crop.Pumpkin] + s.bag[Crop.Golden] + s.milkBag.length;
     if (!n) return s.whisper("Your rucksack is empty. Harvest something first!", "system");
     set({
       shipping: counts(s.shipping[Crop.Carrot] + s.bag[Crop.Carrot], s.shipping[Crop.Pumpkin] + s.bag[Crop.Pumpkin], s.shipping[Crop.Golden] + s.bag[Crop.Golden]),
       bag: counts(),
+      milkShipped: [...s.milkShipped, ...s.milkBag],
+      milkBag: [],
       lastAction: { kind: "ship", at: Date.now(), pos: SHIPPING_BIN },
     });
     sfx("sell-coins");
@@ -345,7 +403,7 @@ export const useGame = create<GameState>((set, get) => ({
   },
 
   setHovered: (hovered) => set({ hovered }),
-  clickPlot: (farm, index, position) => set({ pendingAction: { farm, index }, pendingRefill: false, moveTarget: position }),
+  clickPlot: (farm, index, position) => set({ pendingAction: { farm, index }, pendingRefill: false, pendingMilk: null, moveTarget: position }),
 
   performAction: ({ farm, index }) => {
     const s = get();
@@ -355,7 +413,7 @@ export const useGame = create<GameState>((set, get) => ({
     if (farm !== "player" && s.tool === "steal" && s.phase === "NIGHT") return mockRaid(farm, index);
   },
 
-  moveTo: (moveTarget) => set({ moveTarget, pendingAction: null, pendingRefill: false }),
+  moveTo: (moveTarget) => set({ moveTarget, pendingAction: null, pendingRefill: false, pendingMilk: null }),
   teleport: (p) => set({ teleportTo: p, moveTarget: null, pendingAction: null }),
   consumeTeleport: () => set({ teleportTo: null }),
   whisper: (text, kind = "system") => set((s) => ({ whispers: [mkWhisper(text, kind), ...s.whispers].slice(0, 30) })),
@@ -475,7 +533,9 @@ function overnight() {
   const price = { [Crop.Carrot]: s.prices.carrot, [Crop.Pumpkin]: s.prices.pumpkin, [Crop.Golden]: 600 } as Record<Crop, number>;
 
   // the shipping bin is emptied at dawn
-  const sold = s.shipping[Crop.Carrot] * price[Crop.Carrot] + s.shipping[Crop.Pumpkin] * price[Crop.Pumpkin] + s.shipping[Crop.Golden] * price[Crop.Golden];
+  const sold =
+    s.shipping[Crop.Carrot] * price[Crop.Carrot] + s.shipping[Crop.Pumpkin] * price[Crop.Pumpkin] + s.shipping[Crop.Golden] * price[Crop.Golden] +
+    s.milkShipped.reduce((a, b) => a + b, 0);
   if (sold) lines.push(`The shipping bin sold for **${sold}G**.`);
 
   // watered beds grow one stage
@@ -536,6 +596,10 @@ function overnight() {
     moveTarget: null,
     pendingAction: null,
     pendingRefill: false,
+    milkShipped: [],
+    milkedToday: [],
+    milking: null,
+    pendingMilk: null,
     teleportTo: [0, -48], // wake up in front of your house
     tool: "farm",
   });
@@ -558,7 +622,7 @@ function festivalResult(): FestivalResult {
   const s = useGame.getState();
   const value = (c: Counts) => c[Crop.Carrot] * s.prices.carrot + c[Crop.Pumpkin] * s.prices.pumpkin + c[Crop.Golden] * 600;
   const standings: Standing[] = [
-    { id: "player" as FarmId, name: "FarmerNeo", gold: s.gold + value(s.bag) + value(s.shipping) },
+    { id: "player" as FarmId, name: "FarmerNeo", gold: s.gold + value(s.bag) + value(s.shipping) + [...s.milkBag, ...s.milkShipped].reduce((a, b) => a + b, 0) },
     ...neighbours.map((n) => ({ id: n.id, name: n.owner, gold: s.neighbourGold[n.id] })),
   ].sort((a, b) => b.gold - a.gold);
   const golden = neighbours[Math.floor(Math.random() * neighbours.length)];
