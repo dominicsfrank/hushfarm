@@ -103,7 +103,7 @@ function CusdtBalance() {
   const [shown, setShown] = useState(false);
   return (
     <button className="wallet__net wallet__cusdt" onClick={() => setShown((v) => !v)} title="Confidential token: click to decrypt">
-      {shown ? `${cusdt} cUSDT` : "🔒 ••• cUSDT"} · Sepolia
+      {shown ? `${cusdt.toLocaleString("en-US")} cUSDT` : "🔒 ••• cUSDT"} · Sepolia
     </button>
   );
 }

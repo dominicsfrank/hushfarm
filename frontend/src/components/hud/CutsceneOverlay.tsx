@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CUTSCENES, SPEAKERS } from "@/game/cutscenes";
 import { sfxLoop } from "@/game/audio";
-import { PRIZE_CUSDT, useGame } from "@/game/store";
+import { PRIZE_LABEL, useGame } from "@/game/store";
 import { previewUrl } from "@/three/assets";
 
 const CPS = 55; // typewriter characters per second
@@ -90,7 +90,7 @@ export function CutsceneOverlay() {
               <b>{s.gold}G</b>
             </div>
           ))}
-          <div className="board__prize">🏆 Golden Trophy + {PRIZE_CUSDT} cUSDT</div>
+          <div className="board__prize">🏆 Golden Trophy + {PRIZE_LABEL} cUSDT</div>
         </div>
       )}
       {text && (

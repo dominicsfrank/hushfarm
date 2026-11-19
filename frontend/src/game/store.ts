@@ -36,7 +36,9 @@ export const NIGHT_AT = 20 * 60;
 export const MIDNIGHT = 24 * 60;
 export const DAYS_PER_SEASON = 7;
 /** The festival champion's prize, paid in cUSDT (a confidential ERC-7984 token: balances stay encrypted). */
-export const PRIZE_CUSDT = 100;
+export const PRIZE_CUSDT = 10_000;
+/** The prize as shown in dialogue and on boards, e.g. "10,000". */
+export const PRIZE_LABEL = PRIZE_CUSDT.toLocaleString("en-US");
 
 export const phaseAt = (minute: number): Phase => (minute < 8 * 60 ? "MORNING" : minute < DUSK_AT ? "DAY" : minute < NIGHT_AT ? "DUSK" : "NIGHT");
 export const formatClock = (minute: number) => `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(Math.floor(minute % 60)).padStart(2, "0")}`;
@@ -649,7 +651,7 @@ function newSeason() {
       season: s.season + 1,
       day: 1,
       lines: [
-        ...(s.festival?.winner.id === "player" ? [`**${PRIZE_CUSDT} cUSDT** prize money arrived in your wallet as a confidential transfer.`] : []),
+        ...(s.festival?.winner.id === "player" ? [`**${PRIZE_LABEL} cUSDT** prize money arrived in your wallet as a confidential transfer.`] : []),
         "A brand-new season! Fields are cleared and the Golden Seed is back in your bag.",
         "A quarter of last season's earnings was kept as savings.",
       ],

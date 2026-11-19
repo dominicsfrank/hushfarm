@@ -4,7 +4,7 @@
  * after `dur` seconds for beats without dialogue.
  */
 import type { AssetName } from "@/three/assets";
-import { type CutsceneId, DAYS_PER_SEASON, type FestivalResult, PRIZE_CUSDT } from "./store";
+import { type CutsceneId, DAYS_PER_SEASON, type FestivalResult, PRIZE_LABEL } from "./store";
 
 export type Shot =
   // prologue: at sea, the lake jetty, the cart ride, the farm reveal
@@ -61,7 +61,7 @@ export const CUTSCENES: Record<CutsceneId, Beat[]> = {
     { shot: "ride-town", speaker: "mayor", text: "Folks here are friendly... but every farmer keeps their fields secret. Each seed you plant is encrypted with Zama's FHE — not even the town can peek." },
     { shot: "ride-bridge", speaker: "mayor", text: "Your farm is just over the river. Oma Hilde lives right behind you, Farmer Max out east, Lena by the lake and old Gottlieb at the mill." },
     { shot: "reveal", speaker: "mayor", title: "Your Homestead", text: "Here we are! Plant and water by day, drop your harvest in the shipping bin, hide a few traps before dark. And at night... well. Some neighbours get curious." },
-    { shot: "reveal", speaker: "mayor", text: `In ${DAYS_PER_SEASON} days we all meet in the square and decrypt everything. The best farmer takes home the Golden Trophy and ${PRIZE_CUSDT} cUSDT. Good luck, farmer!` },
+    { shot: "reveal", speaker: "mayor", text: `In ${DAYS_PER_SEASON} days we all meet in the square and decrypt everything. The best farmer takes home the Golden Trophy and ${PRIZE_LABEL} cUSDT. Good luck, farmer!` },
     { shot: "reveal", dur: 1.6, fade: "out" },
   ],
   festival: [
@@ -75,8 +75,8 @@ export const CUTSCENES: Record<CutsceneId, Beat[]> = {
       cheer: true,
       text: (f) =>
         won(f)
-          ? `The Golden Trophy and ${PRIZE_CUSDT} cUSDT go to... FarmerNeo! Three cheers for our newest champion!`
-          : `The Golden Trophy and ${PRIZE_CUSDT} cUSDT go to... ${f?.winner.name}! Better luck next season, FarmerNeo.`,
+          ? `The Golden Trophy and ${PRIZE_LABEL} cUSDT go to... FarmerNeo! Three cheers for our newest champion!`
+          : `The Golden Trophy and ${PRIZE_LABEL} cUSDT go to... ${f?.winner.name}! Better luck next season, FarmerNeo.`,
     },
     {
       shot: "finale",
@@ -85,7 +85,7 @@ export const CUTSCENES: Record<CutsceneId, Beat[]> = {
       title: (f) => (won(f) ? "Champion of Hushfarm!" : "Season complete"),
       text: (f) =>
         won(f)
-          ? `You won the season! ${PRIZE_CUSDT} cUSDT is on its way to your wallet — a confidential transfer only you can read.`
+          ? `You won the season! ${PRIZE_LABEL} cUSDT is on its way to your wallet — a confidential transfer only you can read.`
           : "A new season starts tomorrow. Plant smarter, hide better... and keep your secrets.",
       dur: 7,
     },
