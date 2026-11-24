@@ -7,3 +7,10 @@ out/
 *.log
 # Third-party packs whose licence forbids redistribution stay local only
 frontend/public/models/_local/
+# hardhat
+contracts/artifacts/
+contracts/cache/
+contracts/types/
+contracts/fhevmTemp/
+contracts/coverage/
+contracts/coverage.json
