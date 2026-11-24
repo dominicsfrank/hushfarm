@@ -8,17 +8,25 @@ Every plot's crop, every hidden trap and every night raid target is an encrypted
 
 | Part | State |
 |---|---|
-| 3D village + HUD (Next.js + React Three Fiber) | 🟢 playable UI prototype with a mocked chain |
-| FHEVM contracts (`HushfarmGame.sol`, …) | ⏳ next |
-| Relayer SDK integration (encrypt / user-decrypt) | ⏳ |
-| Sepolia deploy, docs, pitch video | ⏳ |
+| 3D village + HUD (Next.js + React Three Fiber) | 🟢 playable, practice mode needs no wallet |
+| FHEVM contract (`contracts/HushfarmGame.sol`) | 🟢 17 tests on the FHEVM mock |
+| Relayer SDK integration (encrypt, user-decrypt, public-decrypt) | 🟢 "Play onchain" with a burner wallet |
+| Sepolia deploy, end-to-end run, pitch video | ⏳ waiting for the deployer wallet to be funded |
+
+## Play modes
+
+- **Start Game** plays offline: the same rules, simulated in the browser. No wallet, no transaction.
+- **Play onchain** (Sepolia): a wallet is made in your browser and topped up with test ETH by the server's
+  sponsor (`SPONSOR_KEY` in `frontend/.env.local`), so you need no extension and no faucet. Every secret move is
+  encrypted in the browser and sent to `HushfarmGame`; answers are decrypted for you alone through the Zama relayer.
+  The panel on the right lists each transaction with its Etherscan link.
 
 ## Run the frontend
 
 ```bash
 cd frontend
 pnpm install
-pnpm dev        # http://localhost:3000
+pnpm dev        # http://localhost:3000 (copies the Zama relayer SDK into public/ first)
 ```
 
 Controls: **WASD** to move · **Shift** to run · **click** a bed to walk there and act · **Q/E** or right-drag to rotate (3rd-person) · **scroll** to zoom. The ⏭ button in the phase banner skips to the next phase for demos.

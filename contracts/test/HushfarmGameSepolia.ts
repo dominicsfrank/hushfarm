@@ -1,0 +1,82 @@
+import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
+import { ethers, fhevm, deployments } from "hardhat";
+import { expect } from "chai";
+import { FhevmType } from "@fhevm/hardhat-plugin";
+import { HushfarmGame } from "../types";
+
+// One full season against the deployed contract on Sepolia: real input proofs, user decryption through the
+// relayer, public decryption by the KMS and finalize() checking its signatures.
+//   npx hardhat test --network sepolia test/HushfarmGameSepolia.ts
+describe("HushfarmGame on Sepolia", function () {
+  let player: HardhatEthersSigner;
+  let game: HushfarmGame;
+  let addr: string;
+
+  before(async function () {
+    if (fhevm.isMock) {
+      console.warn("This test suite runs on Sepolia only");
+      this.skip();
+    }
+    [player] = await ethers.getSigners();
+    addr = (await deployments.get("HushfarmGame")).address;
+    game = (await ethers.getContractAt("HushfarmGame", addr)) as unknown as HushfarmGame;
+  });
+
+  const log = (msg: string) => console.log(`      ${new Date().toISOString().slice(11, 19)} ${msg}`);
+  const send = async (label: string, tx: Promise<{ hash: string; wait(): Promise<unknown> }>) => {
+    const t = await tx;
+    await t.wait();
+    log(`${label} ${t.hash}`);
+  };
+  // the ACL grant and the ciphertext reach the relayer a few blocks after the transaction; retry until they do
+  async function retry<T>(label: string, fn: () => Promise<T>): Promise<T> {
+    for (let i = 0; ; i++) {
+      try {
+        return await fn();
+      } catch (e) {
+        if (i >= 30) throw e;
+        if (i === 0) log(`${label}: waiting for the relayer…`);
+        await new Promise((r) => setTimeout(r, 6000));
+      }
+    }
+  }
+  const enc8 = (v: number) => fhevm.createEncryptedInput(addr, player.address).add8(v).encrypt();
+
+  it("plays a season from the first seed to a verified festival", async function () {
+    this.timeout(25 * 60_000);
+
+    // finish whatever an earlier run left open, then start fresh
+    if (Number(await game.phaseOf(player.address)) === 1) for (let d = 0; d < 7 && Number(await game.phaseOf(player.address)) === 1; d++) await send("endDay (cleanup)", game.endDay());
+    if (Number(await game.phaseOf(player.address)) === 2) {
+      const res = await retry("festival decrypt", async () => fhevm.publicDecrypt([...(await game.seasonHandles(player.address))]));
+      await send("finalize (cleanup)", game.finalize(player.address, res.abiEncodedClearValues, res.decryptionProof));
+    }
+    await send("startSeason", game.startSeason());
+
+    const crop = await enc8(2);
+    await send("plant(0, encPumpkin)", game.plant(0, crop.handles[0], crop.inputProof));
+    const dog = await enc8(2);
+    await send("hideTrap(0, encDog)", game.hideTrap(0, dog.handles[0], dog.inputProof));
+    const mine = await retry("crop", async () => fhevm.userDecryptEuint(FhevmType.euint8, await game.cropHandle(player.address, 0), addr, player));
+    log(`bed A1 holds crop ${mine} (decrypted for the player only)`);
+    expect(Number(mine)).to.eq(2);
+
+    await send("raid(hilde, 5)", game.raid(0, 5));
+    const code = await retry("raid", async () => fhevm.userDecryptEuint(FhevmType.euint8, await game.raidResult(player.address, 0), addr, player));
+    log(`raid outcome code ${code} (0 empty · 1-3 stolen · 4 caught · 5 scared · 6 decoy)`);
+
+    for (let d = 0; d < 4; d++) await send(`endDay ${d + 1}`, game.endDay());
+    await send("harvest(0)", game.harvest(0));
+    const value = await retry("harvest", async () => fhevm.userDecryptEuint(FhevmType.euint64, await game.harvestValue(player.address, 0), addr, player));
+    log(`harvest paid ${value} into the encrypted purse`);
+    expect(Number(value)).to.eq(140);
+
+    for (let d = 0; d < 3; d++) await send(`endDay ${d + 5}`, game.endDay());
+    expect(Number(await game.phaseOf(player.address))).to.eq(2);
+    const res = await retry("festival decrypt", async () => fhevm.publicDecrypt([...(await game.seasonHandles(player.address))]));
+    await send("finalize", game.finalize(player.address, res.abiEncodedClearValues, res.decryptionProof));
+    const [season, earnings] = await game.finalResult(player.address);
+    log(`season ${season} verified onchain: earned ${earnings}`);
+    expect(Number(earnings)).to.be.greaterThanOrEqual(140);
+  });
+});

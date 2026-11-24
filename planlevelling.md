@@ -191,12 +191,15 @@ Semua dihubungkan dari frontend lewat **Relayer SDK**, lalu di-deploy ke **Sepol
 | Karyawan (Lv4): maks. 3, ditugaskan per ladang | ✅ Sudah |
 | Lelang tanah tertutup (hari 6) dan kontrak co-op (Lv5) | ✅ Sudah |
 | Musim Cepat untuk juri (menu utama) | ✅ Sudah |
-| Kandang 3 → 5 sapi dan ayam (telur) | ⬜ Belum |
-| Upgrade rumah (gudang, tas, dapur) | ⬜ Belum |
-| Pembeli tengah malam level 2 (pedagang kota, harga +15%) | ⬜ Belum |
-| Pita festival (prestise) di papan desa, papan target fisik di alun-alun | ⬜ Belum |
-| Kontrak FHEVM dan Relayer SDK | ⬜ Belum |
-| Deploy Sepolia, dokumentasi, video demo | ⬜ Belum |
+| Kandang 3 → 5 sapi dan ayam (telur) | ✅ Sudah (branch `feat/onchain-integration`) |
+| Upgrade rumah: dapur (keran di teras, susu dan telur +30%) | ✅ Sudah |
+| Pembeli tengah malam level 2 (pedagang kota, harga +15%) | ✅ Sudah |
+| Traktor bajak 2 baris (Double Plough) | ✅ Sudah |
+| Pita festival dan papan desa di alun-alun (target + pita) | ✅ Sudah |
+| Kontrak FHEVM `HushfarmGame.sol` (17 tes mock) | ✅ Sudah |
+| Relayer SDK, burner wallet, sponsor `/api/fund`, mode practice tanpa wallet | ✅ Sudah |
+| Deploy Sepolia dan tes end-to-end | ⏳ Menunggu wallet deploy `0x8742135D2D14190fE1801FD2245c1b9A60a824b8` diisi ETH Sepolia |
+| Video demo | ⬜ Belum |
 
 ## 13. Catatan implementasi (24 November 2026)
 
