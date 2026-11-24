@@ -449,3 +449,40 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .family__letters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
 .family__letters li { display: flex; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 11.5px; color: #3a2314; background: #f6ecd2; border: 2px solid #7a5a2a; }
 .family__letters b { display: block; font-size: 11px; color: #7a3a1a; }
+
+/* ------------------------------------------------------- levels + office */
+.status__row--level { gap: 6px; margin-top: 4px; }
+.mini-btn--office { width: auto; padding: 0 7px; font-family: var(--font-display); font-size: 11.5px; color: var(--gold-300); white-space: nowrap; }
+.level-chip { flex: 1; display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.level-chip b { font-family: var(--font-display); font-size: 12.5px; color: var(--gold-300); }
+.level-chip span { font-weight: 800; color: var(--cream); }
+.level-chip--compact { grid-template-columns: auto 1fr; }
+.level-chip__bar { display: block; height: 7px; min-width: 40px; border-radius: 3px; background: var(--wood-900); border: 1px solid var(--wood-500); overflow: hidden; }
+.level-chip__bar > i { display: block; height: 100%; background: linear-gradient(180deg, #9ad66b, #4f9d3a); transition: width 0.4s ease; }
+.price--boost { border: 1px solid #7cc35a; background: linear-gradient(180deg, rgba(124, 195, 90, 0.25), rgba(63, 138, 50, 0.15)); }
+.office .life__head .level-chip { flex: 0 1 260px; }
+.office__list { display: flex; flex-direction: column; gap: 6px; }
+.office__h { margin: 6px 0 0; font-family: var(--font-display); font-size: 13px; color: var(--gold-300); }
+.office__locked { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 12px; text-align: center; }
+.office__locked b { font-family: var(--font-display); font-size: 15px; color: var(--gold-300); }
+.office__locked p { margin: 0; max-width: 420px; font-size: 12.5px; }
+.office__locked small { max-width: 420px; color: var(--muted); font-size: 11px; }
+.office__select, .office__input { padding: 3px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 700; color: var(--cream); background: var(--wood-900); border: 1px solid var(--wood-500); }
+.office__input { width: 86px; }
+.goal { display: grid; grid-template-columns: 18px 1fr auto auto auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--wood-800); border: 2px solid var(--wood-500); font-size: 12px; font-weight: 800; }
+.goal--done { border-color: #7cc35a; opacity: 0.85; }
+.goal__check { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; background: var(--wood-900); border: 1px solid var(--wood-500); color: #9ad66b; }
+.goal__text { display: flex; flex-direction: column; gap: 4px; }
+.goal__bar { display: block; height: 5px; border-radius: 3px; background: var(--wood-900); overflow: hidden; }
+.goal__bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-500), var(--gold-300)); }
+.goal small { color: var(--muted); font-size: 11px; }
+.goal b { font-family: var(--font-display); color: var(--gold-300); }
+.levelup { text-align: center; }
+.levelup__burst { font-family: var(--font-display); font-size: 34px; color: var(--gold-300); text-shadow: 0 3px 0 #2a1406; animation: bob 1.4s ease-in-out infinite; }
+.levelup__level { margin: 4px 0 8px; font-family: var(--font-display); font-size: 20px; color: #3a2314; }
+.levelup p { margin: 6px auto; max-width: 420px; }
+.levelup__fhe { font-size: 12px; opacity: 0.8; }
+.levelup__btns { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.fast-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-weight: 800; font-size: 13px; color: var(--cream); background: rgba(35, 20, 11, 0.85); border: 2px solid var(--gold-500); cursor: pointer; pointer-events: auto; }
+.fast-toggle small { color: var(--muted); font-weight: 700; font-size: 11px; }
+.fast-toggle input { accent-color: #d9a441; }

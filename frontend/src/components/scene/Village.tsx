@@ -10,7 +10,7 @@
 import { useMemo, useRef } from "react";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { COWS, useGame } from "@/game/store";
+import { COWS, Crop, useGame } from "@/game/store";
 import {
   BACK_WINDMILL, BEEKEEPER_HOUSE, COW_STALLS, BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, KITCHEN_GARDEN, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
   isBlocked, isDirt, LAKE, ORCHARD, PADDOCK, PASTURE, POND, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, TOWN_GATES, TOWN_SQUARE, TOWN_WALL, VEG_GARDEN,
@@ -23,6 +23,7 @@ import { rng } from "@/three/voxel";
 import { AnimatedModel, Baked, BakedInstances, type Motion, type Placement, VoxelInstances, Wanderer } from "./Assets3D";
 import { Label, TextPanel } from "./Label";
 import { SUITORS, useLife } from "@/game/life";
+import { cropPrice, useProgress } from "@/game/progress";
 import { TextSign } from "./TextSign";
 import { Videotron } from "./Videotron";
 
@@ -392,15 +393,16 @@ function Suitor({ id, area, seed }: { id: string; area: [number, number, number,
  */
 function TownSquare() {
   const prices = useGame((s) => s.prices);
+  const marketDay = useProgress((s) => s.marketDay);
   const boardLines = useMemo(
     () => [
       { text: "Market Prices", size: 64, color: "#ffe7a3" },
       { text: "Golden Crop: 600 gold", size: 46, color: "#fbefd6" },
-      { text: `Pumpkin: ${prices.pumpkin} gold`, size: 46, color: "#fbefd6" },
-      { text: `Carrot: ${prices.carrot} gold`, size: 46, color: "#fbefd6" },
+      { text: `Pumpkin: ${cropPrice(Crop.Pumpkin, prices)} gold`, size: 46, color: marketDay?.crop === Crop.Pumpkin ? "#ffd23f" : "#fbefd6" },
+      { text: `Carrot: ${cropPrice(Crop.Carrot, prices)} gold`, size: 46, color: marketDay?.crop === Crop.Carrot ? "#ffd23f" : "#fbefd6" },
       { text: "from the encrypted total supply", size: 26, color: "#d8c3a0" },
     ],
-    [prices.pumpkin, prices.carrot],
+    [prices, marketDay],
   );
   const stalls: [number, number, number][] = [[4.6, 14.6, 0xc0392b], [8.6, 17.6, 0x2e7d32], [11, 14.2, 0x1f5fa8]];
   return (

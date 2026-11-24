@@ -83,7 +83,7 @@ export function CutsceneOverlay() {
       )}
       {b.panel === "board" && festival && (
         <div className="panel board">
-          <h2 className="panel__title">Season {festival.season} · Final gold</h2>
+          <h2 className="panel__title">Season {festival.season} · Earnings this season</h2>
           {[...festival.standings].reverse().map((s, i, all) => (
             <div key={s.id} className={`board__row ${s.id === "player" ? "board__row--you" : ""}`} style={{ animationDelay: `${0.4 + i * 0.6}s` }}>
               <span className="board__rank">{all.length - i}.</span>

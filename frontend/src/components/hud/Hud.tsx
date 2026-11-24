@@ -2,8 +2,8 @@
 /** Dark-wood + gold HUD overlay laid out per the Hushfarm UI spec. */
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { CAN_SIZE, Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock, MIDNIGHT, PHASE_INFO, type Phase, type Tool, useGame, WAKE } from "@/game/store";
-import { FARMS, type FarmId, farmArrival, HOME_DOOR, SHIPPING_BIN, STORE_COUNTER } from "@/game/world";
+import { Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock, MIDNIGHT, PHASE_INFO, type Phase, type Tool, useGame, WAKE } from "@/game/store";
+import { FARMS, type FarmId, farmArrival, HOME_DOOR, PEDDLER_SPOT, SHIPPING_BIN, STORE_COUNTER } from "@/game/world";
 import { runtime } from "@/three/shared";
 import { type AssetName, previewUrl } from "@/three/assets";
 import { Gold, ICONS, PixelIcon, withCoins } from "./PixelIcon";
@@ -11,6 +11,8 @@ import { MapModal, Minimap, PinChip } from "./MapView";
 import { MilkingPanel } from "./MilkingPanel";
 import { LifeShop } from "./LifeShop";
 import { OUTFITS, RIDES, useLife } from "@/game/life";
+import { cropPrice, PEDDLER, useProgress } from "@/game/progress";
+import { FarmOffice, LevelChip, LevelUpCard } from "./FarmOffice";
 import { Logo } from "./StartScreen";
 
 /** Head-and-shoulders crop of the BlockImagine preview render, so portraits match the 3D model. */
@@ -43,19 +45,22 @@ export function Hud() {
       <MapModal />
       <GazetteModal />
       <LifeShop />
+      <PeddlerPanel />
+      <FarmOffice />
+      <LevelUpCard />
     </div>
   );
 }
 
 /** Which interaction spots the farmer is standing next to (polled, cheap). */
 function useNear() {
-  const [near, setNear] = useState({ home: false, bin: false, store: false });
+  const [near, setNear] = useState({ home: false, bin: false, store: false, peddler: false });
   useEffect(() => {
     const id = setInterval(() => {
       const p = runtime.player;
       const d = ([x, z]: [number, number]) => Math.hypot(p.x - x, p.z - z);
-      const next = { home: d(HOME_DOOR) < 6, bin: d(SHIPPING_BIN) < 3.2, store: d(STORE_COUNTER) < 5 };
-      setNear((n) => (n.home === next.home && n.bin === next.bin && n.store === next.store ? n : next));
+      const next = { home: d(HOME_DOOR) < 6, bin: d(SHIPPING_BIN) < 3.2, store: d(STORE_COUNTER) < 5, peddler: d(PEDDLER_SPOT) < 4.5 };
+      setNear((n) => (n.home === next.home && n.bin === next.bin && n.store === next.store && n.peddler === next.peddler ? n : next));
     }, 300);
     return () => clearInterval(id);
   }, []);
@@ -83,6 +88,10 @@ function StatusCard() {
         <span>S{season} · Day {day}/{DAYS_PER_SEASON}</span>
       </div>
       <div className="status__bar"><i style={{ width: `${pct}%` }} /></div>
+      <div className="status__row status__row--level">
+        <LevelChip compact />
+        <button className="mini-btn mini-btn--office" onClick={() => useProgress.getState().openOffice()} title="Season goals, land, tractor, farmhands, co-op">📜 Farm Office</button>
+      </div>
       <div className="status__row status__row--btns">
         <button className="mini-btn" title={paused ? "Resume" : "Pause"} onClick={() => useGame.getState().togglePause()}>{paused ? "▶" : "❚❚"}</button>
         <button className="mini-btn" title="Skip one hour (demo)" onClick={() => useGame.getState().skipHour()}>⏩</button>
@@ -206,6 +215,8 @@ function ToolOptions({ tool }: { tool: Tool }) {
 /** What you're carrying, plus the shipping bin button when you stand next to it. */
 function Rucksack() {
   const water = useGame((s) => s.water);
+  const canSize = useProgress((s) => s.canSize);
+  const driving = useProgress((s) => s.driving);
   const bag = useGame((s) => s.bag);
   const shipping = useGame((s) => s.shipping);
   const near = useNear();
@@ -217,10 +228,10 @@ function Rucksack() {
     <div className="rucksack">
       <div className="rucksack__row">
         <span>💧 Watering can</span>
-        <b className={water === 0 ? "rucksack__empty" : ""}>{water}/{CAN_SIZE}</b>
+        <b className={water === 0 ? "rucksack__empty" : ""}>{water}/{canSize}</b>
       </div>
-      <div className="can-meter"><i style={{ width: `${(water / CAN_SIZE) * 100}%` }} /></div>
-      {water < CAN_SIZE && (
+      <div className="can-meter"><i style={{ width: `${(water / canSize) * 100}%` }} /></div>
+      {water < canSize && (
         <button className="mini-btn mini-btn--wide" onClick={() => useGame.getState().goRefill()}>
           {water === 0 ? "Empty! Fill it at the well" : "Fill at the well"}
         </button>
@@ -230,6 +241,11 @@ function Rucksack() {
         <b>🥕{bag[Crop.Carrot]} 🎃{bag[Crop.Pumpkin]} ⭐{bag[Crop.Golden]} 🥛{milk}</b>
       </div>
       <RideButton />
+      {driving && (
+        <button className="mini-btn mini-btn--wide" onClick={() => useProgress.getState().toggleDrive()}>
+          🚜 Climb down from the tractor (T)
+        </button>
+      )}
       {binned > 0 && <div className="rucksack__note">{binned} crop{binned > 1 ? "s" : ""} in the bin · sold overnight</div>}
       <button className="mini-btn mini-btn--wide" disabled={!near.bin || !carried} onClick={() => useGame.getState().shipBag()}>
         {near.bin ? "Ship everything" : "Shipping bin is by your porch"}
@@ -290,6 +306,32 @@ function ContextPanel() {
   );
 }
 
+/** The travelling peddler (day 5), when you stand by his stall. */
+function PeddlerPanel() {
+  const near = useNear();
+  const here = useProgress((s) => s.peddler);
+  const bought = useProgress((s) => s.bought);
+  const gold = useGame((s) => s.gold);
+  if (!here || !near.peddler) return null;
+  return (
+    <div className="panel shop">
+      <h2 className="panel__title">Travelling Peddler</h2>
+      <div className="shop__grid">
+        {PEDDLER.map((it) => {
+          const gone = it.once && bought.includes(it.id);
+          return (
+            <button key={it.id} className="shop__item" disabled={gone || gold < it.price} onClick={() => useProgress.getState().buyFromPeddler(it.id)}>
+              <PixelIcon sprite={it.id === "dog" ? ICONS.dog : it.id === "seeds" ? ICONS.seedBag : ICONS.golden} size={22} />
+              <span>{it.name}<small>{gone ? "sold out" : it.note}</small></span>
+              <b><Gold amount={it.price} /></b>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** The morning paper: what happened overnight, decrypted just for you. */
 function GazetteModal() {
   const g = useGame((s) => s.gazette);
@@ -316,6 +358,7 @@ const STATUS: Record<Phase, string> = { DAY: "Tending fields…", DUSK: "Hiding 
 function RightPanel() {
   const phase = useGame((s) => s.phase);
   const prices = useGame((s) => s.prices);
+  const marketDay = useProgress((s) => s.marketDay);
   const teleport = useGame((s) => s.teleport);
   const opponents = FARMS.filter((f) => f.id !== "player");
   const goTo = (id: FarmId) => teleport(farmArrival(id));
@@ -341,9 +384,9 @@ function RightPanel() {
       <div className="panel market">
         <h2 className="panel__title">Market</h2>
         <div className="price price--gold"><PixelIcon sprite={ICONS.golden} size={18} />Golden Crop: <b><Gold amount={600} /></b></div>
-        <div className="price"><PixelIcon sprite={ICONS.pumpkin} size={18} />Pumpkin: <b><Gold amount={prices.pumpkin} /></b></div>
-        <div className="price"><PixelIcon sprite={ICONS.carrot} size={18} />Carrot: <b><Gold amount={prices.carrot} /></b></div>
-        <div className="score">from the encrypted total supply</div>
+        <div className={`price ${marketDay?.crop === Crop.Pumpkin ? "price--boost" : ""}`}><PixelIcon sprite={ICONS.pumpkin} size={18} />Pumpkin: <b><Gold amount={cropPrice(Crop.Pumpkin, prices)} /></b></div>
+        <div className={`price ${marketDay?.crop === Crop.Carrot ? "price--boost" : ""}`}><PixelIcon sprite={ICONS.carrot} size={18} />Carrot: <b><Gold amount={cropPrice(Crop.Carrot, prices)} /></b></div>
+        <div className="score">{marketDay ? "📣 Market Day: 1.8× today!" : "from the encrypted total supply"}</div>
       </div>
     </>
   );

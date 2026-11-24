@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { useProgress } from "@react-three/drei";
+import { useProgress as useFarm } from "@/game/progress";
 import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
 import { ICONS, PixelIcon } from "./PixelIcon";
 
@@ -37,6 +38,18 @@ const TIPS = [
   "Market prices come from the encrypted *sum* of everyone's crops — never individual boards.",
   "Villagers' whispers are derived from encrypted state. Listen closely in the morning.",
 ];
+
+/** Demo mode for judges: a 2-minute day, so levels and a full festival fit in ~15 minutes. */
+function FastSeasonToggle() {
+  const fast = useFarm((s) => s.fastSeason);
+  return (
+    <label className="fast-toggle" title="A day lasts 2 minutes instead of 7">
+      <input type="checkbox" checked={fast} onChange={(e) => useFarm.getState().setFastSeason(e.target.checked)} />
+      <span>⚡ Fast Season</span>
+      <small>{fast ? "2-minute days" : "7-minute days"}</small>
+    </label>
+  );
+}
 
 export function LoadingScreen({ progress, label }: { progress: number; label?: string }) {
   const [tip, setTip] = useState(0);
@@ -103,6 +116,7 @@ export function StartScreen() {
         <button className="big-btn big-btn--ghost" onClick={() => setHowTo((v) => !v)}>
           <PixelIcon sprite={ICONS.lock} size={22} /> {howTo ? "Hide rules" : "How to Play"}
         </button>
+        <FastSeasonToggle />
       </div>
 
       <div className="title-screen__foot">

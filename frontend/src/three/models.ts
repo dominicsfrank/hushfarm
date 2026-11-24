@@ -796,3 +796,35 @@ export function weddingRing() {
     return g.toGeometry({ size: 0.025, jitter: 0 });
   });
 }
+
+/** A bed of wild ground on a parcel you haven't cleared: turf, tall grass and a few stones. Size 0.1 (same footprint as soilBed). */
+export function wildBed(variant: number) {
+  return memo(`wild-bed-${variant}`, () => {
+    const g = new VoxelGrid();
+    g.box(0, 0, 0, 16, 0, 16, (x, y, z) => (hash3(x, y, z, variant) > 0.5 ? PAL.leaf[0] : PAL.leaf[2]));
+    const r = rng(variant * 31 + 7);
+    for (let i = 0; i < 26; i++) {
+      const x = Math.floor(r() * 16), z = Math.floor(r() * 16);
+      const h = 1 + Math.floor(r() * 4);
+      g.box(x, 1, z, x, h, z, PAL.leaf[1 + (i % 3)]); // grass tufts
+    }
+    for (let i = 0; i < 3; i++) {
+      const x = 2 + Math.floor(r() * 12), z = 2 + Math.floor(r() * 12);
+      g.box(x, 1, z, x + 1 + (i % 2), 1 + (i % 2), z + 1, i === 0 ? PAL.stoneDark : PAL.stone); // stones
+    }
+    return g.toGeometry({ size: 0.1, jitter: 0.1 });
+  });
+}
+
+/** "For Sale" sign for a land parcel: a post with a hanging board. Size 0.08. */
+export function forSaleSign() {
+  return memo("for-sale-sign", () => {
+    const g = new VoxelGrid();
+    g.box(0, 0, 0, 1, 24, 1, PAL.woodDark);
+    g.box(2, 22, 0, 18, 23, 1, PAL.woodDark);
+    for (const x of [4, 15]) g.box(x, 17, 0, x, 21, 0, 0x3a3a3a); // chains
+    g.box(2, 8, 0, 18, 16, 1, (x, y) => (y === 8 || y === 16 || x === 2 || x === 18 ? 0x8b2f24 : 0xf3e6c8));
+    g.box(5, 11, -1, 15, 13, -1, 0xc0392b); // the red "SOLD?" stripe
+    return g.toGeometry({ size: 0.08 });
+  });
+}

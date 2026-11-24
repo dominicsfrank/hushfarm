@@ -9,9 +9,10 @@
 import { memo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
+import { useProgress } from "@/game/progress";
 import { Crop, CROPS, Defense, isRipe, useGame } from "@/game/store";
-import { type FarmId, PLOT_SIZE, plotLabel, plotPosition } from "@/game/world";
-import { carrotPatch, decoySign, goldenPlant, padlock, soilBed, sprouts } from "@/three/models";
+import { type FarmId, parcelOf, PLOT_SIZE, plotLabel, plotPosition } from "@/game/world";
+import { carrotPatch, decoySign, goldenPlant, padlock, soilBed, sprouts, wildBed } from "@/three/models";
 import { goldMaterial, voxelMaterial } from "@/three/shared";
 import { Baked } from "./Assets3D";
 import { Label } from "./Label";
@@ -22,7 +23,11 @@ const DEFENSE_NAME = ["", "Scarecrow", "Guard Dog", "Decoy"];
 export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: number }) {
   const [x, z] = plotPosition(farm, index);
   const own = farm === "player";
+  const parcel = own ? parcelOf(index) : null;
+  // a parcel you haven't bought yet is just wild ground behind its fence
+  const owned = useProgress((s) => !parcel || s.parcels.includes(parcel.id));
   const plot = useGame((s) => (own ? s.plots[index] : null));
+  const wild = !!plot?.wild || !owned;
   const sprouted = useGame((s) => (own ? false : s.neighbourSprouts[farm][index]));
   const hovered = useGame((s) => s.hovered?.farm === farm && s.hovered.index === index);
   const targeted = useGame((s) => s.raidTarget?.farm === farm && s.raidTarget.index === index);
@@ -40,7 +45,7 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
   const golden = own && crop === Crop.Golden && ripe;
 
   const actionable =
-    (own && (tool === "farm" || tool === "trap") && phase !== "NIGHT") ||
+    (own && owned && (wild ? tool === "farm" : tool === "farm" || tool === "trap") && phase !== "NIGHT") ||
     (!own && tool === "steal" && phase === "NIGHT");
 
   const onOver = (e: ThreeEvent<PointerEvent>) => {
@@ -65,17 +70,23 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
   let label: string | null = null;
   if (pending) label = own && defense !== Defense.None && tool === "trap" ? "ENCRYPTING DEFENSE…" : "ENCRYPTING…";
   else if (hovered) {
-    if (own) {
+    if (own && wild) label = `${plotLabel(index)} · wild ground · click to clear with the hoe`;
+    else if (own) {
       const trap = defense ? ` + ${DEFENSE_NAME[defense]}` : "";
       if (crop === Crop.Empty) label = `${plotLabel(index)} · empty${trap} · click to plant`;
       else label = `${CROP_NAME[crop]}${trap} · ${ripe ? "ready! click to harvest" : `day ${plot!.stage}/${days} · ${plot!.watered ? "watered" : "needs water"}`}`;
     } else label = sprouted ? `${plotLabel(index)} · ??? ENCRYPTED` : `${plotLabel(index)} · LOOKS EMPTY`;
   } else if (golden) label = "GOLDEN CROP (HIDDEN)";
 
+  if (!owned) {
+    // not yours yet: no handlers, nothing to hover
+    return <mesh geometry={wildBed(index % 5)} material={voxelMaterial} position={[x, 0, z]} receiveShadow />;
+  }
+
   return (
     <group position={[x, 0, z]}>
       <mesh
-        geometry={soilBed()}
+        geometry={wild ? wildBed(index % 5) : soilBed()}
         material={voxelMaterial}
         receiveShadow
         castShadow

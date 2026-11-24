@@ -24,6 +24,7 @@ const PALETTE: Record<ActionKind, string[]> = {
   ship: ["#ffd23f", "#fff3c4"],
   refill: ["#6bb4ec", "#9fd3f7", "#e8f6ff"],
   milk: ["#ffffff", "#f6f1e4", "#fffaf0"],
+  clear: ["#6b4426", "#8b5a2b", "#5fb246", "#8a8580"],
 };
 
 export function ActionFx() {

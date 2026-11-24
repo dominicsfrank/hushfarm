@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { CUTSCENES, type Shot, spouse } from "@/game/cutscenes";
 import { OUTFITS, useLife } from "@/game/life";
 import { useGame } from "@/game/store";
-import { FARMS, type FarmId, groundHeight } from "@/game/world";
+import { FARMS, type FarmId, groundHeight, SHIPPING_BIN } from "@/game/world";
 import type { AssetName } from "@/three/assets";
 import { barrel, bench, cloud, dock, PAL, tree, trophy, weddingRing } from "@/three/models";
 import { goldMaterial, pixelTexture, runtime, voxelMaterial } from "@/three/shared";
@@ -601,6 +601,67 @@ function Guest({ who, pos, cheering }: { who: AssetName; pos: THREE.Vector3; che
   return <AnimatedModel name={who} clip={null} afterAnimate={poser.apply} position={[pos.x, cheering ? 0 : pos.y, pos.z]} />;
 }
 
+
+/* ---------------------------------------------------------- midnight cart */
+
+/** The buyer's cart comes up the farm road to your gate, and the buyer loads the shipping bin. */
+const CART_ROAD = { from: -24, to: -41.6 };
+const BIN = v(SHIPPING_BIN[0], 0, SHIPPING_BIN[1]);
+/** Where the cart is on the road at a given moment of each shot. */
+function cartAt(shot: Shot, t: number): { z: number; dir: 1 | -1 } {
+  if (shot === "cart-road") return { z: CART_ROAD.from + (CART_ROAD.to - CART_ROAD.from) * THREE.MathUtils.smootherstep(t, 0, 5), dir: -1 };
+  if (shot === "cart-leave") return { z: CART_ROAD.to + (CART_ROAD.from - CART_ROAD.to) * THREE.MathUtils.smootherstep(t, 0.4, 4.4), dir: 1 };
+  return { z: CART_ROAD.to, dir: -1 };
+}
+
+function CartSet({ pro }: { pro: MutableRefObject<ProState> }) {
+  const group = useRef<THREE.Group>(null);
+  const driverSeat = useRef<THREE.Group>(null);
+  const atBin = useRef<THREE.Group>(null);
+  const horse = useRef<Motion>({ speed: 0 });
+  const driving = usePoser(POSES.driving);
+  const loading = usePoser((t: number) => ({ ...breathe(t), arm_upper_right: [1.25 + Math.sin(t * 3) * 0.25, 0, 0], arm_upper_left: [1.25 + Math.sin(t * 3) * 0.25, 0, 0], arm_lower_right: [0.4, 0, 0], arm_lower_left: [0.4, 0, 0] }));
+  useFrame(() => {
+    const shot = (CUTSCENES.cart[useGame.getState().beat]?.shot ?? "cart-road") as Shot;
+    const t = pro.current.shotT[shot] ?? 0;
+    const { z, dir } = cartAt(shot, t);
+    const g = group.current;
+    if (g) {
+      g.position.set(0.2, 0, z);
+      g.rotation.y = dir === -1 ? Math.PI : 0;
+    }
+    const moving = (shot === "cart-road" && t < 5) || (shot === "cart-leave" && t > 0.4 && t < 4.4);
+    horse.current.speed = moving ? 1.1 : 0;
+    // the buyer drives, then hops down to load the bin
+    if (driverSeat.current) driverSeat.current.visible = shot !== "cart-bin";
+    if (atBin.current) atBin.current.visible = shot === "cart-bin";
+    runtime.player.set(0, 0, z); // light + shadows follow the cart
+  });
+  return (
+    <>
+      <group ref={group}>
+        <group position={[0, 0, 2.6]}>
+          <AnimatedModel name="horse" motion={horse} lod={false} />
+        </group>
+        <Baked name="cart-straight" position={[0, 0, -0.6]} rotation-y={Math.PI} />
+        <group ref={driverSeat}>
+          <AnimatedModel name="merchant" clip={null} afterAnimate={driving.apply} position={[0, 0.55, 0.5]} lod={false} />
+        </group>
+        {/* the buyer's lantern on its pole */}
+        <mesh position={[0.6, 2.1, 0.9]}>
+          <boxGeometry args={[0.22, 0.3, 0.22]} />
+          <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+        </mesh>
+        <pointLight position={[0.6, 2.1, 0.9]} color="#ffb04a" intensity={3.2} distance={8} decay={1.8} />
+      </group>
+      <group ref={atBin} visible={false} position={[BIN.x - 0.4, 0, BIN.z + 1.1]} rotation-y={Math.PI * 0.9}>
+        <AnimatedModel name="merchant" clip={null} afterAnimate={loading.apply} lod={false} />
+        <pointLight position={[0.4, 1.8, 0.4]} color="#ffb04a" intensity={2.6} distance={6} decay={1.8} />
+      </group>
+    </>
+  );
+}
+
 /* --------------------------------------------------------------- camera */
 
 function shot(name: Shot, t: number, pro: ProState, winner?: FarmId): { pos: THREE.Vector3; look: THREE.Vector3 } {
@@ -665,13 +726,23 @@ function shot(name: Shot, t: number, pro: ProState, winner?: FarmId): { pos: THR
       return { pos: ALTAR.clone().add(v(3.4, 1.85, -2.2)), look: ALTAR.clone().add(v(0, 1.5, 0.1)) };
     case "ring": // close on their hands and the ring
       return { pos: ALTAR.clone().add(v(1.7, 1.75, -2.6)), look: ALTAR.clone().add(v(0, 1.25, 0)) };
+    case "cart-road": { // following the lantern up the road towards your gate
+      const { z } = cartAt("cart-road", t);
+      return { pos: v(1.6, 3.4, z + 7.5), look: v(0.2, 1.2, z - 3) };
+    }
+    case "cart-bin": // over the shoulder of the buyer at the bin
+      return { pos: BIN.clone().add(v(2.8, 2.1, 3.6)), look: BIN.clone().add(v(-0.3, 0.9, 0.6)) };
+    case "cart-leave": { // high over the gate, watching the lantern roll back to town
+      const { z } = cartAt("cart-leave", t);
+      return { pos: v(-3.5, 7.5, -48), look: v(0.2, 0.5, z) };
+    }
     case "married": // pulling back over the guests as they cheer
       return { pos: ALTAR.clone().add(v(0, 4.2 + k * 2.4, -9 - k * 3)), look: ALTAR.clone().add(v(0, 1.4, 0.5)) };
   }
 }
 
 /** Shots that cut instead of gliding from the previous one (new location or a hard cut). */
-const CUTS = new Set<Shot>(["sea-wide", "deck-letter", "harbour", "ride-side", "ride-town", "ride-bridge", "reveal", "black", "chapel"]);
+const CUTS = new Set<Shot>(["sea-wide", "deck-letter", "harbour", "ride-side", "ride-town", "ride-bridge", "reveal", "black", "chapel", "cart-road", "cart-bin", "cart-leave"]);
 
 /** Runs the current cutscene: beat timing, actors, camera. */
 export function Cutscene() {
@@ -742,6 +813,7 @@ export function Cutscene() {
 
   if (id === "prologue") return <Prologue pro={pro} />;
   if (id === "festival") return <Festival cheering={!!CUTSCENES.festival[beat]?.cheer} />;
+  if (id === "cart") return <CartSet pro={pro} />;
   if (id === "wedding") return <Wedding shot={CUTSCENES.wedding[beat]?.shot ?? "chapel"} cheering={!!CUTSCENES.wedding[beat]?.cheer} />;
   return null;
 }

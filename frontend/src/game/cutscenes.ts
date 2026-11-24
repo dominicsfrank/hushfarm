@@ -13,7 +13,9 @@ export type Shot =
   // festival
   | "square" | "stage" | "crowd" | "board" | "winner" | "finale"
   // wedding, in front of the chapel
-  | "chapel" | "altar" | "vows" | "ring" | "married";
+  | "chapel" | "altar" | "vows" | "ring" | "married"
+  // the midnight buyer collecting the shipping bin
+  | "cart-road" | "cart-bin" | "cart-leave";
 
 export interface Beat {
   shot: Shot;
@@ -33,6 +35,7 @@ export const SPEAKERS = {
   mayor: { name: "Mayor Bram", portrait: "quartermaster" as AssetName },
   navigator: { name: "Navigator Ines", portrait: "navigator" as AssetName },
   narrator: { name: "", portrait: null },
+  buyer: { name: "Midnight Buyer", portrait: null },
   /** Whoever you're marrying (resolved from the life state when shown). */
   spouse: { name: "", portrait: null },
 };
@@ -101,6 +104,11 @@ export const CUTSCENES: Record<CutsceneId, Beat[]> = {
           : "A new season starts tomorrow. Plant smarter, hide better... and keep your secrets.",
       dur: 7,
     },
+  ],
+  cart: [
+    { shot: "cart-road", speaker: "narrator", title: "Midnight", text: "A lantern bobs up the road from town: the buyer's cart, right on time.", fade: "in", dur: 6 },
+    { shot: "cart-bin", speaker: "buyer", text: "Evening, farmer! Into the cart it goes. What I pay lands in your encrypted balance: even I never see the total.", dur: 7 },
+    { shot: "cart-leave", dur: 4.5, fade: "out" },
   ],
   wedding: [
     { shot: "chapel", speaker: "narrator", title: "A Wedding in Hushfarm", text: "The chapel bells ring out across the valley. Half the town has squeezed onto the benches, and the other half is peeking over the hedges...", fade: "in", dur: 8 },

@@ -170,8 +170,39 @@ export const PLOT_COUNT = GRID * GRID;
 /** Offset of the 4x4 grid relative to the farm centre (in front of the house). */
 const GRID_OFFSET: [number, number] = [1.5, 2.5];
 
+/**
+ * Land you can buy from Level 2: three fenced parcels of wild ground around the
+ * homestead, 4 x 3 beds each. Their beds follow the 16 home beds in the
+ * player's board (index 16.., 12 per parcel, in this order).
+ */
+export interface Parcel { id: string; name: string; rect: [number, number, number, number]; price: number; gate: "n" | "s" | "e" | "w" }
+export const PARCEL_COLS = 4;
+export const PARCEL_ROWS = 3;
+export const PARCEL_BEDS = PARCEL_COLS * PARCEL_ROWS;
+export const PARCELS: Parcel[] = [
+  { id: "west", name: "West Field", rect: [-27, -51.6, -15, -42.6], price: 1500, gate: "n" },
+  { id: "back", name: "Back Lot", rect: [2.6, -72.4, 12.6, -64.8], price: 2500, gate: "w" },
+  { id: "meadow", name: "North Meadow", rect: [-26, -85, -14, -76], price: 4000, gate: "s" },
+];
+/** Every bed of the player's board: the 16 home beds, then each parcel's. */
+export const PLAYER_BEDS = PLOT_COUNT + PARCELS.length * PARCEL_BEDS;
+/** Which parcel a player bed belongs to (null: the home field). */
+export const parcelOf = (index: number): Parcel | null => (index < PLOT_COUNT ? null : PARCELS[Math.floor((index - PLOT_COUNT) / PARCEL_BEDS)] ?? null);
+export const parcelBeds = (parcel: Parcel): number[] => {
+  const k = PARCELS.indexOf(parcel);
+  return Array.from({ length: PARCEL_BEDS }, (_, i) => PLOT_COUNT + k * PARCEL_BEDS + i);
+};
+export const parcelCenter = ({ rect: [x0, z0, x1, z1] }: Parcel): [number, number] => [(x0 + x1) / 2, (z0 + z1) / 2];
+
 /** World position (x, z) of the centre of plot `index` on `farm`. */
 export function plotPosition(farm: FarmId, index: number): [number, number] {
+  const parcel = farm === "player" ? parcelOf(index) : null;
+  if (parcel) {
+    const i = (index - PLOT_COUNT) % PARCEL_BEDS;
+    const [cx, cz] = parcelCenter(parcel);
+    const step = PLOT_SIZE + PLOT_GAP;
+    return [cx + ((i % PARCEL_COLS) - (PARCEL_COLS - 1) / 2) * step, cz + (Math.floor(i / PARCEL_COLS) - (PARCEL_ROWS - 1) / 2) * step];
+  }
   const [cx, cz] = FARM_BY_ID[farm].center;
   const row = Math.floor(index / GRID);
   const col = index % GRID;
@@ -180,8 +211,13 @@ export function plotPosition(farm: FarmId, index: number): [number, number] {
   return [cx + GRID_OFFSET[0] + col * step - half, cz + GRID_OFFSET[1] + row * step - half];
 }
 
-/** Human readable coordinate, e.g. "B3". */
+/** Human readable coordinate, e.g. "B3" (or "West Field B2" on a parcel). */
 export function plotLabel(index: number): string {
+  const parcel = index >= PLOT_COUNT && index < PLAYER_BEDS ? parcelOf(index) : null;
+  if (parcel) {
+    const i = (index - PLOT_COUNT) % PARCEL_BEDS;
+    return `${parcel.name} ${"ABCD"[i % PARCEL_COLS]}${Math.floor(i / PARCEL_COLS) + 1}`;
+  }
   return `${"ABCD"[index % GRID]}${Math.floor(index / GRID) + 1}`;
 }
 
@@ -235,6 +271,7 @@ export const FENCES: Spot[] = [
   ...fenceRect(...GARDEN, 2),
   ...fenceRect(...KITCHEN_GARDEN, 2),
   ...fenceRect(FAIRGROUND[0], FAIRGROUND[1] + 3, FAIRGROUND[2] - 6, FAIRGROUND[3]),
+  ...PARCELS.flatMap((p) => fenceRect(...p.rect, 1.8)),
 ];
 
 /** Thin solid boxes along every fence piece. */
@@ -428,7 +465,7 @@ function layout() {
     if (bb[0] < -edge || bb[2] > edge || bb[1] < -edge || bb[3] > edge) return false;
     if (overlaps(TOWN, bb, WALL_HALF + 3)) return false;
     for (const f of FARMS) if (overlaps([f.center[0] - 12.5, f.center[1] - 13.5, f.center[0] + 12.5, f.center[1] + 11.5], bb, 0.5)) return false;
-    for (const r of [PASTURE, ORCHARD, GARDEN, KITCHEN_GARDEN, PADDOCK, WHEAT, VEG_GARDEN]) if (overlaps(r, bb, 1.5)) return false;
+    for (const r of [PASTURE, ORCHARD, GARDEN, KITCHEN_GARDEN, PADDOCK, WHEAT, VEG_GARDEN, ...PARCELS.map((p) => p.rect)]) if (overlaps(r, bb, 1.5)) return false;
     for (const [wx, wz, r] of [POND, LAKE]) if (clearOf(bb, wx, wz, r + 2.5)) return false;
     if (clearOf(bb, ...FARM_VIDEOTRON.pos, 4) || clearOf(bb, ...HILL_WINDMILL, 5) || clearOf(bb, ...BACK_WINDMILL, 5)) return false;
     for (let x = bb[0]; x <= bb[2]; x += 1) if (Math.abs(riverZ(x) - (bb[1] + bb[3]) / 2) < RIVER_HALF_WIDTH + 2 + (bb[3] - bb[1]) / 2) return false;
@@ -514,6 +551,7 @@ export const inTown = (x: number, z: number, margin = 0) => inRect(x, z, TOWN, m
 export function isDirt(x: number, z: number, margin = 0): boolean {
   if (onAnyPath(x, z, margin) || onPaving(x, z, margin)) return true;
   if (inRect(x, z, WHEAT, margin) || inRect(x, z, VEG_GARDEN, margin)) return true; // tilled fields
+  for (const p of PARCELS) if (inRect(x, z, p.rect, margin - 0.6)) return true; // parcel beds: no grass or flowers poking through
   for (const f of FARMS) {
     const [cx, cz] = f.center;
     if (inRect(x, z, [cx - 3.2, cz - 1.6, cx + 6.2, cz + 6.6], margin)) return true;
@@ -532,7 +570,7 @@ export function isWild(x: number, z: number, margin = 0): boolean {
   }
   if (inTown(x, z, WALL_HALF + 2 + margin)) return false;
   for (const [wx, wz, r] of WATERS) if (Math.hypot(x - wx, z - wz) < r + 2 + margin) return false;
-  for (const r of [PASTURE, ORCHARD, PADDOCK, GARDEN, KITCHEN_GARDEN]) if (inRect(x, z, r, 1 + margin)) return false;
+  for (const r of [PASTURE, ORCHARD, PADDOCK, GARDEN, KITCHEN_GARDEN, ...PARCELS.map((p) => p.rect)]) if (inRect(x, z, r, 1 + margin)) return false;
   if (Math.hypot(x - HILL_WINDMILL[0], z - HILL_WINDMILL[1]) < 5 + margin) return false;
   if (Math.hypot(x - BACK_WINDMILL[0], z - BACK_WINDMILL[1]) < 5 + margin) return false;
   if (inRiver(x, z, 1.2 + margin)) return false;
@@ -569,5 +607,15 @@ export const PLACES: Place[] = [
   { id: "windmill", name: "Windmill Hill", icon: "🌬️", pos: [-80, 38] },
   { id: "pasture", name: "Sheep Pasture", icon: "🐑", pos: [70, 37] },
   { id: "beekeeper", name: "Beekeeper's House", icon: "🐝", pos: [17.5, -84] },
+  ...PARCELS.map((p): Place => ({ id: `parcel-${p.id}`, name: p.name, icon: "🪧", pos: parcelGate(p) })),
 ];
+
+/** Where the travelling peddler parks his cart on day 5: just outside your front gate. */
+export const PEDDLER_SPOT: [number, number] = [4.4, -39.6];
+
+/** Middle of the gap left in a parcel's fence on its gate side. */
+export function parcelGate({ rect: [x0, z0, x1, z1], gate }: Parcel): [number, number] {
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  return gate === "n" ? [cx, z0 - 0.8] : gate === "s" ? [cx, z1 + 0.8] : gate === "w" ? [x0 - 0.8, cz] : [x1 + 0.8, cz];
+}
 export const PLACE_BY_ID = Object.fromEntries(PLACES.map((p) => [p.id, p])) as Record<string, Place>;

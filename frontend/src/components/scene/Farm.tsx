@@ -6,8 +6,11 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { PAINTS, SUITORS, useLife } from "@/game/life";
+import { useProgress } from "@/game/progress";
 import { useGame } from "@/game/store";
-import { type FarmDef, farmWell, HOME_DOOR, HOUSE_OFFSET, HOUSE_SCALE, PLOT_COUNT } from "@/game/world";
+import { type FarmDef, farmWell, HOME_DOOR, HOUSE_OFFSET, HOUSE_SCALE, PARCELS, parcelBeds, parcelGate, PEDDLER_SPOT, PLOT_COUNT, plotPosition } from "@/game/world";
+import { forSaleSign, stall } from "@/three/models";
+import { voxelMaterial } from "@/three/shared";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useBaked } from "@/three/assets";
 import { AnimatedModel, Baked, BakedInstances, Wanderer } from "./Assets3D";
@@ -37,10 +40,104 @@ export function Farm({ def }: { def: FarmDef }) {
 
       <Theme def={def} pen={pen} back={back} />
       <FarmWell def={def} />
+      {isPlayer && <Parcels />}
+      {isPlayer && <Farmhands />}
+      {isPlayer && <Peddler />}
 
       {labels && (
         <Label text={def.name} sub={isPlayer ? undefined : def.direction} style={isPlayer ? "home" : "sign"} height={isPlayer ? 0.55 : 0.8} position={[cx, 2.4, cz + 10.6]} />
       )}
+    </group>
+  );
+}
+
+/** The parcels around your farm: their beds once you own them, a For Sale sign until then. */
+function Parcels() {
+  const owned = useProgress((s) => s.parcels);
+  const level = useProgress((s) => s.level);
+  const labels = useGame((s) => s.started && !s.cutscene);
+  return (
+    <>
+      {PARCELS.map((p) => {
+        const mine = owned.includes(p.id);
+        const [gx, gz] = parcelGate(p);
+        return (
+          <group key={p.id}>
+            {parcelBeds(p).map((i) => <Plot key={i} farm="player" index={i} />)}
+            {!mine && (
+              <group
+                position={[gx + 1.6, 0, gz]}
+                onClick={(e) => { e.stopPropagation(); useProgress.getState().openOffice(true, "land"); }}
+                onPointerOver={() => (document.body.style.cursor = "pointer")}
+                onPointerOut={() => (document.body.style.cursor = "")}
+              >
+                <mesh geometry={forSaleSign()} material={voxelMaterial} castShadow />
+                {labels && <Label text={`For Sale · ${p.name}`} sub={level >= 2 ? `$${p.price} · click to buy` : "Level 2 needed"} style="sign" height={0.5} position={[0.7, 2.6, 0]} />}
+              </group>
+            )}
+          </group>
+        );
+      })}
+    </>
+  );
+}
+
+/** Your tractor by the barn: click it to climb on (Lv3, rented or owned). Hidden while you're driving it. */
+function HomeTractor({ position }: { position: [number, number, number] }) {
+  const driving = useProgress((s) => s.driving);
+  const open = () => {
+    const p = useProgress.getState();
+    const day = useGame.getState().day;
+    if (p.level >= 3 && (p.tractor === "owned" || p.tractor === day)) p.toggleDrive();
+    else p.openOffice(true, "tractor");
+  };
+  return (
+    <group
+      position={position}
+      visible={!driving}
+      onClick={(e) => { e.stopPropagation(); open(); }}
+      onPointerOver={() => (document.body.style.cursor = "pointer")}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
+      <AnimatedModel name="tractor" rotation-y={-0.45} />
+    </group>
+  );
+}
+
+/** Your farmhands, each working the field they were (secretly) assigned, by day. */
+function Farmhands() {
+  const hands = useProgress((s) => s.farmhands);
+  const night = useGame((s) => s.phase === "NIGHT");
+  const labels = useGame((s) => s.started && !s.cutscene);
+  if (night) return null;
+  return (
+    <>
+      {hands.map((h, k) => {
+        const beds = h.zone === "home" ? Array.from({ length: PLOT_COUNT }, (_, i) => i) : parcelBeds(PARCELS.find((p) => p.id === h.zone)!);
+        const pts = beds.map((i) => plotPosition("player", i));
+        const area: [number, number, number, number] = [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+        return (
+          <group key={h.name}>
+            <Wanderer name="gardener" area={area} speed={0.6} seed={300 + k} pause={[3, 6]} />
+            {labels && <Label text={h.name} sub="farmhand" style="tag" height={0.36} position={[(area[0] + area[2]) / 2, 2.6, area[1] - 1]} />}
+          </group>
+        );
+      })}
+    </>
+  );
+}
+
+/** Day 5: the travelling peddler's little stall outside your gate. */
+function Peddler() {
+  const here = useProgress((s) => s.peddler);
+  const labels = useGame((s) => s.started && !s.cutscene);
+  if (!here) return null;
+  const [x, z] = PEDDLER_SPOT;
+  return (
+    <group position={[x, 0, z]}>
+      <mesh geometry={stall(0x7a4a8c)} material={voxelMaterial} rotation-y={Math.PI} castShadow receiveShadow />
+      <AnimatedModel name="merchant" clip={null} position={[0, 0, -1.4]} rotation-y={Math.PI} />
+      {labels && <Label text="Travelling Peddler" sub="today only" style="sign" height={0.5} position={[0, 3.2, 0]} />}
     </group>
   );
 }
@@ -140,8 +237,8 @@ function Theme({ def, pen, back }: { def: FarmDef; pen: Rect; back: Rect }) {
           <AnimatedModel name="mailbox" position={[cx + 3.1, 0, cz + 11]} />
           <Baked name="wheelbarrow" position={[cx - 9, 0, cz - 2.8]} rotation-y={0.7} />
           <BakedInstances name="hay-bale" placements={[[cx + 9.8, cz - 3.9, 0.3], [cx + 9.7, cz - 2.5, -0.2]]} />
-          {/* parked right in front of the barn doors */}
-          <AnimatedModel name="tractor" position={[cx + 6.6, 0, cz - 2.7]} rotation-y={-0.45} />
+          {/* parked right in front of the barn doors (gone while you're out ploughing) */}
+          <HomeTractor position={[cx + 6.6, 0, cz - 2.7]} />
           {[0, 1, 2].map((i) => <Wanderer key={i} name="hen" area={pen} speed={0.7} seed={seed + i} />)}
           <Wanderer name="sheepdog" area={pen} speed={1.6} seed={seed + 9} pause={[3, 8]} />
           <Spouse area={[HOME_DOOR[0] - 1.6, HOME_DOOR[1] + 1.4, HOME_DOOR[0] + 0.8, HOME_DOOR[1] + 2.8]} />

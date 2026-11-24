@@ -182,19 +182,43 @@ Semua dihubungkan dari frontend lewat **Relayer SDK**, lalu di-deploy ke **Sepol
 | Logo, favicon, loading screen pixel | ✅ Sudah |
 | Hadiah festival 1.000 cUSDT, ikon koin gold | ✅ Sudah |
 | cUSDT shop: outfit, cat rumah, sepeda dan skuter, cincin dan pernikahan, kirim uang ke orang tua | ✅ Sudah |
-| Pisah state permanen / per musim | ⬜ Belum |
-| Level dan XP (Lv1–Lv5) | ⬜ Belum |
-| Papan target musim dan event harian (Hari Pasar, pedagang keliling) | ⬜ Belum |
-| Beli kavling (Lv2) | ⬜ Belum |
-| Gerobak tengah malam | ⬜ Belum |
-| Traktor dan membajak (Lv3) | ⬜ Belum |
-| Karyawan (Lv4) | ⬜ Belum |
-| Lelang tanah dan kontrak pasar (Lv5) | ⬜ Belum |
-| Musim Cepat untuk juri | ⬜ Belum |
+| Pisah state permanen / per musim (`frontend/src/game/progress.ts`) | ✅ Sudah (24 Nov) |
+| Level dan XP (Lv1–Lv5), kartu level up, bar XP di kartu status | ✅ Sudah |
+| Target musim (Farm Office) dan event harian: Hari Pasar (hari 4), pedagang keliling (hari 5) | ✅ Sudah |
+| Beli kavling (Lv2): 3 kavling, bedeng liar dibersihkan dengan cangkul | ✅ Sudah |
+| Gerobak tengah malam (cutscene) | ✅ Sudah |
+| Traktor dan membajak (Lv3): sewa / beli, tombol T, bonus baris lurus | ✅ Sudah |
+| Karyawan (Lv4): maks. 3, ditugaskan per ladang | ✅ Sudah |
+| Lelang tanah tertutup (hari 6) dan kontrak co-op (Lv5) | ✅ Sudah |
+| Musim Cepat untuk juri (menu utama) | ✅ Sudah |
+| Kandang 3 → 5 sapi dan ayam (telur) | ⬜ Belum |
+| Upgrade rumah (gudang, tas, dapur) | ⬜ Belum |
+| Pembeli tengah malam level 2 (pedagang kota, harga +15%) | ⬜ Belum |
+| Pita festival (prestise) di papan desa, papan target fisik di alun-alun | ⬜ Belum |
 | Kontrak FHEVM dan Relayer SDK | ⬜ Belum |
 | Deploy Sepolia, dokumentasi, video demo | ⬜ Belum |
 
-## 13. Ide terkait (belum diputuskan)
+## 13. Catatan implementasi (24 November 2026)
+
+Yang dibuat sedikit berbeda dari rencana awal, beserta alasannya:
+
+| Rencana awal | Yang diimplementasikan | Alasan |
+|---|---|---|
+| Kavling +16 bedeng | **4 × 3 = 12 bedeng** per kavling: West Field ($1.500), Back Lot ($2.500), North Meadow ($4.000) | Ruang kosong di sekitar homestead terbatas (paddock, ladang gandum, videotron, jalan) |
+| Tanah liar baru bisa dipakai setelah Lv3 (traktor) | Lv2 sudah bisa **membersihkan bedeng satu per satu dengan cangkul**; traktor (Lv3) membajak sekaligus dan memberi bonus | Tanpa ini, tanah yang dibeli di Lv2 akan menganggur sampai festival |
+| Barisan rapi = bonus, berantakan = mengurangi hasil | Lurus: bonus +2, agak lurus: +1, miring: 0 (tanpa penalti). Bonus = peluang **25% per poin** dapat 1 hasil tambahan saat panen | Lebih adil untuk pemain baru; tetap terasa |
+| Karyawan memanen ke tas | Karyawan memanen **ke shipping bin** (terjual malam berikutnya) | Pemain tidak perlu mengangkut hasil karyawan |
+| Lelang untuk kavling khusus | Lelang untuk **kavling termurah yang belum dimiliki**; gold ditahan saat menawar, dikembalikan kalau kalah | Tidak perlu lahan tambahan di peta |
+| Peringkat festival dari keuntungan musim | Keuntungan = gold akhir − gold awal musim + nilai isi tas, bin, dan susu. Tetangga: gold musim ini − 300 | Pembelian (kavling, traktor, upah) mengurangi skor musim itu, tapi menguntungkan di musim berikutnya |
+
+Lokasi kode:
+- `frontend/src/game/progress.ts`: level, XP, target, kavling, traktor, karyawan, event harian, lelang, kontrak, Musim Cepat.
+- `frontend/src/game/world.ts`: `PARCELS`, `plotPosition()` untuk bedeng kavling (index 16–51), `PEDDLER_SPOT`.
+- `frontend/src/game/store.ts`: bedeng liar, XP dan penghitung target, gerobak tengah malam, `overnight()` dengan karyawan dan event, festival berdasarkan keuntungan, `newSeason()` yang membawa progres.
+- `frontend/src/components/hud/FarmOffice.tsx`: Farm Office (Goals, Land, Tractor, Farmhands, Co-op) dan kartu level up.
+- `frontend/src/components/scene/Farm.tsx`, `Plot.tsx`, `Player.tsx`, `Cutscene.tsx`: kavling, papan For Sale, traktor, karyawan, pedagang, cutscene gerobak.
+
+## 14. Ide terkait (belum diputuskan)
 
 - **Pasar Festival** (prediction market ala Polymarket dengan taruhan terenkripsi dan pool parimutuel yang diselesaikan oleh hasil festival). Untuk lomba, hanya dengan **cUSDT testnet**. Taruhan dengan uang sungguhan dilarang di Indonesia (KUHP Pasal 303, UU ITE Pasal 27) dan butuh lisensi di negara lain.
 - **Monetisasi lain:** sponsor festival dan videotron, kosmetik musiman, Season Pass, Lembah Privat untuk komunitas, fee pasar tanah.

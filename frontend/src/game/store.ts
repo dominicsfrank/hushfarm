@@ -8,7 +8,8 @@
  *  - at night you may sneak onto one neighbour's farm;
  *  - sleeping ends the day: crops that were watered grow, the shipping bin is
  *    sold, someone may have raided you, and the Hushfarm Gazette reports it;
- *  - after DAYS_PER_SEASON days the Harvest Festival decrypts everything.
+ *  - after DAYS_PER_SEASON days the Harvest Festival decrypts everything;
+ *  - level, land, tractor and farmhands carry over between seasons (./progress.ts).
  *
  * UI-FIRST MILESTONE: everything that will later come from the FHEVM contract
  * (encrypted boards, raid outcomes, aggregate prices, rumours) is simulated
@@ -17,7 +18,8 @@
 import { create } from "zustand";
 import { sfx } from "./audio";
 import { lifeOvernight, useLife } from "./life";
-import { FARMS, type FarmId, HOME_WELL, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
+import { cropPrice, goalText, minuteMs, progressNewSeason, progressOvernight, useProgress, XP } from "./progress";
+import { FARMS, type FarmId, HOME_WELL, parcelBeds, parcelOf, PARCELS, PLAYER_BEDS, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
 
 export type Phase = "MORNING" | "DAY" | "DUSK" | "NIGHT";
 export const PHASES: Phase[] = ["MORNING", "DAY", "DUSK", "NIGHT"];
@@ -66,6 +68,10 @@ export interface Plot {
   defense: Defense;
   /** True while the ciphertext is being produced / the tx is in flight. */
   pending: boolean;
+  /** Wild ground on a parcel: clear it with the hoe or plough it before planting. */
+  wild: boolean;
+  /** Ploughing quality (0..2): straight tractor rows give a bigger harvest. */
+  bonus: number;
 }
 export const isRipe = (p: Plot) => p.crop !== Crop.Empty && p.stage >= CROPS[p.crop as Exclude<Crop, Crop.Empty>].days;
 
@@ -73,7 +79,7 @@ export const isRipe = (p: Plot) => p.crop !== Crop.Empty && p.stage >= CROPS[p.c
 export type Tool = "farm" | "trap" | "steal";
 export type CameraMode = "iso" | "tps" | "fps";
 export const CAMERA_MODES: CameraMode[] = ["iso", "tps", "fps"];
-export type CutsceneId = "prologue" | "festival" | "wedding";
+export type CutsceneId = "prologue" | "festival" | "wedding" | "cart";
 
 export interface Whisper {
   id: number;
@@ -83,7 +89,7 @@ export interface Whisper {
 }
 
 /** What the farmer just did (drives the tool animation, particles and sound). */
-export type ActionKind = "plant" | "water" | "harvest" | "trap" | "steal" | "ship" | "refill" | "milk";
+export type ActionKind = "plant" | "water" | "harvest" | "trap" | "steal" | "ship" | "refill" | "milk" | "clear";
 
 /** Milking: hit the green zone this many times to fill the pail; this many misses and the cow walks off. */
 export const MILK_SQUEEZES = 5;
@@ -220,8 +226,14 @@ export interface GameState {
   endCutscene: () => void;
 }
 
-const emptyPlot = (): Plot => ({ crop: Crop.Empty, stage: 0, watered: false, defense: Defense.None, pending: false });
-const emptyBoard = (): Plot[] => Array.from({ length: PLOT_COUNT }, emptyPlot);
+const emptyPlot = (wild = false, bonus = 0): Plot => ({ crop: Crop.Empty, stage: 0, watered: false, defense: Defense.None, pending: false, wild, bonus });
+/** The home field plus every parcel's beds (wild until cleared; only parcels you own are shown). */
+const emptyBoard = (): Plot[] => Array.from({ length: PLAYER_BEDS }, (_, i) => emptyPlot(i >= PLOT_COUNT));
+/** Beds you can actually use: the home field and the parcels you own. */
+export const ownsBed = (index: number) => {
+  const parcel = parcelOf(index);
+  return !parcel || useProgress.getState().parcels.includes(parcel.id);
+};
 const randomSprouts = () => Array.from({ length: PLOT_COUNT }, () => Math.random() < 0.7);
 
 const neighbours = FARMS.filter((f) => f.id !== "player");
@@ -304,7 +316,9 @@ export const useGame = create<GameState>((set, get) => ({
       const grade = MILK_GRADES[Math.min(next.misses, MILK_GRADES.length - 1)];
       set({ milking: null, milkBag: [...s.milkBag, grade.price], milkedToday: [...s.milkedToday, m.cow] });
       sfx("jingle-quest-complete", { jitter: 0 });
-      s.whisper(`You got a bottle of **${grade.name}** ($${grade.price})! Ship it in the bin to sell it.`, "system");
+      s.whisper(`You got a bottle of **${grade.name}** ($${grade.price})! Ship it in the bin to sell it. +${XP.milk} XP`, "system");
+      useProgress.getState().addXp(XP.milk, "");
+      useProgress.getState().count("milk");
     } else if (next.misses >= MILK_MAX_MISSES) {
       set({ milking: null, milkedToday: [...s.milkedToday, m.cow] });
       sfx("jingle-fail", { jitter: 0 });
@@ -314,8 +328,9 @@ export const useGame = create<GameState>((set, get) => ({
   stopMilking: () => set({ milking: null, pendingMilk: null }),
   goRefill: () => set({ pendingRefill: true, pendingAction: null, moveTarget: [HOME_WELL[0] + 1.6, HOME_WELL[1]] }),
   refillCan: () => {
-    set({ pendingRefill: false, water: CAN_SIZE, lastAction: { kind: "refill", at: Date.now(), pos: HOME_WELL } });
-    get().whisper("Watering can filled at the well. **8 beds** worth of water.", "system");
+    const size = useProgress.getState().canSize;
+    set({ pendingRefill: false, water: size, lastAction: { kind: "refill", at: Date.now(), pos: HOME_WELL } });
+    get().whisper(`Watering can filled at the well. **${size} beds** worth of water.`, "system");
   },
   moveTarget: null,
   teleportTo: null,
@@ -342,7 +357,7 @@ export const useGame = create<GameState>((set, get) => ({
     set({ lastTick: now });
     // the clock stands still on the title screen, in cutscenes, while reading the Gazette and when paused
     if (!s.started || s.cutscene || s.gazette || s.paused) return;
-    const clock = Math.min(MIDNIGHT, s.clock + dt / MINUTE_MS);
+    const clock = Math.min(MIDNIGHT, s.clock + dt / minuteMs());
     if (clock >= MIDNIGHT) {
       s.whisper("You collapsed from exhaustion at midnight and woke up at home...", "alert");
       return get().sleep();
@@ -358,6 +373,13 @@ export const useGame = create<GameState>((set, get) => ({
   sleep: () => {
     const s = get();
     if (!s.started || s.cutscene) return;
+    useProgress.setState({ driving: false });
+    const binned = s.shipping[Crop.Carrot] + s.shipping[Crop.Pumpkin] + s.shipping[Crop.Golden] + s.milkShipped.length;
+    if (binned) {
+      // the midnight buyer collects the bin, then the night passes
+      set({ clock: 23 * 60 + 40, phase: "NIGHT" });
+      return get().playCutscene("cart");
+    }
     overnight();
   },
 
@@ -427,12 +449,14 @@ export const useGame = create<GameState>((set, get) => ({
     const s = get();
     set({ cutscene: null, beat: 0, lastTick: Date.now() });
     if (s.cutscene === "festival") newSeason();
+    if (s.cutscene === "cart") overnight();
     if (s.cutscene === "wedding") {
       set({ teleportTo: [0, -48] }); // the newlyweds walk home together
       useLife.getState().marry();
     }
     if (s.cutscene === "prologue") set({ teleportTo: [0, -44.5] }); // hop off the cart at your gate
     if (s.cutscene === "prologue") s.whisper("Tip: click a bed to **plant**, click again to **water**. Ripe crops go in the **shipping bin** by your house.", "system");
+    if (s.cutscene === "prologue") s.whisper(`📋 This season's goals are in the **Farm Office**: ${useProgress.getState().goals.map(goalText).join(" · ")}. Harvests and goals earn **XP** to level up your farm.`, "system");
   },
 }));
 
@@ -450,8 +474,15 @@ function updatePlot(index: number, patch: Partial<Plot>) {
 function farmPlot(index: number) {
   const s = useGame.getState();
   const plot = s.plots[index];
-  if (plot.pending) return;
+  if (plot.pending || !ownsBed(index)) return;
   const act = (kind: ActionKind) => useGame.setState({ lastAction: { kind, at: Date.now(), pos: plotPosition("player", index) } });
+  if (plot.wild) {
+    // a parcel bed still under grass and stones: the hoe clears it (the tractor does whole rows)
+    act("clear");
+    updatePlot(index, { pending: true });
+    useProgress.getState().addXp(XP.clear, "");
+    return later(1200, () => updatePlot(index, { wild: false, pending: false }));
+  }
   if (plot.crop === Crop.Empty) {
     const crop = s.seed;
     if (crop === Crop.Empty || s.seeds[crop] <= 0) {
@@ -459,14 +490,19 @@ function farmPlot(index: number) {
     }
     useGame.setState({ seeds: { ...s.seeds, [crop]: s.seeds[crop] - 1 }, seed: crop === Crop.Golden ? Crop.Carrot : crop });
     act("plant");
+    useProgress.getState().count("plant");
     updatePlot(index, { crop, stage: 0, watered: false, pending: true });
     return later(1100, () => updatePlot(index, { pending: false }));
   }
   if (isRipe(plot)) {
     act("harvest");
-    useGame.setState({ bag: { ...s.bag, [plot.crop]: s.bag[plot.crop] + 1 } });
+    // straight tractor rows (an encrypted euint8 bonus onchain) sometimes give an extra crop
+    const extra = plot.bonus > 0 && Math.random() < plot.bonus * 0.25 ? 1 : 0;
+    useGame.setState({ bag: { ...s.bag, [plot.crop]: s.bag[plot.crop] + 1 + extra } });
     updatePlot(index, { crop: Crop.Empty, stage: 0, watered: false });
-    return s.whisper(`Harvested a **${CROPS[plot.crop as Exclude<Crop, Crop.Empty>].name}**! Drop it in the shipping bin to sell it.`, "system");
+    useProgress.getState().addXp(XP.harvest, "");
+    const name = CROPS[plot.crop as Exclude<Crop, Crop.Empty>].name;
+    return s.whisper(`Harvested ${extra ? `**2 ${name}s** (straight rows pay off!)` : `a **${name}**`}! Drop it in the shipping bin to sell it. +${XP.harvest} XP`, "system");
   }
   if (!plot.watered) {
     if (s.water <= 0) {
@@ -482,7 +518,8 @@ function farmPlot(index: number) {
 function mockDefend(index: number) {
   const s = useGame.getState();
   const plot = s.plots[index];
-  if (plot.pending) return;
+  if (plot.pending || !ownsBed(index)) return;
+  if (plot.wild) return s.whisper("Clear this bed first: a trap needs tilled soil.", "system");
   useGame.setState({ lastAction: { kind: "trap", at: Date.now(), pos: plotPosition("player", index) } });
   if (plot.defense !== Defense.None) {
     // pick it back up
@@ -537,16 +574,29 @@ function onPhaseStart(phase: Phase) {
 function overnight() {
   const s = useGame.getState();
   const lines: string[] = [];
-  const price = { [Crop.Carrot]: s.prices.carrot, [Crop.Pumpkin]: s.prices.pumpkin, [Crop.Golden]: 600 } as Record<Crop, number>;
+  const price = { [Crop.Carrot]: cropPrice(Crop.Carrot, s.prices), [Crop.Pumpkin]: cropPrice(Crop.Pumpkin, s.prices), [Crop.Golden]: 600 } as Record<Crop, number>;
 
   // the shipping bin is emptied at dawn
   const sold =
     s.shipping[Crop.Carrot] * price[Crop.Carrot] + s.shipping[Crop.Pumpkin] * price[Crop.Pumpkin] + s.shipping[Crop.Golden] * price[Crop.Golden] +
     s.milkShipped.reduce((a, b) => a + b, 0);
-  if (sold) lines.push(`The shipping bin sold for **$${sold}**.`);
+  if (sold) lines.push(`The midnight buyer paid **$${sold}** for your shipping bin.`);
+  const prog = useProgress.getState();
+  if (s.shipping[Crop.Carrot]) prog.count("carrots", s.shipping[Crop.Carrot]);
+  if (s.shipping[Crop.Pumpkin]) prog.count("pumpkins", s.shipping[Crop.Pumpkin]);
+  if (sold) prog.count("earn", sold);
 
   // your spouse waters a few dry beds; letters from home arrive
   const life = lifeOvernight(s.plots, s.day + 1);
+  // farmhands water every planted bed of their (encrypted) field before bed
+  const hands = prog.farmhands;
+  const zoneBeds = (zone: string) => (zone === "home" ? Array.from({ length: PLOT_COUNT }, (_, i) => i) : prog.parcels.includes(zone) ? parcelBeds(PARCELS.find((p) => p.id === zone)!) : []);
+  for (const h of hands) {
+    let n = 0;
+    const beds = new Set(zoneBeds(h.zone));
+    life.plots = life.plots.map((p, i) => (beds.has(i) && p.crop !== Crop.Empty && !p.watered && !p.wild ? (n++, { ...p, watered: true }) : p));
+    if (n) lines.push(`__${h.name}__ watered **${n} bed${n > 1 ? "s" : ""}** in ${h.zone === "home" ? "the home field" : PARCELS.find((p) => p.id === h.zone)!.name}.`);
+  }
 
   // watered beds grow one stage
   let grew = 0, dry = 0;
@@ -567,10 +617,13 @@ function overnight() {
   const log: string[] = [];
   if (Math.random() < 0.55) {
     const thief = neighbours[Math.floor(Math.random() * neighbours.length)];
-    const i = Math.floor(Math.random() * PLOT_COUNT);
+    const usable = plots.map((_, k) => k).filter((k) => ownsBed(k) && !plots[k].wild);
+    const i = usable[Math.floor(Math.random() * usable.length)];
     const target = plots[i];
     if (target.defense === Defense.GuardDog || target.defense === Defense.Scarecrow) {
-      lines.push(`Your **${DEFENSES[target.defense].name}** scared off a thief at plot ${plotLabel(i)}! Muddy boot prints lead **${FROM[thief.id]}**...`);
+      lines.push(`Your **${DEFENSES[target.defense].name}** scared off a thief at plot ${plotLabel(i)}! Muddy boot prints lead **${FROM[thief.id]}**... +${XP.scare} XP`);
+      prog.count("scare");
+      prog.addXp(XP.scare, "");
       log.push(`__${thief.owner}__ tried to raid __FarmerNeo__ and was scared off`);
     } else if (target.defense === Defense.Decoy) {
       lines.push(`Someone dug up your **decoy** at plot ${plotLabel(i)}. Ha! Nothing there.`);
@@ -579,7 +632,7 @@ function overnight() {
       const name = CROPS[target.crop as Exclude<Crop, Crop.Empty>].name;
       lines.push(`A thief took your **${name}** from plot ${plotLabel(i)}! A torn sleeve was found... it smelled of the **${FROM[thief.id]}** fields.`);
       log.push(`__${thief.owner}__ stole a **${name}** from __FarmerNeo__`);
-      plots = plots.map((p, k) => (k === i ? emptyPlot() : p));
+      plots = plots.map((p, k) => (k === i ? emptyPlot(false, p.bonus) : p));
     } else {
       lines.push("Footsteps crossed your empty beds last night. Nothing was taken.");
     }
@@ -594,10 +647,25 @@ function overnight() {
   const prices = { golden: null, pumpkin: jitter(s.prices.pumpkin), carrot: jitter(s.prices.carrot) };
   lines.push(`Market (from the encrypted total supply): Carrot **$${prices.carrot}**, Pumpkin **$${prices.pumpkin}**.`);
 
+  // farmhands bring in whatever ripened in their field: it goes in the bin for tomorrow night
+  const shipping = counts();
+  for (const h of hands) {
+    const beds = new Set(zoneBeds(h.zone));
+    let n = 0;
+    plots = plots.map((p, i) => {
+      if (!beds.has(i) || !isRipe(p)) return p;
+      shipping[p.crop] += 1;
+      n++;
+      return { ...p, crop: Crop.Empty, stage: 0, watered: false };
+    });
+    if (n) lines.push(`__${h.name}__ harvested **${n} crop${n > 1 ? "s" : ""}** into the shipping bin.`);
+  }
+
   const day = s.day + 1;
+  lines.push(...progressOvernight(day));
   useGame.setState({
-    gold: s.gold + sold,
-    shipping: counts(),
+    gold: useGame.getState().gold + sold, // wages may have been paid in the meantime
+    shipping,
     plots,
     neighbourGold,
     prices,
@@ -633,8 +701,12 @@ function festivalResult(): FestivalResult {
   const s = useGame.getState();
   const value = (c: Counts) => c[Crop.Carrot] * s.prices.carrot + c[Crop.Pumpkin] * s.prices.pumpkin + c[Crop.Golden] * 600;
   const standings: Standing[] = [
-    { id: "player" as FarmId, name: "FarmerNeo", gold: s.gold + value(s.bag) + value(s.shipping) + [...s.milkBag, ...s.milkShipped].reduce((a, b) => a + b, 0) },
-    ...neighbours.map((n) => ({ id: n.id, name: n.owner, gold: s.neighbourGold[n.id] })),
+    {
+      id: "player" as FarmId,
+      name: "FarmerNeo",
+      gold: Math.max(0, s.gold - useProgress.getState().seasonStartGold) + value(s.bag) + value(s.shipping) + [...s.milkBag, ...s.milkShipped].reduce((a, b) => a + b, 0),
+    },
+    ...neighbours.map((n) => ({ id: n.id, name: n.owner, gold: s.neighbourGold[n.id] - 300 })),
   ].sort((a, b) => b.gold - a.gold);
   const golden = neighbours[Math.floor(Math.random() * neighbours.length)];
   const reveals = [
@@ -647,24 +719,39 @@ function festivalResult(): FestivalResult {
 
 function newSeason() {
   const s = useGame.getState();
+  const prog = useProgress.getState();
+  // festival XP by rank (this season's earnings, decrypted at the festival)
+  const rank = s.festival ? s.festival.standings.findIndex((x) => x.id === "player") : -1;
+  if (rank >= 0) prog.addXp(XP.festival[Math.min(rank, XP.festival.length - 1)], `festival rank #${rank + 1}`);
+  const fresh = STARTING();
   useGame.setState({
-    ...STARTING(),
-    gold: 300 + Math.round((s.festival?.standings.find((x) => x.id === "player")?.gold ?? 0) * 0.25), // a little carried over
+    ...fresh,
+    // everything you built up carries over; only the fields are cleared and the Golden Seed comes back
+    gold: s.gold,
+    seeds: { ...s.seeds, [Crop.Golden]: 1 },
+    traps: s.traps,
+    bag: s.bag,
+    shipping: s.shipping,
+    plots: s.plots.map((p) => emptyPlot(p.wild, p.bonus)),
     season: s.season + 1,
     cusdt: s.cusdt + (s.festival?.winner.id === "player" ? PRIZE_CUSDT : 0),
     day: 1,
     clock: WAKE,
     phase: "MORNING",
     festival: null,
+    water: prog.canSize,
     gazette: {
       season: s.season + 1,
       day: 1,
       lines: [
         ...(s.festival?.winner.id === "player" ? [`**${PRIZE_LABEL} cUSDT** prize money arrived in your wallet as a confidential transfer.`] : []),
         "A brand-new season! Fields are cleared and the Golden Seed is back in your bag.",
-        "A quarter of last season's earnings was kept as savings.",
+        "Your gold, level, land, tractor and farmhands carry over. The festival ranks only what you earn **this** season.",
       ],
       rumor: RUMORS[0],
     },
   });
+  progressNewSeason(s.gold);
+  const goals = useProgress.getState().goals.map(goalText).join(" · ");
+  useGame.setState((st) => ({ gazette: st.gazette && { ...st.gazette, lines: [...st.gazette.lines, `📋 New season goals: **${goals}**.`] } }));
 }

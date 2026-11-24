@@ -12,8 +12,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { type ActionKind, Crop, type GameState, isRipe, MILK_SQUEEZES, useGame } from "@/game/store";
-import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
+import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, PARCELS, parcelBeds, PLOT_SIZE, plotLabel, plotPosition, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
+import { sfx } from "@/game/audio";
 import { OUTFITS, PORCH, RIDES, type RideId, useLife } from "@/game/life";
+import { useProgress, XP } from "@/game/progress";
 import { bicycle, handTool, scooter, type ToolKind } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { ActionFx } from "./ActionFx";
@@ -75,13 +77,13 @@ function idleTool(s: GameState): ToolKind {
   const h = s.hovered;
   if (h?.farm === "player") {
     const p = s.plots[h.index];
-    return p.crop === Crop.Empty ? "seeds" : isRipe(p) ? "sickle" : "can";
+    return p.wild ? "hoe" : p.crop === Crop.Empty ? "seeds" : isRipe(p) ? "sickle" : "can";
   }
   return "can";
 }
-const ACTION_TOOL: Record<ActionKind, ToolKind> = { plant: "seeds", water: "can", harvest: "sickle", trap: "hammer", steal: "lantern", ship: "basket", refill: "can", milk: "basket" };
+const ACTION_TOOL: Record<ActionKind, ToolKind> = { plant: "seeds", water: "can", harvest: "sickle", trap: "hammer", steal: "lantern", ship: "basket", refill: "can", milk: "basket", clear: "hoe" };
 /** How long each action's animation runs (seconds). */
-const ACTION_TIME: Record<ActionKind, number> = { plant: 1, water: 1.3, harvest: 0.8, trap: 0.9, steal: 0.9, ship: 0.7, refill: 1.6, milk: 0.3 };
+const ACTION_TIME: Record<ActionKind, number> = { plant: 1, water: 1.3, harvest: 0.8, trap: 0.9, steal: 0.9, ship: 0.7, refill: 1.6, milk: 0.3, clear: 1.1 };
 
 /** The tool in the farmer's hand. The hand bone's forward is the model's back, hence the half turn. */
 function HeldTool({ kind, inHand = true, visible = true }: { kind: ToolKind; inHand?: boolean; visible?: boolean }) {
@@ -95,7 +97,7 @@ function HeldTool({ kind, inHand = true, visible = true }: { kind: ToolKind; inH
     </group>
   );
 }
-const TOOL_KINDS: ToolKind[] = ["can", "hammer", "lantern", "basket", "seeds", "sickle"];
+const TOOL_KINDS: ToolKind[] = ["can", "hammer", "lantern", "basket", "seeds", "sickle", "hoe"];
 
 /** Every tool is mounted in the hand at once and only the held one is shown: switching never mounts anything. */
 function ToolRack({ held, inHand = true }: { held: ToolKind | null; inHand?: boolean }) {
@@ -106,6 +108,10 @@ const RIDE_SEAT: Record<RideId, number> = { bike: 0.4, scooter: 0.2 };
 const RIDE_FORWARD: Record<RideId, number> = { bike: 0.32, scooter: 0.5 };
 /** The voxel rides are modelled at real size; the chunky BlockImagine farmer needs them a little bigger. */
 const RIDE_SCALE: Record<RideId, number> = { bike: 1.25, scooter: 1.3 };
+/** On the tractor: the seat height, where the seat sits relative to the model, and how fast it crawls. */
+const TRACTOR = { seat: 0.62, forward: 0.15, speed: 1.3, plough: 1.5 };
+/** Where the tractor waits by the barn (it drives itself back there when you climb down). */
+const TRACTOR_HOME: [number, number] = [FARM_BY_ID.player.center[0] + 6.6, FARM_BY_ID.player.center[1] - 2.7];
 
 /** The vehicles you own, each in its chosen paint (only the active one is shown). */
 function Rides() {
@@ -127,7 +133,9 @@ export function Player() {
     if (lastAction) setActing(lastAction.kind);
   }, [lastAction]);
   const milkingNow = useGame((s) => !!s.milking);
-  const onRide = useLife((s) => !!s.riding);
+  const onBike = useLife((s) => !!s.riding);
+  const onTractor = useProgress((s) => s.driving);
+  const onRide = onBike || onTractor;
   const held: ToolKind | null = milkingNow || onRide ? null : acting ? ACTION_TOOL[acting] : idle;
   const mode = useGame((s) => s.cameraMode);
   const outfit = useLife((s) => OUTFITS.find((o) => o.id === s.outfit)?.model ?? "farmer");
@@ -150,6 +158,7 @@ export function Player() {
   const milkWalk = useRef(0);
   const ride = useRef<THREE.Group>(null);
   const parkedRide = useRef<THREE.Group>(null);
+  const tractor = useRef<THREE.Group>(null);
   const pedal = useRef(0);
   // Always mounted, only its intensity changes: adding/removing a light makes three.js recompile every shader.
   const handLight = useRef<THREE.PointLight>(null);
@@ -193,7 +202,16 @@ export function Player() {
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
       const key = e.key.toLowerCase();
       if (key === "v" && !e.repeat) useGame.getState().cycleCamera();
-      if (key === "r" && !e.repeat) useLife.getState().toggleRide();
+      if (key === "r" && !e.repeat && !useProgress.getState().driving) useLife.getState().toggleRide();
+      if (key === "t" && !e.repeat) {
+        const p = runtime.player;
+        const prog = useProgress.getState();
+        if (!prog.driving && Math.hypot(p.x - TRACTOR_HOME[0], p.z - TRACTOR_HOME[1]) > 4.5) useGame.getState().whisper("Walk over to the tractor by the barn, then press **T**.", "system");
+        else {
+          if (useLife.getState().riding) useLife.getState().toggleRide();
+          prog.toggleDrive();
+        }
+      }
       keys.current.add(key);
     };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
@@ -281,6 +299,7 @@ export function Player() {
         last = st.lastAction;
         action.current = { kind: last.kind, elapsed: 0, pos: last.pos };
         if (useLife.getState().riding) useLife.getState().toggleRide(); // hop off to work the bed
+        if (useProgress.getState().driving) useProgress.setState({ driving: false });
       }
     });
   }, []);
@@ -343,10 +362,38 @@ export function Player() {
     set("head_bone", 0.38 + Math.sin(t * 0.7) * 0.03);
     return true;
   };
+  const drove = useRef(false);
+  /**
+   * The plough behind the tractor turns any wild bed of a parcel you own into
+   * tilled soil. Rows driven straight along the field (heading close to the
+   * grid axes) earn a harvest bonus: an encrypted euint8 in the contract.
+   */
+  const plough = (pos: THREE.Vector3, h: number) => {
+    const bx = pos.x - Math.sin(h) * TRACTOR.plough, bz = pos.z - Math.cos(h) * TRACTOR.plough;
+    const st = useGame.getState();
+    const owned = useProgress.getState().parcels;
+    const half = PLOT_SIZE / 2 + 0.1;
+    let hit = -1;
+    for (const parcel of PARCELS) {
+      if (!owned.includes(parcel.id)) continue;
+      for (const i of parcelBeds(parcel)) {
+        if (!st.plots[i].wild) continue;
+        const [x, z] = plotPosition("player", i);
+        if (Math.abs(bx - x) < half && Math.abs(bz - z) < half) hit = i;
+      }
+    }
+    if (hit < 0) return;
+    const straight = 1 - Math.abs(Math.sin(2 * h));
+    const bonus = straight > 0.97 ? 2 : straight > 0.85 ? 1 : 0;
+    useGame.setState({ plots: st.plots.map((p, i) => (i === hit ? { ...p, wild: false, bonus } : p)) });
+    useProgress.getState().addXp(XP.clear, "");
+    sfx("hoe-dig", { volume: 0.7 });
+    if (bonus === 2) st.whisper(`Ploughed ${plotLabel(hit)} dead straight: **+2 harvest bonus** (encrypted).`, "system");
+  };
   const rideRest = useRef<Map<THREE.Object3D, THREE.Euler> | null>(null);
   /** On the scooter: sitting tall, hands on the bars. On the bike: pedalling. */
   const ridingPose = (model: THREE.Object3D) => {
-    const riding = useLife.getState().riding;
+    const riding = useProgress.getState().driving ? "tractor" : useLife.getState().riding;
     const names = ["leg_upper_right_bone", "leg_upper_left_bone", "leg_lower_right_bone", "leg_lower_left_bone", "arm_upper_right_bone", "arm_upper_left_bone", "arm_lower_right_bone", "arm_lower_left_bone"];
     if (!riding) {
       if (rideRest.current) {
@@ -430,6 +477,10 @@ export function Player() {
       case "refill": // lower the can over the well's rim and lift it back up, full
         pose(arm, 0.75 * e);
         pose(fore, 0.5 * e);
+        break;
+      case "clear": // two big hoe chops into the turf
+        pose(arm, 2.3 * Math.abs(Math.sin(k * Math.PI * 2)));
+        pose(fore, 0.3 * e);
         break;
       case "trap": // two hammer taps to drive the stake in
         pose(arm, 2.1 * Math.abs(Math.sin(k * Math.PI * 2)));
@@ -535,11 +586,16 @@ export function Player() {
     const life = useLife.getState();
     const riding = life.riding;
     if (riding && (s.pendingMilk !== null || s.pendingRefill)) life.toggleRide(); // off the saddle to milk or fetch water
-    const speed = dir.lengthSq() > 0 ? (riding ? WALK * RIDES[riding].speed * (running ? 1.25 : 1) : running ? RUN : WALK) : 0;
+    const driving = useProgress.getState().driving;
+    if (driving && (s.pendingMilk !== null || s.pendingRefill)) useProgress.setState({ driving: false });
+    if (driving && !drove.current) pos.set(TRACTOR_HOME[0], 0, TRACTOR_HOME[1] + 0.6); // climb into the seat
+    drove.current = driving;
+    const speed = dir.lengthSq() > 0 ? (driving ? WALK * TRACTOR.speed : riding ? WALK * RIDES[riding].speed * (running ? 1.25 : 1) : running ? RUN : WALK) : 0;
     pos.addScaledVector(dir, speed * dt);
     collide(pos);
     pos.y = groundHeight(pos.x, pos.z);
-    motion.current.speed = riding || speed === 0 ? 0 : running ? 1.7 : 1.1;
+    motion.current.speed = riding || driving || speed === 0 ? 0 : running ? 1.7 : 1.1;
+    if (driving && speed > 0) plough(pos, heading.current);
     pedal.current += speed * dt * 1.6;
 
     // face where we walk (fps: always face where we look)
@@ -552,6 +608,14 @@ export function Player() {
     heading.current += diff * Math.min(1, dt * 12);
     g.position.copy(pos);
     if (riding) g.position.y += RIDE_SEAT[riding];
+    if (driving) g.position.y += TRACTOR.seat;
+    if (tractor.current) {
+      tractor.current.visible = driving;
+      if (driving) {
+        tractor.current.position.set(pos.x - Math.sin(heading.current) * TRACTOR.forward, pos.y, pos.z - Math.cos(heading.current) * TRACTOR.forward);
+        tractor.current.rotation.y = heading.current;
+      }
+    }
     g.rotation.y = heading.current;
     g.visible = m !== "fps";
     // the bike / scooter under the farmer, or parked where they got off
@@ -665,6 +729,9 @@ export function Player() {
       </group>
       <group ref={ride} visible={false}>
         <Rides />
+      </group>
+      <group ref={tractor} visible={false}>
+        <AnimatedModel name="tractor" lod={false} />
       </group>
       <group ref={parkedRide} visible={false} rotation-y={-0.6}>
         <Rides />

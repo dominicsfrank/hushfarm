@@ -20,6 +20,7 @@ const ACTION_SFX: Record<ActionKind, [Parameters<typeof sfx>[0], number, number]
   ship: [],
   refill: [["splash", 250, 0.7], ["watering", 700, 0.6]],
   milk: [["splash", 60, 0.35]],
+  clear: [["hoe-dig", 150, 1], ["bush-rustle", 400, 0.7], ["hoe-dig", 700, 1]],
 };
 
 function chooseTrack(): Track {
