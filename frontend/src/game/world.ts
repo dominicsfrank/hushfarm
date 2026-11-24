@@ -77,9 +77,14 @@ export const BACK_WINDMILL: [number, number] = [-7.5, -69];
 export const PADDOCK: [number, number, number, number] = [PX - 26, PZ - 15, PX - 14, PZ - 4.5];
 /**
  * Milking stalls: your cows keep to a neat row along the north fence of the
- * paddock, each ambling around her own stall and facing the yard (+z).
+ * paddock, each ambling around her own stall and facing the yard (+z). Five
+ * stalls: three cows use every other one until the bigger barn fills the row.
  */
-export const COW_STALLS: [number, number][] = [0, 1, 2].map((i) => [PADDOCK[0] + 2.2 + i * 3.4, PADDOCK[1] + 3.3]);
+export const COW_STALLS: [number, number][] = [0, 1, 2, 3, 4].map((i) => [PADDOCK[0] + 1.8 + i * 2.1, PADDOCK[1] + 3.3]);
+/** Which stall each cow stands in, for a herd of 3 or 5. */
+export const cowStall = (index: number, herd: number) => COW_STALLS[herd >= 5 ? index : index * 2];
+/** The hen house in the corner of your yard (bought in the Farm Office). */
+export const HEN_HOUSE: [number, number] = [PX - 9.2, PZ + 7.9];
 export const WHEAT: [number, number, number, number] = [PX + 12.5, PZ - 14.5, PX + 22, PZ - 4.5];
 export const VEG_GARDEN: [number, number, number, number] = [PX - 12, PZ + 13, PX - 2.6, PZ + 21];
 

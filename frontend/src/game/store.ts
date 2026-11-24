@@ -16,10 +16,11 @@
  * locally in the `mock*` / `overnight` helpers — the seam for the Relayer SDK.
  */
 import { create } from "zustand";
+import { runtime } from "@/three/shared";
 import { sfx } from "./audio";
 import { lifeOvernight, useLife } from "./life";
-import { cropPrice, goalText, minuteMs, progressNewSeason, progressOvernight, useProgress, XP } from "./progress";
-import { FARMS, type FarmId, HOME_WELL, parcelBeds, parcelOf, PARCELS, PLAYER_BEDS, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
+import { cropPrice, EGG_PRICE, EGGS_PER_DAY, goalText, hasUpgrade, minuteMs, progressNewSeason, progressOvernight, useProgress, XP } from "./progress";
+import { FARMS, type FarmId, HOME_DOOR, HOME_WELL, parcelBeds, parcelOf, PARCELS, PLAYER_BEDS, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
 
 export type Phase = "MORNING" | "DAY" | "DUSK" | "NIGHT";
 export const PHASES: Phase[] = ["MORNING", "DAY", "DUSK", "NIGHT"];
@@ -100,6 +101,7 @@ export const MILK_GRADES = [
   { name: "Fresh Milk", price: 130 },
   { name: "Milk", price: 90 },
 ] as const;
+/** Cows in the base herd (the bigger barn upgrade makes it 5: see progress.cowCount). */
 export const COWS = 3;
 export interface Milking { cow: number; squeezes: number; misses: number; at: number }
 /** How many beds a full watering can waters. */
@@ -173,6 +175,11 @@ export interface GameState {
   /** The cow the farmer is walking over to milk. */
   pendingMilk: number | null;
   milking: Milking | null;
+  /** Eggs in your rucksack / in the shipping bin, and the ones waiting in the coop. */
+  eggBag: number;
+  eggShipped: number;
+  eggsReady: number;
+  collectEggs: () => void;
   goMilk: (cow: number) => void;
   startMilking: (cow: number) => void;
   squeeze: (good: boolean) => void;
@@ -297,6 +304,16 @@ export const useGame = create<GameState>((set, get) => ({
   milkedToday: [],
   pendingMilk: null,
   milking: null,
+  eggBag: 0,
+  eggShipped: 0,
+  eggsReady: 0,
+  collectEggs: () => {
+    const s = get();
+    if (!s.eggsReady) return s.whisper("No eggs yet. The hens lay again tomorrow morning.", "system");
+    sfx("pickup-item");
+    set({ eggBag: s.eggBag + s.eggsReady, eggsReady: 0 });
+    s.whisper(`Collected **${s.eggsReady} eggs** from the hen house. Ship them in the bin ($${EGG_PRICE} each).`, "system");
+  },
   goMilk: (cow) => {
     const s = get();
     if (s.milking) return;
@@ -326,7 +343,14 @@ export const useGame = create<GameState>((set, get) => ({
     }
   },
   stopMilking: () => set({ milking: null, pendingMilk: null }),
-  goRefill: () => set({ pendingRefill: true, pendingAction: null, moveTarget: [HOME_WELL[0] + 1.6, HOME_WELL[1]] }),
+  goRefill: () => {
+    // with the kitchen there's a tap at the porch: use whichever is closer
+    const p = runtime.player;
+    const tap: [number, number] = [HOME_DOOR[0] + 1.2, HOME_DOOR[1] + 1.4];
+    const well: [number, number] = [HOME_WELL[0] + 1.6, HOME_WELL[1]];
+    const to = hasUpgrade("kitchen") && Math.hypot(p.x - tap[0], p.z - tap[1]) < Math.hypot(p.x - well[0], p.z - well[1]) ? tap : well;
+    set({ pendingRefill: true, pendingAction: null, moveTarget: to });
+  },
   refillCan: () => {
     const size = useProgress.getState().canSize;
     set({ pendingRefill: false, water: size, lastAction: { kind: "refill", at: Date.now(), pos: HOME_WELL } });
@@ -374,7 +398,7 @@ export const useGame = create<GameState>((set, get) => ({
     const s = get();
     if (!s.started || s.cutscene) return;
     useProgress.setState({ driving: false });
-    const binned = s.shipping[Crop.Carrot] + s.shipping[Crop.Pumpkin] + s.shipping[Crop.Golden] + s.milkShipped.length;
+    const binned = s.shipping[Crop.Carrot] + s.shipping[Crop.Pumpkin] + s.shipping[Crop.Golden] + s.milkShipped.length + s.eggShipped;
     if (binned) {
       // the midnight buyer collects the bin, then the night passes
       set({ clock: 23 * 60 + 40, phase: "NIGHT" });
@@ -414,13 +438,15 @@ export const useGame = create<GameState>((set, get) => ({
   },
   shipBag: () => {
     const s = get();
-    const n = s.bag[Crop.Carrot] + s.bag[Crop.Pumpkin] + s.bag[Crop.Golden] + s.milkBag.length;
+    const n = s.bag[Crop.Carrot] + s.bag[Crop.Pumpkin] + s.bag[Crop.Golden] + s.milkBag.length + s.eggBag;
     if (!n) return s.whisper("Your rucksack is empty. Harvest something first!", "system");
     set({
       shipping: counts(s.shipping[Crop.Carrot] + s.bag[Crop.Carrot], s.shipping[Crop.Pumpkin] + s.bag[Crop.Pumpkin], s.shipping[Crop.Golden] + s.bag[Crop.Golden]),
       bag: counts(),
       milkShipped: [...s.milkShipped, ...s.milkBag],
       milkBag: [],
+      eggShipped: s.eggShipped + s.eggBag,
+      eggBag: 0,
       lastAction: { kind: "ship", at: Date.now(), pos: SHIPPING_BIN },
     });
     sfx("sell-coins");
@@ -577,10 +603,11 @@ function overnight() {
   const price = { [Crop.Carrot]: cropPrice(Crop.Carrot, s.prices), [Crop.Pumpkin]: cropPrice(Crop.Pumpkin, s.prices), [Crop.Golden]: 600 } as Record<Crop, number>;
 
   // the shipping bin is emptied at dawn
-  const sold =
-    s.shipping[Crop.Carrot] * price[Crop.Carrot] + s.shipping[Crop.Pumpkin] * price[Crop.Pumpkin] + s.shipping[Crop.Golden] * price[Crop.Golden] +
-    s.milkShipped.reduce((a, b) => a + b, 0);
-  if (sold) lines.push(`The midnight buyer paid **$${sold}** for your shipping bin.`);
+  // the kitchen turns milk and eggs into cheese and pies (+30%); the town merchant pays 15% more for everything
+  const dairy = (s.milkShipped.reduce((a, b) => a + b, 0) + s.eggShipped * EGG_PRICE) * (hasUpgrade("kitchen") ? 1.3 : 1);
+  const crops = s.shipping[Crop.Carrot] * price[Crop.Carrot] + s.shipping[Crop.Pumpkin] * price[Crop.Pumpkin] + s.shipping[Crop.Golden] * price[Crop.Golden];
+  const sold = Math.round((crops + dairy) * (hasUpgrade("merchant") ? 1.15 : 1));
+  if (sold) lines.push(`The ${hasUpgrade("merchant") ? "town merchant" : "midnight buyer"} paid **$${sold}** for your shipping bin${hasUpgrade("kitchen") && dairy ? " (cheese and pies included)" : ""}.`);
   const prog = useProgress.getState();
   if (s.shipping[Crop.Carrot]) prog.count("carrots", s.shipping[Crop.Carrot]);
   if (s.shipping[Crop.Pumpkin]) prog.count("pumpkins", s.shipping[Crop.Pumpkin]);
@@ -676,6 +703,8 @@ function overnight() {
     pendingAction: null,
     pendingRefill: false,
     milkShipped: [],
+    eggShipped: 0,
+    eggsReady: hasUpgrade("coop") ? EGGS_PER_DAY : 0,
     milkedToday: [],
     milking: null,
     pendingMilk: null,
@@ -751,7 +780,7 @@ function newSeason() {
       rumor: RUMORS[0],
     },
   });
-  progressNewSeason(s.gold);
+  progressNewSeason(s.gold, rank >= 0 ? { season: s.season, rank: rank + 1 } : null);
   const goals = useProgress.getState().goals.map(goalText).join(" · ");
   useGame.setState((st) => ({ gazette: st.gazette && { ...st.gazette, lines: [...st.gazette.lines, `📋 New season goals: **${goals}**.`] } }));
 }

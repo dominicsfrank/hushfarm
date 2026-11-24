@@ -99,6 +99,27 @@ export const PEDDLER = [
 ] as const;
 export type PeddlerItem = (typeof PEDDLER)[number]["id"];
 
+/* ---------------------------------------------------------------- upgrades */
+
+export type UpgradeId = "barn" | "coop" | "kitchen" | "merchant" | "plough2";
+export interface Upgrade { id: UpgradeId; name: string; note: string; price: number; level: number; needs?: (s: ProgressState) => string | null }
+/** One-off improvements bought with gold in the Farm Office. */
+export const UPGRADES: Upgrade[] = [
+  { id: "coop", name: "Hen House", note: "Your hens lay 4 eggs every morning. Collect them at the coop and ship them ($45 each).", price: 900, level: 2 },
+  { id: "barn", name: "Bigger Barn", note: "Room for 5 cows instead of 3: two more bottles of milk a day.", price: 1800, level: 3 },
+  { id: "kitchen", name: "Farmhouse Kitchen", note: "Fill the watering can at your porch tap, and turn milk and eggs into cheese and pies: dairy sells for 30% more.", price: 3000, level: 3 },
+  { id: "merchant", name: "Town Merchant", note: "A bigger buyer collects your bin at midnight and pays 15% more for everything.", price: 1200, level: 3 },
+  { id: "plough2", name: "Double Plough", note: "The tractor ploughs two rows at a time.", price: 900, level: 4, needs: (s) => (s.tractor === "owned" ? null : "Buy the tractor first") },
+];
+export const hasUpgrade = (id: UpgradeId) => useProgress.getState().upgrades.includes(id);
+/** Your herd: 3 cows, 5 with the bigger barn. */
+export const cowCount = (upgrades: string[]) => (upgrades.includes("barn") ? 5 : 3);
+export const EGG_PRICE = 45;
+export const EGGS_PER_DAY = 4;
+
+/** A festival result kept forever: the ribbon on the village board. */
+export interface Ribbon { season: number; rank: number }
+
 /* ------------------------------------------------------------------- state */
 
 export interface Auction { parcel: string | null; bid: number; day: number }
@@ -118,6 +139,8 @@ export interface ProgressState {
   farmhands: Farmhand[];
   canSize: number;
   bought: string[];
+  upgrades: UpgradeId[];
+  ribbons: Ribbon[];
 
   goals: Goal[];
   contracts: Goal[];
@@ -150,8 +173,9 @@ export interface ProgressState {
   placeBid: (amount: number) => void;
   setFastSeason: (on: boolean) => void;
   openOffice: (open?: boolean, tab?: OfficeTab) => void;
+  buyUpgrade: (id: UpgradeId) => void;
 }
-export type OfficeTab = "goals" | "land" | "tractor" | "farmhands" | "coop";
+export type OfficeTab = "goals" | "land" | "upgrades" | "tractor" | "farmhands" | "coop";
 
 const zeroCounts = (): Record<GoalKind, number> => ({ carrots: 0, pumpkins: 0, milk: 0, earn: 0, plant: 0, scare: 0 });
 
@@ -179,6 +203,8 @@ export const useProgress = create<ProgressState>((set, get) => ({
   farmhands: [],
   canSize: 8,
   bought: [],
+  upgrades: [],
+  ribbons: [],
   goals: rollGoals(1),
   contracts: [],
   counts: zeroCounts(),
@@ -308,6 +334,17 @@ export const useProgress = create<ProgressState>((set, get) => ({
 
   setFastSeason: (fastSeason) => set({ fastSeason }),
   openOffice: (open, tab) => set((s) => ({ officeOpen: open ?? !s.officeOpen, officeTab: tab ?? s.officeTab })),
+  buyUpgrade: (id) => {
+    const s = get();
+    const u = UPGRADES.find((x) => x.id === id)!;
+    if (s.upgrades.includes(id) || s.level < u.level) return;
+    const blocked = u.needs?.(s);
+    if (blocked) return useGame.getState().whisper(`${u.name}: ${blocked}.`, "system");
+    if (!spend(u.price, u.name)) return;
+    set({ upgrades: [...s.upgrades, id] });
+    if (id === "coop") useGame.setState({ eggsReady: EGGS_PER_DAY });
+    useGame.getState().whisper(`**${u.name}** done! ${u.note}`, "system");
+  },
 }));
 
 /** Minutes of in-game time per real millisecond: 0.4 s a minute, or a 2-minute day in Fast Season. */
@@ -374,9 +411,10 @@ export function progressOvernight(newDay: number): string[] {
 }
 
 /** A new season: fresh goals (and co-op contracts at Lv5), counters reset; level, land, tractor and farmhands stay. */
-export function progressNewSeason(gold: number) {
+export function progressNewSeason(gold: number, ribbon: Ribbon | null) {
   const s = useProgress.getState();
   useProgress.setState({
+    ribbons: ribbon ? [...s.ribbons, ribbon] : s.ribbons,
     goals: rollGoals(s.level),
     contracts: s.level >= 5 ? rollContracts() : [],
     counts: zeroCounts(),

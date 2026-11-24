@@ -486,3 +486,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .fast-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-weight: 800; font-size: 13px; color: var(--cream); background: rgba(35, 20, 11, 0.85); border: 2px solid var(--gold-500); cursor: pointer; pointer-events: auto; }
 .fast-toggle small { color: var(--muted); font-weight: 700; font-size: 11px; }
 .fast-toggle input { accent-color: #d9a441; }
+
+.ribbons { display: flex; flex-wrap: wrap; gap: 6px; }
+.ribbon { padding: 3px 8px 3px 10px; font-family: var(--font-display); font-size: 12px; color: #fff; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%); }
+.ribbon--1 { background: #2f6fb5; }
+.ribbon--2 { background: #c0392b; }
+.ribbon--3 { background: #e8a33d; }
+.ribbon--4 { background: #6b8a4a; }
+.office__need { color: var(--muted); font-size: 11px; font-weight: 800; white-space: nowrap; }

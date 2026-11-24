@@ -222,8 +222,10 @@ function Rucksack() {
   const near = useNear();
   const milk = useGame((s) => s.milkBag.length);
   const milkBinned = useGame((s) => s.milkShipped.length);
-  const carried = bag[Crop.Carrot] + bag[Crop.Pumpkin] + bag[Crop.Golden] + milk;
-  const binned = shipping[Crop.Carrot] + shipping[Crop.Pumpkin] + shipping[Crop.Golden] + milkBinned;
+  const eggs = useGame((s) => s.eggBag);
+  const eggsBinned = useGame((s) => s.eggShipped);
+  const carried = bag[Crop.Carrot] + bag[Crop.Pumpkin] + bag[Crop.Golden] + milk + eggs;
+  const binned = shipping[Crop.Carrot] + shipping[Crop.Pumpkin] + shipping[Crop.Golden] + milkBinned + eggsBinned;
   return (
     <div className="rucksack">
       <div className="rucksack__row">
@@ -238,7 +240,7 @@ function Rucksack() {
       )}
       <div className="rucksack__row">
         <span>🧺 Rucksack</span>
-        <b>🥕{bag[Crop.Carrot]} 🎃{bag[Crop.Pumpkin]} ⭐{bag[Crop.Golden]} 🥛{milk}</b>
+        <b>🥕{bag[Crop.Carrot]} 🎃{bag[Crop.Pumpkin]} ⭐{bag[Crop.Golden]} 🥛{milk}{eggs ? ` 🥚${eggs}` : ""}</b>
       </div>
       <RideButton />
       {driving && (

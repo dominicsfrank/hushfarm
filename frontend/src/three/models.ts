@@ -828,3 +828,21 @@ export function forSaleSign() {
     return g.toGeometry({ size: 0.08 });
   });
 }
+
+/** A little hen house on stilts with a ramp and a nest box, door facing +z. Size 0.08. */
+export function henHouse() {
+  return memo("hen-house", () => {
+    const g = new VoxelGrid();
+    for (const [x, z] of [[0, 0], [18, 0], [0, 14], [18, 14]]) g.box(x, 0, z, x + 1, 6, z + 1, PAL.woodDark); // stilts
+    g.box(0, 7, 0, 19, 7, 15, PAL.woodDark); // floor
+    g.box(0, 8, 0, 19, 18, 15, (x, y, z) => (x === 0 || x === 19 || z === 0 || z === 15 ? (y % 3 === 0 ? shade(0xb8483a, 0.8) : 0xb8483a) : null)); // red planks
+    g.box(7, 8, 15, 12, 14, 15, () => null); // door hole
+    g.box(7, 8, 15, 12, 8, 15, PAL.woodDark);
+    for (let k = 0; k < 11; k++) g.box(-1, 19 + k, -1 + k, 20, 19 + k, -1 + k, k === 10 ? PAL.woodDark : PAL.woodLight).box(-1, 19 + k, 16 - k, 20, 19 + k, 16 - k, k === 10 ? PAL.woodDark : PAL.woodLight); // roof
+    for (let z = 0; z < 10; z++) g.box(8, 7 - Math.floor(z * 0.7), 16 + z, 11, 7 - Math.floor(z * 0.7), 16 + z, z % 2 ? PAL.wood : PAL.woodLight); // ramp
+    g.box(20, 9, 4, 25, 13, 11, PAL.wood); // nest box
+    g.box(21, 14, 4, 25, 14, 11, PAL.woodDark);
+    g.box(21, 11, 6, 21, 12, 7, 0xfff6e0).box(21, 11, 9, 21, 12, 9, 0xf3e2c0); // eggs peeking out
+    return g.toGeometry({ size: 0.08 });
+  });
+}

@@ -10,9 +10,9 @@
 import { useMemo, useRef } from "react";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { COWS, Crop, useGame } from "@/game/store";
+import { Crop, useGame } from "@/game/store";
 import {
-  BACK_WINDMILL, BEEKEEPER_HOUSE, COW_STALLS, BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, KITCHEN_GARDEN, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
+  BACK_WINDMILL, BEEKEEPER_HOUSE, cowStall, BORDER_WALL, buildingHalf, BUILDINGS, FARM_VIDEOTRON, HAMLET_ROADS, KITCHEN_GARDEN, SHIPPING_BIN, type Building, DOCK, FAIRGROUND, FARM_BY_ID, FARMS, type FarmId, FENCES, GARDEN, groundHeight, HILL_WINDMILL, HOUSE_OFFSET, inTown,
   isBlocked, isDirt, LAKE, ORCHARD, PADDOCK, PASTURE, POND, ROADS, type Road, SQUARE_RADIUS, STREETS, TOWN, TOWN_GATES, TOWN_SQUARE, TOWN_WALL, VEG_GARDEN,
   VIDEOTRON, WHEAT, type WallPiece,
 } from "@/game/world";
@@ -23,7 +23,7 @@ import { rng } from "@/three/voxel";
 import { AnimatedModel, Baked, BakedInstances, type Motion, type Placement, VoxelInstances, Wanderer } from "./Assets3D";
 import { Label, TextPanel } from "./Label";
 import { SUITORS, useLife } from "@/game/life";
-import { cropPrice, useProgress } from "@/game/progress";
+import { cowCount, cropPrice, goalProgress, goalText, useProgress } from "@/game/progress";
 import { TextSign } from "./TextSign";
 import { Videotron } from "./Videotron";
 
@@ -384,6 +384,32 @@ function Suitor({ id, area, seed }: { id: string; area: [number, number, number,
   );
 }
 
+/** The village board at the north entrance of the square: this season's goals and your festival ribbons. */
+function VillageBoard() {
+  const goals = useProgress((s) => s.goals);
+  const counts = useProgress((s) => s.counts);
+  const ribbons = useProgress((s) => s.ribbons);
+  const season = useGame((s) => s.season);
+  const lines = useMemo(() => {
+    const place = ["1st", "2nd", "3rd", "4th", "5th"];
+    return [
+      { text: `Village Board · Season ${season}`, size: 54, color: "#ffe7a3" },
+      ...goals.map((g) => ({ text: `${g.done ? "✓" : "○"} ${goalText(g)} (${goalProgress(g, counts)}/${g.target})`, size: 36, color: g.done ? "#9ad66b" : "#fbefd6" })),
+      {
+        text: ribbons.length ? `Ribbons: ${ribbons.slice(-4).map((r) => `S${r.season} ${place[r.rank - 1] ?? `${r.rank}th`}`).join(" · ")}` : "No festival ribbons yet",
+        size: 30,
+        color: "#d8c3a0",
+      },
+    ];
+  }, [goals, counts, ribbons, season]);
+  return (
+    <group position={[-4.3, 0, 9.6]} rotation-y={Math.PI}>
+      <mesh geometry={signboard()} material={voxelMaterial} castShadow receiveShadow />
+      <TextPanel lines={lines} width={3.2} height={1.36} position={[0, 1.78, 0.12]} />
+    </group>
+  );
+}
+
 /* --------------------------------------------------------- town square */
 
 /**
@@ -414,6 +440,7 @@ function TownSquare() {
         <mesh geometry={signboard()} material={voxelMaterial} castShadow receiveShadow />
         <TextPanel lines={boardLines} width={3.2} height={1.36} position={[0, 1.78, 0.12]} />
       </group>
+      <VillageBoard />
       <Videotron position={[VIDEOTRON.pos[0], 0, VIDEOTRON.pos[1]]} rotationY={VIDEOTRON.rotY} />
       {/* audience benches facing the videotron */}
       {[[-5.4, 15.4], [-3.4, 17.6], [-7.6, 17.8]].map(([x, z], i) => (
@@ -548,7 +575,8 @@ function MilkCow({ index }: { index: number }) {
   const g = useRef<THREE.Group>(null);
   const motion = useRef<Motion>({ speed: 0 });
   const milked = useGame((s) => s.milkedToday.includes(index));
-  const [sx, sz] = COW_STALLS[index];
+  const herd = useProgress((s) => cowCount(s.upgrades));
+  const [sx, sz] = cowStall(index, herd);
   const rand = useMemo(() => rng(4100 + index * 77), [index]);
   // each cow ambles around her own stall (so the row stays tidy), mostly facing the yard
   const st = useRef({ x: sx, z: sz, yaw: 0, tx: sx, tz: sz, wait: 1 + index * 1.5 });
@@ -565,7 +593,7 @@ function MilkCow({ index }: { index: number }) {
       motion.current.speed = 0;
       turnTo = 0; // idle: face the yard
       if (c.wait <= 0) {
-        c.tx = sx + (rand() * 2 - 1) * 1;
+        c.tx = sx + (rand() * 2 - 1) * 0.5;
         c.tz = sz + (rand() * 2 - 1) * 0.8;
       }
     } else {
@@ -621,15 +649,16 @@ function HomesteadLife() {
     return out;
   }, [vx0, vz0, vx1, vz1]);
   const [wx0, wz0, wx1, wz1] = WHEAT;
+  const herd = useProgress((s) => cowCount(s.upgrades));
   return (
     <>
-      {Array.from({ length: COWS }, (_, i) => <MilkCow key={i} index={i} />)}
+      {Array.from({ length: herd }, (_, i) => <MilkCow key={i} index={i} />)}
       {/* the other animals each graze their own patch of the yard south of the cow row, so they never bump into each other */}
       <Wanderer name="pig" area={[px0 + 1.4, pz0 + 7, px0 + 3.4, pz1 - 1.4]} speed={0.8} seed={203} />
       <Wanderer name="pig" area={[px0 + 4.4, pz0 + 7, px0 + 6.2, pz1 - 1.4]} speed={0.8} seed={204} />
       <Wanderer name="horse" area={[px0 + 7.6, pz0 + 7.2, px0 + 8.6, pz1 - 1.6]} speed={1} seed={205} />
-      <Wanderer name="sheep" area={[px1 - 2.4, pz0 + 7, px1 - 1.3, pz1 - 1.4]} speed={0.6} seed={206} />
-      <Baked name="water-trough" position={[px1 - 1.5, 0, pz0 + 4.2]} rotation-y={Math.PI / 2} />
+      <Wanderer name="sheep" area={[px1 - 2.4, pz0 + 7, px1 - 1.3, pz1 - 2.8]} speed={0.6} seed={206} />
+      <Baked name="water-trough" position={[px1 - 1.6, 0, pz1 - 1.2]} />
 
       <BakedInstances name="vegetable-bed" placements={beds} />
       <AnimatedModel name="gardener" position={[vx1 - 0.6, 0, vz0 + 2.2]} rotation-y={-Math.PI / 2} phase={0.4} />

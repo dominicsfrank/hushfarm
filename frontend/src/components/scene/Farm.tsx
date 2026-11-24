@@ -3,13 +3,14 @@
  * A homestead: farmhouse, the 4x4 encrypted board (the fence ring is in FENCES) and the
  * themed props / animals that make every neighbour's farm recognisable.
  */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { PAINTS, SUITORS, useLife } from "@/game/life";
 import { useProgress } from "@/game/progress";
 import { useGame } from "@/game/store";
-import { type FarmDef, farmWell, HOME_DOOR, HOUSE_OFFSET, HOUSE_SCALE, PARCELS, parcelBeds, parcelGate, PEDDLER_SPOT, PLOT_COUNT, plotPosition } from "@/game/world";
-import { forSaleSign, stall } from "@/three/models";
+import { type FarmDef, farmWell, HEN_HOUSE, HOME_DOOR, HOUSE_OFFSET, HOUSE_SCALE, PARCELS, parcelBeds, parcelGate, PEDDLER_SPOT, PLOT_COUNT, plotPosition } from "@/game/world";
+import { forSaleSign, henHouse, stall } from "@/three/models";
 import { voxelMaterial } from "@/three/shared";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useBaked } from "@/three/assets";
@@ -43,6 +44,8 @@ export function Farm({ def }: { def: FarmDef }) {
       {isPlayer && <Parcels />}
       {isPlayer && <Farmhands />}
       {isPlayer && <Peddler />}
+      {isPlayer && <HenHouse />}
+      {isPlayer && <Kitchen />}
 
       {labels && (
         <Label text={def.name} sub={isPlayer ? undefined : def.direction} style={isPlayer ? "home" : "sign"} height={isPlayer ? 0.55 : 0.8} position={[cx, 2.4, cz + 10.6]} />
@@ -124,6 +127,74 @@ function Farmhands() {
         );
       })}
     </>
+  );
+}
+
+/** The hen house (Farm Office upgrade): click it to collect the morning's eggs. */
+function HenHouse() {
+  const built = useProgress((s) => s.upgrades.includes("coop"));
+  const eggs = useGame((s) => s.eggsReady);
+  const labels = useGame((s) => s.started && !s.cutscene);
+  if (!built) return null;
+  const [x, z] = HEN_HOUSE;
+  return (
+    <group
+      position={[x, 0, z]}
+      rotation-y={Math.PI / 2}
+      onClick={(e) => { e.stopPropagation(); useGame.getState().collectEggs(); }}
+      onPointerOver={() => (document.body.style.cursor = "pointer")}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
+      <mesh geometry={henHouse()} material={voxelMaterial} castShadow receiveShadow />
+      {labels && eggs > 0 && <Label text={`🥚 ${eggs} eggs`} sub="click to collect" style="tag" height={0.38} position={[0, 3.1, 0]} />}
+    </group>
+  );
+}
+
+/** The farmhouse kitchen (Farm Office upgrade): a stone chimney puffing smoke and a tap by the porch. */
+function Kitchen() {
+  const built = useProgress((s) => s.upgrades.includes("kitchen"));
+  const puffs = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    puffs.current?.children.forEach((p, i) => {
+      const k = (clock.elapsedTime * 0.35 + i / 3) % 1;
+      p.position.set(Math.sin(k * 4 + i) * 0.25, k * 2.4, k * 0.4);
+      p.scale.setScalar(0.25 + k * 0.6);
+      ((p as THREE.Mesh).material as THREE.MeshLambertMaterial).opacity = 0.7 * (1 - k);
+    });
+  });
+  if (!built) return null;
+  const [hx, hz] = [HOME_DOOR[0], HOME_DOOR[1]];
+  return (
+    <group>
+      <mesh position={[hx - 2.1, 5.2, hz - 4.6]} castShadow>
+        <boxGeometry args={[0.8, 2.2, 0.8]} />
+        <meshLambertMaterial color="#8a8580" />
+      </mesh>
+      <group ref={puffs} position={[hx - 2.1, 6.4, hz - 4.6]}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i}>
+            <sphereGeometry args={[0.5, 6, 5]} />
+            <meshLambertMaterial color="#e8e4dc" transparent opacity={0.6} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+      {/* the porch tap: fill your watering can here */}
+      <group position={[hx + 1.2, 0, hz + 0.9]}>
+        <mesh position={[0, 0.5, 0]} castShadow>
+          <boxGeometry args={[0.18, 1, 0.18]} />
+          <meshLambertMaterial color="#6f7780" />
+        </mesh>
+        <mesh position={[0, 0.95, 0.15]}>
+          <boxGeometry args={[0.12, 0.1, 0.3]} />
+          <meshLambertMaterial color="#9aa3ad" />
+        </mesh>
+        <mesh position={[0, 0.06, 0.25]}>
+          <cylinderGeometry args={[0.28, 0.24, 0.12, 10]} />
+          <meshLambertMaterial color="#6b4426" />
+        </mesh>
+      </group>
+    </group>
   );
 }
 

@@ -5,7 +5,7 @@
  * each tab names the FHE operation it will run onchain.
  */
 import { useEffect, useState } from "react";
-import { goalProgress, goalText, levelDef, LEVELS, MAX_FARMHANDS, type OfficeTab, TRACTOR, useProgress, WAGE, type Zone } from "@/game/progress";
+import { goalProgress, goalText, levelDef, LEVELS, MAX_FARMHANDS, type OfficeTab, TRACTOR, UPGRADES, useProgress, WAGE, type Zone } from "@/game/progress";
 import { useGame } from "@/game/store";
 import { PARCELS } from "@/game/world";
 import { Gold, ICONS, PixelIcon } from "./PixelIcon";
@@ -13,6 +13,7 @@ import { Gold, ICONS, PixelIcon } from "./PixelIcon";
 const TABS: { id: OfficeTab; label: string; level: number }[] = [
   { id: "goals", label: "Goals", level: 1 },
   { id: "land", label: "Land", level: 2 },
+  { id: "upgrades", label: "Upgrades", level: 2 },
   { id: "tractor", label: "Tractor", level: 3 },
   { id: "farmhands", label: "Farmhands", level: 4 },
   { id: "coop", label: "Co-op", level: 5 },
@@ -53,6 +54,7 @@ export function FarmOffice() {
             <>
               {tab === "goals" && <GoalsTab />}
               {tab === "land" && <LandTab />}
+              {tab === "upgrades" && <UpgradesTab />}
               {tab === "tractor" && <TractorTab />}
               {tab === "farmhands" && <FarmhandsTab />}
               {tab === "coop" && <CoopTab />}
@@ -104,6 +106,55 @@ function GoalsTab() {
       <p className="life__hint">Three goals for this season. Each pays gold and XP the moment you reach it.</p>
       {goals.map((g, i) => <GoalRow key={i} done={g.done} text={goalText(g)} now={goalProgress(g, counts)} target={g.target} reward={g.reward} />)}
       <p className="life__hint">Day {day} of 7. The festival ranks only what you earn this season.</p>
+      <Ribbons />
+    </div>
+  );
+}
+
+const PLACE = ["1st", "2nd", "3rd", "4th", "5th"];
+/** Your festival ribbons: one per season, kept forever (also on the village board). */
+function Ribbons() {
+  const ribbons = useProgress((s) => s.ribbons);
+  if (!ribbons.length) return null;
+  return (
+    <>
+      <h3 className="office__h">Festival ribbons</h3>
+      <div className="ribbons">
+        {ribbons.map((r) => (
+          <span key={r.season} className={`ribbon ribbon--${Math.min(r.rank, 4)}`} title={`Season ${r.season}`}>
+            S{r.season} · {PLACE[r.rank - 1] ?? `${r.rank}th`}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function UpgradesTab() {
+  const owned = useProgress((s) => s.upgrades);
+  const level = useProgress((s) => s.level);
+  const st = useProgress();
+  const gold = useGame((s) => s.gold);
+  return (
+    <div className="office__list">
+      <p className="life__hint">One-off improvements to your farm, paid in gold.</p>
+      {UPGRADES.map((u) => {
+        const has = owned.includes(u.id);
+        const blocked = level < u.level ? `Level ${u.level}` : u.needs?.(st) ?? null;
+        return (
+          <div key={u.id} className={`life-card life-card--static ${has ? "life-card--on" : ""}`}>
+            <PixelIcon sprite={ICONS[u.id === "coop" ? "golden" : u.id === "barn" ? "seedBag" : u.id === "kitchen" ? "pumpkin" : u.id === "merchant" ? "coin" : "carrot"]} size={28} />
+            <span>{u.name}<small>{u.note}</small></span>
+            {has ? (
+              <b className="life__price">Built</b>
+            ) : blocked ? (
+              <small className="office__need">{blocked}</small>
+            ) : (
+              <button className="mini-btn mini-btn--sleep" disabled={gold < u.price} onClick={() => useProgress.getState().buyUpgrade(u.id)}>Build · ${u.price}</button>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -263,7 +314,7 @@ export function LevelUpCard() {
   const cutscene = useGame((s) => s.cutscene);
   if (!level || cutscene) return null;
   const def = levelDef(level);
-  const tab = (["goals", "goals", "land", "tractor", "farmhands", "coop"] as OfficeTab[])[level];
+  const tab = (["goals", "goals", "land", "upgrades", "farmhands", "coop"] as OfficeTab[])[level];
   return (
     <div className="gazette-backdrop">
       <div className="gazette levelup">

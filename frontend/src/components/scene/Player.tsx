@@ -15,7 +15,7 @@ import { type ActionKind, Crop, type GameState, isRipe, MILK_SQUEEZES, useGame }
 import { DOCK, FARMS, FENCE_COLLIDERS, type Collider, type FarmId, farmColliders, groundHeight, onBridge, onDock, PARCELS, parcelBeds, PLOT_SIZE, plotLabel, plotPosition, RIVER_HALF_WIDTH, riverZ, FARM_BY_ID, FARM_VIDEOTRON, VILLAGE_COLLIDERS, WATERS, WORLD_HALF } from "@/game/world";
 import { sfx } from "@/game/audio";
 import { OUTFITS, PORCH, RIDES, type RideId, useLife } from "@/game/life";
-import { useProgress, XP } from "@/game/progress";
+import { hasUpgrade, useProgress, XP } from "@/game/progress";
 import { bicycle, handTool, scooter, type ToolKind } from "@/three/models";
 import { glowMaterial, runtime, voxelMaterial } from "@/three/shared";
 import { ActionFx } from "./ActionFx";
@@ -369,26 +369,30 @@ export function Player() {
    * grid axes) earn a harvest bonus: an encrypted euint8 in the contract.
    */
   const plough = (pos: THREE.Vector3, h: number) => {
-    const bx = pos.x - Math.sin(h) * TRACTOR.plough, bz = pos.z - Math.cos(h) * TRACTOR.plough;
     const st = useGame.getState();
     const owned = useProgress.getState().parcels;
     const half = PLOT_SIZE / 2 + 0.1;
-    let hit = -1;
-    for (const parcel of PARCELS) {
-      if (!owned.includes(parcel.id)) continue;
-      for (const i of parcelBeds(parcel)) {
-        if (!st.plots[i].wild) continue;
-        const [x, z] = plotPosition("player", i);
-        if (Math.abs(bx - x) < half && Math.abs(bz - z) < half) hit = i;
+    // the double plough (upgrade) cuts a second furrow one bed to the side
+    const shares = hasUpgrade("plough2") ? [-1.03, 1.03] : [0];
+    const hits = new Set<number>();
+    for (const side of shares) {
+      const bx = pos.x - Math.sin(h) * TRACTOR.plough + Math.cos(h) * side, bz = pos.z - Math.cos(h) * TRACTOR.plough - Math.sin(h) * side;
+      for (const parcel of PARCELS) {
+        if (!owned.includes(parcel.id)) continue;
+        for (const i of parcelBeds(parcel)) {
+          if (!st.plots[i].wild) continue;
+          const [x, z] = plotPosition("player", i);
+          if (Math.abs(bx - x) < half && Math.abs(bz - z) < half) hits.add(i);
+        }
       }
     }
-    if (hit < 0) return;
+    if (!hits.size) return;
     const straight = 1 - Math.abs(Math.sin(2 * h));
     const bonus = straight > 0.97 ? 2 : straight > 0.85 ? 1 : 0;
-    useGame.setState({ plots: st.plots.map((p, i) => (i === hit ? { ...p, wild: false, bonus } : p)) });
-    useProgress.getState().addXp(XP.clear, "");
+    useGame.setState({ plots: st.plots.map((p, i) => (hits.has(i) ? { ...p, wild: false, bonus } : p)) });
+    useProgress.getState().addXp(XP.clear * hits.size, "");
     sfx("hoe-dig", { volume: 0.7 });
-    if (bonus === 2) st.whisper(`Ploughed ${plotLabel(hit)} dead straight: **+2 harvest bonus** (encrypted).`, "system");
+    if (bonus === 2) st.whisper(`Ploughed ${[...hits].map(plotLabel).join(" + ")} dead straight: **+2 harvest bonus** (encrypted).`, "system");
   };
   const rideRest = useRef<Map<THREE.Object3D, THREE.Euler> | null>(null);
   /** On the scooter: sitting tall, hands on the bars. On the bike: pedalling. */
