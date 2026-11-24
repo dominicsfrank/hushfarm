@@ -13,6 +13,7 @@ import { LifeShop } from "./LifeShop";
 import { OUTFITS, RIDES, useLife } from "@/game/life";
 import { cropPrice, PEDDLER, useProgress } from "@/game/progress";
 import { FarmOffice, LevelChip, LevelUpCard } from "./FarmOffice";
+import { ChainPanel } from "./ChainPanel";
 import { Logo } from "./StartScreen";
 
 /** Head-and-shoulders crop of the BlockImagine preview render, so portraits match the 3D model. */
@@ -34,6 +35,7 @@ export function Hud() {
       <div className="hud-right">
         <TopRight />
         <RightPanel />
+        <ChainPanel />
       </div>
       <Hint />
       <Crosshair />

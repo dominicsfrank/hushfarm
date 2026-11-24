@@ -14,6 +14,7 @@ import { create } from "zustand";
 import { sfx } from "./audio";
 import { Crop, Defense, useGame } from "./store";
 import { FARMS, PARCELS, type Parcel } from "./world";
+import { farmChain, onchain } from "@/web3/chain";
 
 /* ------------------------------------------------------------------ levels */
 
@@ -253,6 +254,21 @@ export const useProgress = create<ProgressState>((set, get) => ({
     const p = PARCELS.find((x) => x.id === id);
     if (!p || s.parcels.includes(id)) return;
     if (s.level < 2) return useGame.getState().whisper("Land deeds open at **Level 2**.", "system");
+    const chain = onchain() ? farmChain() : null;
+    if (chain) {
+      // onchain the deed is paid from your encrypted purse: FHE.ge decides, and only you learn the answer
+      useGame.getState().whisper(`⛓ Checking your encrypted purse against the **${p.name}** ($${p.price})…`, "system");
+      chain
+        .buyParcel(PARCELS.indexOf(p))
+        .then((owned) => {
+          if (!owned) return useGame.getState().whisper(`🔓 Your encrypted purse couldn't cover the **${p.name}** yet. Nothing was taken, and nobody else can tell.`, "alert");
+          useProgress.setState((st) => ({ parcels: st.parcels.includes(id) ? st.parcels : [...st.parcels, id] }));
+          sfx("buy");
+          useGame.getState().whisper(`🔓 You own the **${p.name}**, paid from your encrypted purse. Clear the beds with the hoe.`, "system");
+        })
+        .catch((e) => useGame.getState().whisper(`⛓ Onchain purchase failed: ${(e as Error).message?.slice(0, 120)}`, "alert"));
+      return;
+    }
     if (!spend(p.price, `the ${p.name}`)) return;
     set({ parcels: [...s.parcels, id] });
     useGame.getState().whisper(`You own the **${p.name}**! It's wild: clear the beds with the hoe${s.level >= 3 ? " or plough it with the tractor" : ""}.`, "system");

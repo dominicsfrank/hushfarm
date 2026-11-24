@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { useProgress } from "@react-three/drei";
 import { useProgress as useFarm } from "@/game/progress";
+import { PlayOnchainButton } from "./ChainPanel";
 import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
 import { ICONS, PixelIcon } from "./PixelIcon";
 
@@ -117,6 +118,7 @@ export function StartScreen() {
           <PixelIcon sprite={ICONS.lock} size={22} /> {howTo ? "Hide rules" : "How to Play"}
         </button>
         <FastSeasonToggle />
+        <PlayOnchainButton />
       </div>
 
       <div className="title-screen__foot">

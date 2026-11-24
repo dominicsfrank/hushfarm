@@ -17,6 +17,7 @@
  */
 import { create } from "zustand";
 import { runtime } from "@/three/shared";
+import { farmChain, NEIGHBOUR_INDEX, onchain } from "@/web3/chain";
 import { sfx } from "./audio";
 import { lifeOvernight, useLife } from "./life";
 import { cropPrice, EGG_PRICE, EGGS_PER_DAY, goalText, hasUpgrade, minuteMs, progressNewSeason, progressOvernight, useProgress, XP } from "./progress";
@@ -492,6 +493,15 @@ export const useGame = create<GameState>((set, get) => ({
 
 const later = (ms: number, fn: () => void) => setTimeout(fn, ms);
 
+/** Onchain play: mirror a move to HushfarmGame.sol without making the game wait (only the 16 home beds live onchain). */
+function chainMove<T>(label: string, move: (() => Promise<T>) | null, then?: (v: T) => void) {
+  if (!move) return;
+  move()
+    .then((v) => then?.(v))
+    .catch((e) => useGame.getState().whisper(`⛓ Onchain ${label} failed: ${(e as Error).message?.slice(0, 120) ?? e}`, "alert"));
+}
+const homeBed = (index: number) => onchain() && index < PLOT_COUNT;
+
 function updatePlot(index: number, patch: Partial<Plot>) {
   useGame.setState((s) => ({ plots: s.plots.map((p, i) => (i === index ? { ...p, ...patch } : p)) }));
 }
@@ -517,6 +527,7 @@ function farmPlot(index: number) {
     useGame.setState({ seeds: { ...s.seeds, [crop]: s.seeds[crop] - 1 }, seed: crop === Crop.Golden ? Crop.Carrot : crop });
     act("plant");
     useProgress.getState().count("plant");
+    if (homeBed(index)) chainMove("plant", () => farmChain()!.plant(index, crop));
     updatePlot(index, { crop, stage: 0, watered: false, pending: true });
     return later(1100, () => updatePlot(index, { pending: false }));
   }
@@ -527,6 +538,7 @@ function farmPlot(index: number) {
     useGame.setState({ bag: { ...s.bag, [plot.crop]: s.bag[plot.crop] + 1 + extra } });
     updatePlot(index, { crop: Crop.Empty, stage: 0, watered: false });
     useProgress.getState().addXp(XP.harvest, "");
+    if (homeBed(index)) chainMove("harvest", () => farmChain()!.harvest(index), (v) => useGame.getState().whisper(`🔓 Onchain: **+$${v}** went into your encrypted purse.`, "system"));
     const name = CROPS[plot.crop as Exclude<Crop, Crop.Empty>].name;
     return s.whisper(`Harvested ${extra ? `**2 ${name}s** (straight rows pay off!)` : `a **${name}**`}! Drop it in the shipping bin to sell it. +${XP.harvest} XP`, "system");
   }
@@ -550,10 +562,12 @@ function mockDefend(index: number) {
   if (plot.defense !== Defense.None) {
     // pick it back up
     useGame.setState({ traps: { ...s.traps, [plot.defense]: s.traps[plot.defense] + 1 } });
+    if (homeBed(index)) chainMove("trap", () => farmChain()!.hideTrap(index, Defense.None));
     return updatePlot(index, { defense: Defense.None });
   }
   if (s.traps[s.defense] <= 0) return s.whisper(`No ${DEFENSES[s.defense as Exclude<Defense, Defense.None>].name} left. The **General Store** sells more.`, "system");
   useGame.setState({ traps: { ...s.traps, [s.defense]: s.traps[s.defense] - 1 } });
+  if (homeBed(index)) chainMove("trap", () => farmChain()!.hideTrap(index, s.defense));
   updatePlot(index, { defense: s.defense, pending: true });
   later(900, () => updatePlot(index, { pending: false }));
 }
@@ -564,26 +578,37 @@ function mockRaid(farm: FarmId, index: number) {
   const owner = OWNER[farm];
   useGame.setState({ raidUsed: true, raidTarget: { farm, index }, lastAction: { kind: "steal", at: Date.now(), pos: plotPosition(farm, index) } });
   s.whisper(`Encrypted raid on __${owner}__ submitted. Decrypting your private outcome...`, "raid");
-  later(2200, () => {
-    const roll = Math.random();
-    const g = useGame.getState();
-    const log = (line: string) => useGame.setState((st) => ({ seasonLog: [...st.seasonLog, line] }));
-    if (roll < 0.15) {
-      g.whisper(`Stole **1 Golden Crop** from __${owner}__'s plot ${plotLabel(index)}! It's in your rucksack.`, "raid");
-      useGame.setState({ bag: { ...g.bag, [Crop.Golden]: g.bag[Crop.Golden] + 1 } });
-      log(`__FarmerNeo__ stole a **Golden Crop** from __${owner}__`);
-    } else if (roll < 0.4) {
-      g.whisper(`Caught! A hidden **Guard Dog** chased you off __${owner}__'s farm. You dropped $60.`, "raid");
-      useGame.setState({ gold: Math.max(0, g.gold - 60) });
-      log(`__FarmerNeo__ was chased off __${owner}__'s farm by a guard dog`);
-    } else if (roll < 0.8) {
-      g.whisper(`Stole **1 Pumpkin** from __${owner}__'s plot ${plotLabel(index)}!`, "raid");
-      useGame.setState({ bag: { ...g.bag, [Crop.Pumpkin]: g.bag[Crop.Pumpkin] + 1 } });
-      log(`__FarmerNeo__ stole a **Pumpkin** from __${owner}__`);
-    } else {
-      g.whisper(`Plot ${plotLabel(index)} on __${owner}__'s farm was a **decoy**. Nothing but dirt.`, "raid");
-    }
-  });
+  const chain = onchain() ? farmChain() : null;
+  if (chain)
+    chainMove("raid", () => chain.raid(NEIGHBOUR_INDEX[farm], index), (code) => raidOutcome(farm, index, code));
+  else
+    later(2200, () => {
+      // practice: the same outcomes as the contract, drawn locally
+      const roll = Math.random();
+      raidOutcome(farm, index, roll < 0.15 ? Crop.Golden : roll < 0.4 ? RAID_CAUGHT : roll < 0.8 ? Crop.Pumpkin : RAID_DECOY);
+    });
+}
+
+/** Raid outcome codes, as in HushfarmGame.sol: 1-3 stole that crop, 4 caught by a dog, 5 scared off, 6 a decoy, 0 empty. */
+const RAID_CAUGHT = 4, RAID_SCARED = 5, RAID_DECOY = 6;
+function raidOutcome(farm: FarmId, index: number, code: number) {
+  const g = useGame.getState();
+  const owner = OWNER[farm];
+  const log = (line: string) => useGame.setState((st) => ({ seasonLog: [...st.seasonLog, line] }));
+  if (code >= Crop.Carrot && code <= Crop.Golden) {
+    const name = CROPS[code as Exclude<Crop, Crop.Empty>].name;
+    g.whisper(`Stole **1 ${name}** from __${owner}__'s plot ${plotLabel(index)}! It's in your rucksack.`, "raid");
+    useGame.setState({ bag: { ...g.bag, [code]: g.bag[code as Crop] + 1 } });
+    log(`__FarmerNeo__ stole a **${name}** from __${owner}__`);
+  } else if (code === RAID_CAUGHT) {
+    g.whisper(`Caught! A hidden **Guard Dog** chased you off __${owner}__'s farm. You dropped $60.`, "raid");
+    useGame.setState({ gold: Math.max(0, g.gold - 60) });
+    log(`__FarmerNeo__ was chased off __${owner}__'s farm by a guard dog`);
+  } else if (code === RAID_SCARED) {
+    g.whisper(`A **scarecrow** on __${owner}__'s plot ${plotLabel(index)} sent you running. Nothing taken.`, "raid");
+  } else if (code === RAID_DECOY) {
+    g.whisper(`Plot ${plotLabel(index)} on __${owner}__'s farm was a **decoy**. Nothing but dirt.`, "raid");
+  } else g.whisper(`Plot ${plotLabel(index)} on __${owner}__'s farm was empty.`, "raid");
 }
 
 function onPhaseStart(phase: Phase) {
@@ -594,6 +619,25 @@ function onPhaseStart(phase: Phase) {
     useGame.setState({ raidTarget: null, raidUsed: false, tool: "steal" });
     s.whisper(`Night falls. ${neighbours.length} neighbours are asleep... or are they?`, "system");
   }
+}
+
+/** The onchain night report (practice mode rolls its thief in overnight()). */
+function nightReport({ bed, report }: { bed: number; report: number }) {
+  const g = useGame.getState();
+  if (bed === 255) return g.whisper("🔓 Night report: nobody came near your fields.", "system");
+  const where = `plot ${plotLabel(bed)}`;
+  if (report === 1) {
+    useProgress.getState().count("scare");
+    useProgress.getState().addXp(XP.scare, "");
+    return g.whisper(`🔓 Night report: your hidden trap scared off a thief at ${where}! +${XP.scare} XP`, "system");
+  }
+  if (report === 2) return g.whisper(`🔓 Night report: a thief dug up your **decoy** at ${where}. Ha!`, "system");
+  if (report >= 10) {
+    const name = CROPS[(report - 10) as Exclude<Crop, Crop.Empty>]?.name ?? "crop";
+    useGame.setState((st) => ({ plots: st.plots.map((p, i) => (i === bed ? emptyPlot(false, p.bonus) : p)) }));
+    return g.whisper(`🔓 Night report: a thief took your **${name}** from ${where}.`, "alert");
+  }
+  g.whisper(`🔓 Night report: footsteps crossed ${where}. Nothing was taken.`, "system");
 }
 
 /** Going to bed: growth, sales, a neighbour's raid, new prices, then the Gazette (or the festival). */
@@ -642,7 +686,9 @@ function overnight() {
 
   // a neighbour may have come sneaking (resolved under FHE: you only learn the outcome)
   const log: string[] = [];
-  if (Math.random() < 0.55) {
+  if (onchain()) {
+    lines.push("🔒 A thief's luck against your hidden traps is being computed onchain. The report arrives in a moment.");
+  } else if (Math.random() < 0.55) {
     const thief = neighbours[Math.floor(Math.random() * neighbours.length)];
     const usable = plots.map((_, k) => k).filter((k) => ownsBed(k) && !plots[k].wild);
     const i = usable[Math.floor(Math.random() * usable.length)];
@@ -690,6 +736,14 @@ function overnight() {
 
   const day = s.day + 1;
   lines.push(...progressOvernight(day));
+  const chain = onchain() ? farmChain() : null;
+  if (chain) {
+    chainMove("night", () => chain.endDay(), nightReport);
+    if (day > DAYS_PER_SEASON)
+      chainMove("festival", () => chain.festival(), (r) =>
+        useGame.getState().whisper(`🔓 Festival verified onchain: you earned **$${r.earnings}** this season${r.golden ? " and grew the **Golden Crop**" : ""}. The KMS signatures checked out.`, "system"),
+      );
+  }
   useGame.setState({
     gold: useGame.getState().gold + sold, // wages may have been paid in the meantime
     shipping,
@@ -781,6 +835,7 @@ function newSeason() {
     },
   });
   progressNewSeason(s.gold, rank >= 0 ? { season: s.season, rank: rank + 1 } : null);
+  if (onchain()) chainMove("new season", () => farmChain()!.startSeason());
   const goals = useProgress.getState().goals.map(goalText).join(" · ");
   useGame.setState((st) => ({ gazette: st.gazette && { ...st.gazette, lines: [...st.gazette.lines, `📋 New season goals: **${goals}**.`] } }));
 }

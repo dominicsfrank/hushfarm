@@ -14,3 +14,8 @@ contracts/types/
 contracts/fhevmTemp/
 contracts/coverage/
 contracts/coverage.json
+# the Zama relayer SDK, copied from node_modules by scripts/copy-relayer-sdk.mjs
+frontend/public/relayer-sdk-js.js
+frontend/public/workerHelpers.js
+frontend/public/tfhe_bg.wasm
+frontend/public/kms_lib_bg.wasm

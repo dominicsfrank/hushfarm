@@ -1,0 +1,1383 @@
+{
+ "chainId": 11155111,
+ "address": null,
+ "deployBlock": 0,
+ "abi": [
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "AlreadyBid",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "day",
+     "type": "uint8"
+    }
+   ],
+   "name": "AlreadyRaided",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "AuctionBusy",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "AuctionNotOpen",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "AuctionStillOpen",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "BadBed",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "neighbour",
+     "type": "uint8"
+    }
+   ],
+   "name": "BadNeighbour",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "parcel",
+     "type": "uint8"
+    }
+   ],
+   "name": "BadParcel",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "BedEmpty",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "BedTaken",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "InvalidKMSSignatures",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "NothingToRefund",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "bytes32",
+     "name": "handle",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "address",
+     "name": "sender",
+     "type": "address"
+    }
+   ],
+   "name": "SenderNotAllowedToUseHandle",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "enum HushfarmGame.Phase",
+     "name": "expected",
+     "type": "uint8"
+    },
+    {
+     "internalType": "enum HushfarmGame.Phase",
+     "name": "actual",
+     "type": "uint8"
+    }
+   ],
+   "name": "WrongPhase",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "ZamaProtocolUnsupported",
+   "type": "error"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "AuctionClosed",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "parcel",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint32",
+     "name": "closesAt",
+     "type": "uint32"
+    }
+   ],
+   "name": "AuctionOpened",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "indexed": false,
+     "internalType": "address",
+     "name": "winner",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint64",
+     "name": "winningBid",
+     "type": "uint64"
+    }
+   ],
+   "name": "AuctionSettled",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "bidder",
+     "type": "address"
+    }
+   ],
+   "name": "BidPlaced",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint32",
+     "name": "season",
+     "type": "uint32"
+    }
+   ],
+   "name": "FestivalOpened",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "index",
+     "type": "uint256"
+    }
+   ],
+   "name": "Harvested",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "day",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "thiefBed",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "index",
+     "type": "uint256"
+    }
+   ],
+   "name": "NightPassed",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "parcel",
+     "type": "uint8"
+    }
+   ],
+   "name": "ParcelAttempt",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "day",
+     "type": "uint8"
+    }
+   ],
+   "name": "Planted",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": false,
+     "internalType": "bytes32[]",
+     "name": "handlesList",
+     "type": "bytes32[]"
+    },
+    {
+     "indexed": false,
+     "internalType": "bytes",
+     "name": "abiEncodedCleartexts",
+     "type": "bytes"
+    }
+   ],
+   "name": "PublicDecryptionVerified",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "neighbour",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "index",
+     "type": "uint256"
+    }
+   ],
+   "name": "Raided",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint32",
+     "name": "season",
+     "type": "uint32"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint64",
+     "name": "earnings",
+     "type": "uint64"
+    },
+    {
+     "indexed": false,
+     "internalType": "bool",
+     "name": "golden",
+     "type": "bool"
+    }
+   ],
+   "name": "SeasonFinalized",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint32",
+     "name": "season",
+     "type": "uint32"
+    }
+   ],
+   "name": "SeasonStarted",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "TrapHidden",
+   "type": "event"
+  },
+  {
+   "inputs": [],
+   "name": "AUCTION_TIME",
+   "outputs": [
+    {
+     "internalType": "uint32",
+     "name": "",
+     "type": "uint32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "BEDS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "CARROT",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "CAUGHT_FINE",
+   "outputs": [
+    {
+     "internalType": "uint64",
+     "name": "",
+     "type": "uint64"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "DAYS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "DECOY",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "GOLDEN",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "GUARD_DOG",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NEIGHBOURS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NIGHT_DECOY",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NIGHT_SCARED",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NIGHT_STOLEN",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "PARCELS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "PUMPKIN",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "RAID_CAUGHT",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "RAID_DECOY",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "RAID_SCARED",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "SCARECROW",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "START_GOLD",
+   "outputs": [
+    {
+     "internalType": "uint64",
+     "name": "",
+     "type": "uint64"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "auctionCount",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "auctionHandles",
+   "outputs": [
+    {
+     "internalType": "bytes32[]",
+     "name": "handles",
+     "type": "bytes32[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "auctionInfo",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "parcel",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint32",
+     "name": "closesAt",
+     "type": "uint32"
+    },
+    {
+     "internalType": "bool",
+     "name": "closed",
+     "type": "bool"
+    },
+    {
+     "internalType": "bool",
+     "name": "settled",
+     "type": "bool"
+    },
+    {
+     "internalType": "address",
+     "name": "winner",
+     "type": "address"
+    },
+    {
+     "internalType": "uint64",
+     "name": "winningBid",
+     "type": "uint64"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "internalType": "externalEuint64",
+     "name": "encAmount",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "bytes",
+     "name": "inputProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "bid",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "internalType": "address",
+     "name": "bidder",
+     "type": "address"
+    }
+   ],
+   "name": "bidHandle",
+   "outputs": [
+    {
+     "internalType": "euint64",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "parcel",
+     "type": "uint8"
+    }
+   ],
+   "name": "buyParcel",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "closeAuction",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "confidentialProtocolId",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "cropHandle",
+   "outputs": [
+    {
+     "internalType": "euint8",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "defenseHandle",
+   "outputs": [
+    {
+     "internalType": "euint8",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "earningsHandle",
+   "outputs": [
+    {
+     "internalType": "euint64",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "endDay",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "finalResult",
+   "outputs": [
+    {
+     "internalType": "uint32",
+     "name": "season",
+     "type": "uint32"
+    },
+    {
+     "internalType": "uint64",
+     "name": "earnings",
+     "type": "uint64"
+    },
+    {
+     "internalType": "bool",
+     "name": "golden",
+     "type": "bool"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "bytes",
+     "name": "abiEncodedCleartexts",
+     "type": "bytes"
+    },
+    {
+     "internalType": "bytes",
+     "name": "decryptionProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "finalize",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "goldHandle",
+   "outputs": [
+    {
+     "internalType": "euint64",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "harvest",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "index",
+     "type": "uint256"
+    }
+   ],
+   "name": "harvestValue",
+   "outputs": [
+    {
+     "internalType": "euint64",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    },
+    {
+     "internalType": "externalEuint8",
+     "name": "encDefense",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "bytes",
+     "name": "inputProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "hideTrap",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "index",
+     "type": "uint256"
+    }
+   ],
+   "name": "nightReport",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    },
+    {
+     "internalType": "euint8",
+     "name": "report",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "parcel",
+     "type": "uint8"
+    }
+   ],
+   "name": "openAuction",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "parcel",
+     "type": "uint8"
+    }
+   ],
+   "name": "parcelHandle",
+   "outputs": [
+    {
+     "internalType": "ebool",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "parcel",
+     "type": "uint8"
+    }
+   ],
+   "name": "parcelPrice",
+   "outputs": [
+    {
+     "internalType": "uint64",
+     "name": "",
+     "type": "uint64"
+    }
+   ],
+   "stateMutability": "pure",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "phaseOf",
+   "outputs": [
+    {
+     "internalType": "enum HushfarmGame.Phase",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    },
+    {
+     "internalType": "externalEuint8",
+     "name": "encCrop",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "bytes",
+     "name": "inputProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "plant",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "plantedDays",
+   "outputs": [
+    {
+     "internalType": "uint8[16]",
+     "name": "",
+     "type": "uint8[16]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "neighbour",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "raid",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "index",
+     "type": "uint256"
+    }
+   ],
+   "name": "raidResult",
+   "outputs": [
+    {
+     "internalType": "euint8",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    }
+   ],
+   "name": "refund",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "seasonHandles",
+   "outputs": [
+    {
+     "internalType": "bytes32[]",
+     "name": "handles",
+     "type": "bytes32[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "seasonOf",
+   "outputs": [
+    {
+     "internalType": "uint32",
+     "name": "season",
+     "type": "uint32"
+    },
+    {
+     "internalType": "uint8",
+     "name": "day",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint8",
+     "name": "lastRaidDay",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "id",
+     "type": "uint256"
+    },
+    {
+     "internalType": "bytes",
+     "name": "abiEncodedCleartexts",
+     "type": "bytes"
+    },
+    {
+     "internalType": "bytes",
+     "name": "decryptionProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "settleAuction",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "startSeason",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  }
+ ]
+}

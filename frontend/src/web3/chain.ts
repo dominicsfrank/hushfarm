@@ -1,0 +1,356 @@
+/**
+ * The onchain side of Hushfarm: HushfarmGame.sol on Sepolia through the Zama relayer.
+ *
+ * Practice mode (the default) never loads any of this: the game plays exactly the
+ * same rules locally, without a wallet or a single transaction. "Play onchain"
+ * makes a burner wallet in the browser, tops it up from the sponsor, and from
+ * then on every secret move is also a transaction: crops and traps are encrypted
+ * in the browser, raids and night thieves are resolved on ciphertext, and each
+ * answer is decrypted for this player alone. Moves go through one queue, so they
+ * land onchain in the order you made them while the game itself never waits.
+ */
+import { Contract, NonceManager, type Signer, type TransactionReceipt, Wallet } from "ethers";
+import type { FhevmInstance } from "@zama-fhe/relayer-sdk/web";
+import { create } from "zustand";
+import deployment from "./deployment.json";
+import { burner, fund, type Player, provider, RPC_URL } from "./wallet";
+
+export const GAME_ADDRESS = (deployment as { address: string | null }).address;
+/** Onchain play is offered only once the contract is deployed (see contracts/scripts/export-frontend.cjs). */
+export const ONCHAIN_READY = !!GAME_ADDRESS;
+/** Sepolia's base fee sits near zero; a small fixed price keeps a whole season well under 0.002 ETH. */
+const GAS_PRICE = BigInt(50_000_000);
+
+export type TxState = "encrypting" | "sending" | "confirmed" | "decrypting" | "done" | "failed";
+export interface ChainTx { id: number; fn: string; note: string; hash?: string; state: TxState }
+
+interface ChainState {
+  mode: "practice" | "onchain";
+  /** Connecting: loading keys, funding the burner, starting or restoring the season. */
+  stage: string | null;
+  error: string | null;
+  address: string | null;
+  kind: Player["kind"] | null;
+  txs: ChainTx[];
+  /** The decrypted onchain purse (only after the player asks). */
+  purse: number | null;
+}
+export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null }));
+export const onchain = () => useChain.getState().mode === "onchain";
+
+let txId = 0;
+function track(fn: string, note: string): (patch: Partial<ChainTx>) => void {
+  const id = ++txId;
+  useChain.setState((s) => ({ txs: [{ id, fn, note, state: "encrypting" as TxState }, ...s.txs].slice(0, 12) }));
+  return (patch) => useChain.setState((s) => ({ txs: s.txs.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+}
+
+let sdk: Promise<FhevmInstance> | null = null;
+/** The WASM and the network keys, loaded once per page as soon as the player picks onchain. */
+export function loadFhevm(): Promise<FhevmInstance> {
+  sdk ??= (async () => {
+    // loaded at runtime from public/ (scripts/copy-relayer-sdk.mjs), out of the bundler's reach on purpose
+    const load = new Function("url", "return import(url)") as (url: string) => Promise<typeof import("@zama-fhe/relayer-sdk/web")>;
+    const { initSDK, createInstance, SepoliaConfig } = await load("/relayer-sdk-js.js");
+    await initSDK();
+    return createInstance({ ...SepoliaConfig, network: RPC_URL });
+  })();
+  sdk.catch(() => {
+    sdk = null;
+  });
+  return sdk;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** The relayer and the public RPC both lag a few blocks behind a fresh transaction: keep asking. */
+async function retry<T>(fn: () => Promise<T>, tries = 60, ms = 4000): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= tries) throw e;
+      await sleep(Math.min(ms, 1500 + i * 500));
+    }
+  }
+}
+
+/** Neighbour index onchain (the order of FARMS without the player). */
+export const NEIGHBOUR_INDEX: Record<string, number> = { hilde: 0, max: 1, lena: 2, gottlieb: 3 };
+
+export class FarmChain {
+  readonly game: Contract;
+  readonly reader: Contract;
+  readonly address: string;
+  private readonly signer: Signer;
+  #auth: Promise<{ publicKey: string; privateKey: string; signature: string; start: number; days: number }> | null = null;
+  #queue: Promise<unknown> = Promise.resolve();
+
+  constructor(player: Player) {
+    // a burner sends several moves back to back: hand out nonces locally so they never collide
+    this.signer = player.signer instanceof Wallet ? new NonceManager(player.signer) : player.signer;
+    this.address = player.address;
+    this.game = new Contract(GAME_ADDRESS!, deployment.abi, this.signer);
+    this.reader = new Contract(GAME_ADDRESS!, deployment.abi, provider());
+  }
+
+  /** Every move waits for the one before it: they land onchain in the order the player made them. */
+  enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const next = this.#queue.then(job, job);
+    this.#queue = next.catch(() => undefined);
+    return next;
+  }
+
+  async #send(fn: string, note: string, call: (o: { gasPrice: bigint }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>, t = track(fn, note)) {
+    t({ state: "sending" });
+    let tx: Awaited<ReturnType<typeof call>> | undefined;
+    for (let i = 0; !tx; i++) {
+      try {
+        tx = await call({ gasPrice: GAS_PRICE });
+      } catch (e) {
+        // a public RPC a block behind can refuse the simulation: nothing was sent, so try again
+        if (i >= 4 || (e as { code?: string }).code !== "CALL_EXCEPTION") {
+          t({ state: "failed" });
+          throw this.#named(e);
+        }
+        await sleep(2500);
+      }
+    }
+    t({ hash: tx.hash });
+    const receipt = await tx.wait();
+    if (!receipt || receipt.status !== 1) {
+      t({ state: "failed" });
+      throw new Error(`${fn} failed`);
+    }
+    t({ state: "confirmed" });
+    return { receipt, t };
+  }
+
+  /** Give a contract revert its name (WrongPhase, BedTaken...) so the message makes sense. */
+  #named(e: unknown) {
+    const err = e as { data?: string; info?: { error?: { data?: string } } };
+    const data = err.data ?? err.info?.error?.data;
+    try {
+      const parsed = data ? this.game.interface.parseError(data) : null;
+      if (parsed) return new Error(`${parsed.name}(${parsed.args.join(", ")})`);
+    } catch {
+      /* not one of ours */
+    }
+    return e;
+  }
+
+  #index(receipt: TransactionReceipt, event: string, arg: string): number {
+    for (const log of receipt.logs) {
+      try {
+        const p = this.game.interface.parseLog(log);
+        if (p?.name === event) return Number(p.args[arg]);
+      } catch {
+        /* a log of another contract */
+      }
+    }
+    throw new Error(`${event} missing from the receipt`);
+  }
+
+  /** Read at (or after) the block of our last transaction, so a lagging RPC node never answers from the past. */
+  #read<T>(fn: string, args: unknown[], block?: number): Promise<T> {
+    return retry(() => this.reader[fn](...args, block ? { blockTag: block } : {}) as Promise<T>);
+  }
+
+  async #encrypt8(v: number) {
+    const fhe = await loadFhevm();
+    return fhe.createEncryptedInput(GAME_ADDRESS!, this.address).add8(v).encrypt();
+  }
+
+  /** One EIP-712 signature per session lets the relayer decrypt this player's answers, for this contract only. */
+  #permit() {
+    this.#auth ??= (async () => {
+      const fhe = await loadFhevm();
+      const { publicKey, privateKey } = fhe.generateKeypair();
+      const start = Math.floor(Date.now() / 1000),
+        days = 1;
+      const eip = fhe.createEIP712(publicKey, [GAME_ADDRESS!], start, days);
+      const signature = await this.signer.signTypedData(eip.domain as never, { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification } as never, eip.message as never);
+      return { publicKey, privateKey, signature: signature.replace(/^0x/, ""), start, days };
+    })();
+    this.#auth.catch(() => {
+      this.#auth = null;
+    });
+    return this.#auth;
+  }
+
+  /** Decrypt handles for this player alone (user decryption through the relayer). */
+  async decrypt(handles: string[]): Promise<Record<string, bigint | boolean | string>> {
+    const fhe = await loadFhevm();
+    const a = await this.#permit();
+    // the ACL grant reaches the gateway a few blocks after the transaction; until then the relayer says no
+    return retry(
+      () =>
+        fhe.userDecrypt(
+          handles.map((handle) => ({ handle, contractAddress: GAME_ADDRESS! })),
+          a.privateKey,
+          a.publicKey,
+          a.signature,
+          [GAME_ADDRESS!],
+          this.address,
+          a.start,
+          a.days,
+        ) as Promise<Record<string, bigint | boolean | string>>,
+    );
+  }
+
+  // ------------------------------------------------------------ season
+
+  /**
+   * Opening the farm: finish a festival left open, start a season if needed, and
+   * otherwise restore the board (planted beds, decrypted for you) and the day.
+   */
+  async open(): Promise<{ season: number; day: number; beds: { crop: number; defense: number; planted: number }[] }> {
+    await this.#permit();
+    let phase = Number(await this.#read<bigint>("phaseOf", [this.address]));
+    if (phase === 2) {
+      await this.festival();
+      phase = 3;
+    }
+    if (phase === 0 || phase === 3) await this.#send("startSeason()", "a new season, earnings back to 0", (o) => this.game.startSeason(o));
+    const [season, day] = await this.#read<[bigint, bigint, bigint]>("seasonOf", [this.address]);
+    const planted = (await this.#read<bigint[]>("plantedDays", [this.address])).map(Number);
+    const beds = planted.map((p) => ({ crop: 0, defense: 0, planted: p }));
+    const handles: string[] = [];
+    for (let i = 0; i < 16; i++) if (planted[i]) handles.push(await this.#read<string>("cropHandle", [this.address, i]));
+    if (handles.length) {
+      const clear = await this.decrypt(handles);
+      let k = 0;
+      for (let i = 0; i < 16; i++) if (planted[i]) beds[i].crop = Number(clear[handles[k++]]);
+    }
+    return { season: Number(season), day: Number(day), beds };
+  }
+
+  plant(bed: number, crop: number) {
+    return this.enqueue(async () => {
+      const t = track(`plant(${bed}, encCrop)`, "externalEuint8 + input proof");
+      const e = await this.#encrypt8(crop);
+      await this.#send(`plant(${bed}, encCrop)`, "golden-seed rule checked on ciphertext", (o) => this.game.plant(bed, e.handles[0], e.inputProof, o), t);
+      t({ state: "done" });
+    });
+  }
+
+  hideTrap(bed: number, defense: number) {
+    return this.enqueue(async () => {
+      const t = track(`hideTrap(${bed}, encTrap)`, "nobody can tell a trap from no trap");
+      const e = await this.#encrypt8(defense);
+      await this.#send(`hideTrap(${bed}, encTrap)`, "externalEuint8 + input proof", (o) => this.game.hideTrap(bed, e.handles[0], e.inputProof, o), t);
+      t({ state: "done" });
+    });
+  }
+
+  /** Harvest a bed; resolves to the value added to your encrypted purse (0 if it wasn't ripe or was stolen). */
+  harvest(bed: number) {
+    return this.enqueue(async () => {
+      const { receipt, t } = await this.#send(`harvest(${bed})`, "ripeness and value computed on ciphertext", (o) => this.game.harvest(bed, o));
+      t({ state: "decrypting" });
+      const h = await this.#read<string>("harvestValue", [this.address, this.#index(receipt, "Harvested", "index")], receipt.blockNumber);
+      const v = Number((await this.decrypt([h]))[h]);
+      t({ state: "done" });
+      return v;
+    });
+  }
+
+  /** Raid a neighbour's sealed bed; resolves to the outcome code (0 nothing, 1-3 stole that crop, 4 caught, 5 scared, 6 decoy). */
+  raid(neighbour: number, bed: number) {
+    return this.enqueue(async () => {
+      const { receipt, t } = await this.#send(`raid(${neighbour}, ${bed})`, "a bed sealed by FHE.randEuint8, resolved on ciphertext", (o) => this.game.raid(neighbour, bed, o));
+      t({ state: "decrypting" });
+      const h = await this.#read<string>("raidResult", [this.address, this.#index(receipt, "Raided", "index")], receipt.blockNumber);
+      const code = Number((await this.decrypt([h]))[h]);
+      t({ state: "done" });
+      return code;
+    });
+  }
+
+  /** Go to bed; resolves to the thief's bed (255: nobody came) and the decrypted night report. */
+  endDay() {
+    return this.enqueue(async () => {
+      const { receipt, t } = await this.#send("endDay()", "a thief's luck against your hidden traps", (o) => this.game.endDay(o));
+      const index = this.#index(receipt, "NightPassed", "index");
+      const [bed, h] = await this.#read<[bigint, string]>("nightReport", [this.address, index], receipt.blockNumber);
+      let report = 0;
+      if (Number(bed) !== 255) {
+        t({ state: "decrypting" });
+        report = Number((await this.decrypt([h]))[h]);
+      }
+      t({ state: "done" });
+      return { bed: Number(bed), report };
+    });
+  }
+
+  /** Try to buy a parcel with the encrypted purse; resolves to whether you own it now. */
+  buyParcel(parcel: number) {
+    return this.enqueue(async () => {
+      const { receipt, t } = await this.#send(`buyParcel(${parcel})`, "FHE.ge(purse, price), then FHE.select", (o) => this.game.buyParcel(parcel, o));
+      t({ state: "decrypting" });
+      const h = await this.#read<string>("parcelHandle", [this.address, parcel], receipt.blockNumber);
+      const owned = (await this.decrypt([h]))[h] === true;
+      t({ state: "done" });
+      return owned;
+    });
+  }
+
+  /** Decrypt the onchain purse for the player. */
+  async purse() {
+    const h = await this.#read<string>("goldHandle", [this.address]);
+    const v = Number((await this.decrypt([h]))[h]);
+    useChain.setState({ purse: v });
+    return v;
+  }
+
+  /** The festival: public decryption of the season, KMS signatures checked onchain by finalize(). */
+  festival() {
+    return this.enqueue(async () => {
+      const t = track("finalize(cleartexts, proof)", "Zama KMS public decryption, FHE.checkSignatures");
+      t({ state: "decrypting" });
+      const fhe = await loadFhevm();
+      const handles = [...(await this.#read<string[]>("seasonHandles", [this.address]))];
+      const res = await retry(() => fhe.publicDecrypt(handles));
+      const { receipt } = await this.#send("finalize(cleartexts, proof)", "FHE.checkSignatures", (o) => this.game.finalize(this.address, res.abiEncodedClearValues, res.decryptionProof, o), t);
+      const [, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [this.address], receipt.blockNumber);
+      t({ state: "done" });
+      return { earnings: Number(earnings), golden };
+    });
+  }
+
+  startSeason() {
+    return this.enqueue(async () => {
+      const { t } = await this.#send("startSeason()", "a new season, earnings back to 0", (o) => this.game.startSeason(o));
+      t({ state: "done" });
+    });
+  }
+}
+
+let chain: FarmChain | null = null;
+export const farmChain = () => chain;
+
+/**
+ * Switch to onchain play: keys, burner wallet, test ETH from the sponsor, then
+ * the season (started, or restored from the chain). Throws with a message the
+ * title screen can show; practice mode stays available either way.
+ */
+export async function goOnchain(player: Player = burner()) {
+  if (!ONCHAIN_READY) throw new Error("The Hushfarm contract isn't deployed yet. Play in practice mode for now.");
+  const set = (stage: string | null) => useChain.setState({ stage, error: null });
+  try {
+    set("Loading the Zama encryption keys…");
+    await loadFhevm();
+    useChain.setState({ address: player.address, kind: player.kind });
+    if (player.kind === "burner") {
+      set("Topping up your burner wallet with test ETH…");
+      await fund(player.address);
+    }
+    set("Opening your farm onchain…");
+    chain = new FarmChain(player);
+    const farm = await chain.open();
+    useChain.setState({ mode: "onchain", stage: null });
+    return farm;
+  } catch (e) {
+    useChain.setState({ stage: null, error: (e as Error).message ?? String(e) });
+    throw e;
+  }
+}

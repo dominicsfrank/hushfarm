@@ -1,7 +1,21 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
+/**
+ * Cross-origin isolation lets the Zama relayer SDK run its WASM multithreaded (SharedArrayBuffer).
+ * "credentialless" keeps third-party images and fonts loading without CORP headers.
+ */
+const isolation = [
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },
+];
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  // the repo also holds contracts/ with its own lockfile: keep Turbopack rooted in the frontend
+  turbopack: { root: path.join(__dirname) },
+  async headers() {
+    return [{ source: "/:path*", headers: isolation }];
+  },
 };
 
 export default nextConfig;
