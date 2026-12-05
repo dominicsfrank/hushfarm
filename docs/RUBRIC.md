@@ -61,7 +61,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 
 | What | Where |
 | --- | --- |
-| A 2:56 cut at 1080p and 60 fps from real Sepolia seasons: the problem, the one sharp mechanic, proof it works (the Verify panel and the cGOLD purse included) | `video/` (renders are not committed), script in [`video/VIDEO_SCRIPT.md`](../video/VIDEO_SCRIPT.md) |
+| A 2:58 cut at 1080p and 60 fps from real Sepolia seasons (Solo and Versus): the problem, the one sharp mechanic, proof it works (the Verify panel and the cGOLD purse included) | `video/` (renders are not committed), script in [`video/VIDEO_SCRIPT.md`](../video/VIDEO_SCRIPT.md) |
 | Real-person voice over, subtitles in [`video/hushfarm-demo.srt`](../video/hushfarm-demo.srt) | — |
 
 ## Code quality: clean, well tested, documented?

@@ -15,7 +15,9 @@ Every crop, every hidden trap, every raid and every coin in your purse is an FHE
 ![Coverage](https://img.shields.io/badge/line%20coverage-100%25-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-<!-- before submit: ▶ Play now · 🎬 3-minute video · 🧵 X thread, plus a GIF of the festival reveal -->
+<!-- before submit: ▶ Play now · 🎬 3-minute video · 🧵 X thread -->
+
+![A night raid on a sealed neighbour's bed, then the festival Gazette replaying the season with a check per result](docs/media/hushfarm.gif)
 
 - **Contracts on Sepolia:** `HushfarmGame`
   [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A)

@@ -24,7 +24,11 @@ export const ONCHAIN_READY = !!GAME_ADDRESS;
 /** In versus, a real rival borrows this neighbour's farm: you walk there and dig like any night raid. */
 export const RIVAL_FARM = "gottlieb";
 const RESIDENTS = new Set(((deployment as { residents?: string[] }).residents ?? []).map((a) => a.toLowerCase()));
-const NAMES = ["Juniper", "Basil", "Clover", "Hazel", "Rowan", "Sage", "Willow", "Fennel", "Poppy", "Thistle", "Bramble", "Maple", "Sorrel", "Tansy", "Yarrow", "Linden"];
+const NAMES = [
+  "Juniper", "Basil", "Clover", "Hazel", "Rowan", "Sage", "Willow", "Fennel", "Poppy", "Thistle", "Bramble", "Maple",
+  "Sorrel", "Tansy", "Yarrow", "Linden", "Aster", "Briar", "Cedar", "Daisy", "Elder", "Fern", "Heather", "Ivy",
+  "Laurel", "Moss", "Nettle", "Olive", "Primrose", "Reed", "Saffron", "Tamsin",
+];
 /** A friendly farmer name for an address, always the same one ("Juniper"). */
 export const farmerName = (address: string) => NAMES[parseInt(address.slice(2, 6), 16) % NAMES.length];
 /** A real farmer growing a season right now: the beds they planted are public, what grows there is not. */
@@ -460,9 +464,16 @@ export class FarmChain {
           return { address, phase: Number(phase), planted: planted.map(Number) };
         }),
     );
+    const used = new Map<string, number>();
     const list = rows
       .filter((r) => r.phase === 1 && r.planted.some((d) => d > 0))
-      .map((r) => ({ address: r.address, name: farmerName(r.address), planted: r.planted, resident: RESIDENTS.has(r.address.toLowerCase()) }));
+      .map((r) => {
+        // two farmers may draw the same name: number the later ones ("Linden II")
+        const base = farmerName(r.address);
+        const n = (used.get(base) ?? 0) + 1;
+        used.set(base, n);
+        return { address: r.address, name: n > 1 ? `${base} ${"I".repeat(n)}` : base, planted: r.planted, resident: RESIDENTS.has(r.address.toLowerCase()) };
+      });
     // real players first, the resident test farms after them
     return [...list.filter((r) => !r.resident), ...list.filter((r) => r.resident)];
   }
