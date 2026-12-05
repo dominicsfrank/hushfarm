@@ -20,6 +20,9 @@ export const GAME_ADDRESS = (deployment as { address: string | null }).address;
 export const ONCHAIN_READY = !!GAME_ADDRESS;
 /** Sepolia's base fee sits near zero; a small fixed price keeps a whole season well under 0.002 ETH. */
 const GAS_PRICE = BigInt(50_000_000);
+// endDay's thief is drawn from block.prevrandao, unknown when gas is estimated: the estimate can take the cheap
+// "nobody came" path and then run out of gas. A thief night plus the festival reveal stays well under this.
+const END_DAY_GAS = BigInt(3_000_000);
 
 export type TxState = "encrypting" | "sending" | "confirmed" | "decrypting" | "done" | "failed";
 export interface ChainTx { id: number; fn: string; note: string; hash?: string; state: TxState }
@@ -269,7 +272,7 @@ export class FarmChain {
   /** Go to bed; resolves to the thief's bed (255: nobody came) and the decrypted night report. */
   endDay() {
     return this.enqueue(async () => {
-      const { receipt, t } = await this.#send("endDay()", "a thief's luck against your hidden traps", (o) => this.game.endDay(o));
+      const { receipt, t } = await this.#send("endDay()", "a thief's luck against your hidden traps", (o) => this.game.endDay({ ...o, gasLimit: END_DAY_GAS }));
       const index = this.#index(receipt, "NightPassed", "index");
       const [bed, h] = await this.#read<[bigint, string]>("nightReport", [this.address, index], receipt.blockNumber);
       let report = 0;

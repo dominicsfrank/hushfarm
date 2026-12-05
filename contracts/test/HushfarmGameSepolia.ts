@@ -23,10 +23,21 @@ describe("HushfarmGame on Sepolia", function () {
   });
 
   const log = (msg: string) => console.log(`      ${new Date().toISOString().slice(11, 19)} ${msg}`);
-  const send = async (label: string, tx: Promise<{ hash: string; wait(): Promise<unknown> }>) => {
-    const t = await tx;
-    await t.wait();
+  // A load-balanced RPC can answer from a node a block behind: a simulation it refuses sent nothing, so try again,
+  // and reads that follow a transaction ask for the block it landed in (returned here).
+  const send = async (label: string, tx: () => Promise<{ hash: string; wait(): Promise<{ blockNumber: number } | null> }>) => {
+    let t;
+    for (let i = 0; !t; i++) {
+      try {
+        t = await tx();
+      } catch (e) {
+        if (i >= 4 || !String(e).includes("execution reverted")) throw e;
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+    }
+    const receipt = await t.wait();
     log(`${label} ${t.hash}`);
+    return receipt!.blockNumber;
   };
   // the ACL grant and the ciphertext reach the relayer a few blocks after the transaction; retry until they do
   async function retry<T>(label: string, fn: () => Promise<T>): Promise<T> {
@@ -40,42 +51,47 @@ describe("HushfarmGame on Sepolia", function () {
       }
     }
   }
+  // endDay's thief comes from block.prevrandao, so the gas estimate can miss the thief's FHE work: give it room
+  const END_DAY = { gasLimit: 3_000_000 };
   const enc8 = (v: number) => fhevm.createEncryptedInput(addr, player.address).add8(v).encrypt();
 
   it("plays a season from the first seed to a verified festival", async function () {
     this.timeout(25 * 60_000);
 
     // finish whatever an earlier run left open, then start fresh
-    if (Number(await game.phaseOf(player.address)) === 1) for (let d = 0; d < 7 && Number(await game.phaseOf(player.address)) === 1; d++) await send("endDay (cleanup)", game.endDay());
-    if (Number(await game.phaseOf(player.address)) === 2) {
+    let at: number | undefined;
+    const phase = () => retry("phase", async () => Number(await game.phaseOf(player.address, at ? { blockTag: at } : {})));
+    while ((await phase()) === 1) at = await send("endDay (cleanup)", () => game.endDay(END_DAY));
+    if ((await phase()) === 2) {
       const res = await retry("festival decrypt", async () => fhevm.publicDecrypt([...(await game.seasonHandles(player.address))]));
-      await send("finalize (cleanup)", game.finalize(player.address, res.abiEncodedClearValues, res.decryptionProof));
+      await send("finalize (cleanup)", () => game.finalize(player.address, res.abiEncodedClearValues, res.decryptionProof));
     }
-    await send("startSeason", game.startSeason());
+    await send("startSeason", () => game.startSeason());
 
     const crop = await enc8(2);
-    await send("plant(0, encPumpkin)", game.plant(0, crop.handles[0], crop.inputProof));
+    await send("plant(0, encPumpkin)", () => game.plant(0, crop.handles[0], crop.inputProof));
     const dog = await enc8(2);
-    await send("hideTrap(0, encDog)", game.hideTrap(0, dog.handles[0], dog.inputProof));
+    await send("hideTrap(0, encDog)", () => game.hideTrap(0, dog.handles[0], dog.inputProof));
     const mine = await retry("crop", async () => fhevm.userDecryptEuint(FhevmType.euint8, await game.cropHandle(player.address, 0), addr, player));
     log(`bed A1 holds crop ${mine} (decrypted for the player only)`);
     expect(Number(mine)).to.eq(2);
 
-    await send("raid(hilde, 5)", game.raid(0, 5));
+    await send("raid(hilde, 5)", () => game.raid(0, 5));
     const code = await retry("raid", async () => fhevm.userDecryptEuint(FhevmType.euint8, await game.raidResult(player.address, 0), addr, player));
     log(`raid outcome code ${code} (0 empty · 1-3 stolen · 4 caught · 5 scared · 6 decoy)`);
 
-    for (let d = 0; d < 4; d++) await send(`endDay ${d + 1}`, game.endDay());
-    await send("harvest(0)", game.harvest(0));
+    for (let d = 0; d < 4; d++) await send(`endDay ${d + 1}`, () => game.endDay(END_DAY));
+    await send("harvest(0)", () => game.harvest(0));
     const value = await retry("harvest", async () => fhevm.userDecryptEuint(FhevmType.euint64, await game.harvestValue(player.address, 0), addr, player));
     log(`harvest paid ${value} into the encrypted purse`);
     expect(Number(value)).to.eq(140);
 
-    for (let d = 0; d < 3; d++) await send(`endDay ${d + 5}`, game.endDay());
-    expect(Number(await game.phaseOf(player.address))).to.eq(2);
+    let block = 0;
+    for (let d = 0; d < 3; d++) block = await send(`endDay ${d + 5}`, () => game.endDay(END_DAY));
+    expect(await retry("phase", async () => Number(await game.phaseOf(player.address, { blockTag: block })))).to.eq(2);
     const res = await retry("festival decrypt", async () => fhevm.publicDecrypt([...(await game.seasonHandles(player.address))]));
-    await send("finalize", game.finalize(player.address, res.abiEncodedClearValues, res.decryptionProof));
-    const [season, earnings] = await game.finalResult(player.address);
+    block = await send("finalize", () => game.finalize(player.address, res.abiEncodedClearValues, res.decryptionProof));
+    const [season, earnings] = await retry("result", () => game.finalResult(player.address, { blockTag: block }));
     log(`season ${season} verified onchain: earned ${earnings}`);
     expect(Number(earnings)).to.be.greaterThanOrEqual(140);
   });
