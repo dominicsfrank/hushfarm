@@ -522,6 +522,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .mode-pick button small { font-family: var(--font-body); font-size: 11px; font-weight: 800; color: var(--muted); }
 .mode-pick button.on { border-color: var(--gold-400); background: rgba(90, 58, 32, 0.95); box-shadow: 0 0 0 2px rgba(246, 207, 106, 0.35); }
 .mode-pick button:disabled { opacity: 0.55; cursor: not-allowed; }
+.connect-steps { margin: 2px 0 0; padding: 6px 12px; list-style: none; border-radius: 8px; background: rgba(20, 11, 5, 0.78); font-size: 12px; font-weight: 800; color: var(--muted); pointer-events: auto; }
+.connect-steps li { display: flex; gap: 6px; padding: 1px 0; }
+.connect-steps li span { width: 14px; text-align: center; }
+.connect-steps__done { color: #9ad66b; }
+.connect-steps__now { color: var(--gold-300); }
 .onchain-entry__note { text-align: center; font-size: 11px; font-weight: 700; color: var(--cream); text-shadow: 0 1px 0 #2a160a; }
 .chain { pointer-events: auto; font-size: 11px; }
 .chain__head { display: flex; align-items: center; gap: 6px; width: 100%; color: var(--cream); }

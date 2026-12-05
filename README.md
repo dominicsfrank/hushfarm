@@ -11,19 +11,21 @@ Every crop, every hidden trap, every raid and every coin in your purse is an FHE
 ![Network](https://img.shields.io/badge/network-Sepolia-6b5bd6)
 ![Zama FHEVM](https://img.shields.io/badge/Zama-FHEVM-ffd208)
 ![ERC-7984](https://img.shields.io/badge/purse-ERC--7984%20cGOLD-d9a441)
-![Tests](https://img.shields.io/badge/contract%20tests-36%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/contract%20tests-42%20passing-2ea44f)
 ![Coverage](https://img.shields.io/badge/line%20coverage-100%25-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 <!-- before submit: ▶ Play now · 🎬 3-minute video · 🧵 X thread, plus a GIF of the festival reveal -->
 
 - **Contracts on Sepolia:** `HushfarmGame`
-  [`0x751c88203158c33269f4b2ed70ed2F2117A61682`](https://sepolia.etherscan.io/address/0x751c88203158c33269f4b2ed70ed2F2117A61682)
+  [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A)
   and its purse token `HushfarmGold` (cGOLD, ERC-7984)
-  [`0x46Ae740117D8182759aC3a0fe795a1BA4DDe18Ed`](https://sepolia.etherscan.io/address/0x46Ae740117D8182759aC3a0fe795a1BA4DDe18Ed)
+  [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f)
 - **Play:** open the game and choose **Play onchain**. A wallet is made in your browser and topped up with test ETH,
-  so you need no extension and no faucet. **Start Game** plays the same rules offline. **⚡ Fast Season** squeezes a
-  day into two minutes, so a whole season and its festival fit in about fifteen.
+  so you need no extension and no faucet. Pick **Solo** (raid neighbours sealed by onchain randomness) or **Versus**
+  (raid real players, who can raid you). **Practice offline** plays the same rules without transactions. Your farm is
+  saved in the browser, so **Continue** picks up where you left off. **⚡ Fast Season** squeezes a day into two
+  minutes, so a whole season and its festival fit in about fifteen.
 - **For judges:** [docs/RUBRIC.md](docs/RUBRIC.md) maps every criterion to code, tests and transactions;
   [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md) lists every secret; [docs/FAIRNESS.md](docs/FAIRNESS.md) shows how
   to verify a season yourself.
@@ -60,9 +62,17 @@ to a festival verified with Zama KMS signatures and replayed in public ([transac
    accepts only cleartexts signed by the Zama KMS, and anyone may call it. The game's **Verify** panel shows the
    revealed board and checks each result against the trap that decided it.
 
+**Versus.** In Versus, the night raid can target a **real player**. A *Real farmers* panel lists everyone growing a
+season; pick one and the mill farm becomes theirs for the night: its sign carries their name and its beds show the
+sprouts they really planted. You dig one bed like any raid (`raidPlayer`): their crop and trap are their own
+ciphertexts, so neither of you learns the other's secrets. You decrypt your outcome; they get a report the next
+morning ("Basil dug up your B2: your scarecrow sent them running"); a guard dog's 60 gold fine is paid to the dog's
+owner, and a crop with no trap moves from their field to your purse. Three resident test farms, labelled as such,
+are always growing, so a judge playing alone can try Versus too.
+
 Between seasons you level up (5 levels), buy land, plough with a tractor, hire farmhands and upgrade the barn, hen
-house and kitchen, in three camera modes. The neighbours are sealed by onchain randomness, so a judge can play a full
-season alone.
+house and kitchen, in three camera modes. In Solo, the neighbours are sealed by onchain randomness, so a judge can
+play a full season alone.
 
 ## What stays secret, and from whom
 
@@ -72,6 +82,8 @@ season alone.
 | The trap on each bed | `euint8` (0 none, 1 scarecrow, 2 guard dog, 3 decoy) | you |
 | Whether you already used your Golden Seed | `ebool` | nobody |
 | The neighbours' beds you raid | `FHE.randEuint8(4)` × 2, drawn when first raided | nobody, not even the deployer |
+| A real rival's crop and trap (Versus) | their own `euint8`s | only them, never the raider |
+| What a rival's raid did to your bed (Versus) | `euint8` outcome | you and the raider |
 | A raid's outcome, a night's report, a harvest's value, your earnings | computed on ciphertext | you |
 | Your purse and every gold transfer | cGOLD balance (ERC-7984, `euint64`) | you (and the receiver, for a transfer) |
 | Whether a land purchase went through | `ebool` | you |
@@ -135,28 +147,30 @@ sequenceDiagram
 ## A real season on Sepolia
 
 Played by [`test/HushfarmGameSepolia.ts`](contracts/test/HushfarmGameSepolia.ts) against the deployed contracts from
-a fresh wallet: real input proofs, user decryption through the relayer (the crop, the raid, the harvest, the cGOLD
-purse), public decryption by the KMS, `finalize` checking its signatures, and the public replay of the raid. The whole
-season, 13 transactions from the first seed to the verified festival, takes under four minutes.
+a fresh wallet: real input proofs, user decryption through the relayer (the crop, both raids, the harvest, the cGOLD
+purse), a versus raid on a resident farm, public decryption by the KMS, `finalize` checking its signatures, and the
+public replay of the neighbour raid. The whole season, 14 transactions, takes under five minutes.
 
 | Step | Transaction | Gas |
 | --- | --- | --- |
-| `startSeason()`: 300 cGOLD minted into a fresh purse | [`0x932cecd4…a560c043`](https://sepolia.etherscan.io/tx/0x932cecd4e42aba735960f8f56ce7aa3d113eb726167965f8540b552fa560c043) | 2.28M |
-| `plant(0, encPumpkin)` | [`0x23a402de…0d837c00`](https://sepolia.etherscan.io/tx/0x23a402de1709e1149e563b80f5bb03d5cdd12b7ffe6e6f1fed01a2680d837c00) | 0.98M |
-| `hideTrap(0, encGuardDog)` | [`0xba60a7e2…74e485cf`](https://sepolia.etherscan.io/tx/0xba60a7e20de3305944b3c7392ee8a2a3bce77f19585314910ca1475074e485cf) | 0.64M |
-| `raid(hilde, 5)`: stole a pumpkin (decrypted by the raider only); 140 cGOLD minted | [`0x1a2f1ace…cfbd46b5`](https://sepolia.etherscan.io/tx/0x1a2f1ace4b9c7b62a7d9bb3949ec5a254e4311c702e5ff6f73f16d14cfbd46b5) | 3.78M |
-| `endDay()` night 1 | [`0xdbe2e9b7…15a59fde`](https://sepolia.etherscan.io/tx/0xdbe2e9b71e234eb0da10182fdbf268207e64f39137ba1b587ba611ab15a59fde) | 0.76M |
-| `endDay()` night 2 | [`0x2687b62a…7f7700aa`](https://sepolia.etherscan.io/tx/0x2687b62ad1808f1d59af865c75d27ce3b01cd7f63c057a9fa4bed7d37f7700aa) | 0.47M |
-| `endDay()` night 3 | [`0x4b5c865d…5f70ef4f`](https://sepolia.etherscan.io/tx/0x4b5c865d555a6b4bb7b65ac8581f875bf05f28964227a22c59097abf5f70ef4f) | 0.47M |
-| `endDay()` night 4 | [`0x121959d3…4f4d9c18`](https://sepolia.etherscan.io/tx/0x121959d30e371f17b8f6517e4d43d86b5635ef7e1567f897fede53474f4d9c18) | 0.47M |
-| `harvest(0)`: a ripe pumpkin, 140 cGOLD minted; the purse decrypts to 580 | [`0x577b8d21…19acd884`](https://sepolia.etherscan.io/tx/0x577b8d21231c5ea24c1e0ee93c3bee42322a15578663c3ed113da02119acd884) | 1.92M |
-| `endDay()` night 5 | [`0x171b7547…b50877d5`](https://sepolia.etherscan.io/tx/0x171b7547c4795bf2696ff17253fe55ef18eb9e1087bbed29fb68d202b50877d5) | 0.47M |
-| `endDay()` night 6 | [`0xde21ed7f…cd456cd3`](https://sepolia.etherscan.io/tx/0xde21ed7f1e57f6c2e6c6118729850074e36f6d6aafea7fb01f78abf6cd456cd3) | 0.47M |
-| `endDay()` night 7: the festival opens, with the public replay | [`0xf9096124…9be2c1fa`](https://sepolia.etherscan.io/tx/0xf909612449514877a6a659903066ee66df288fb845a7176660d76c2c9be2c1fa) | 2.23M |
-| `finalize(player, cleartexts, proof)`: KMS signatures checked, season 1 recorded as 280 gold | [`0x2396fb25…b540b13d`](https://sepolia.etherscan.io/tx/0x2396fb25452da375fb709abb45f6a99c4b9ba196ec65b93a708ed558b540b13d) | 0.48M |
+| `startSeason()`: 300 cGOLD minted into a fresh purse | [`0x083d6270…b41a9680`](https://sepolia.etherscan.io/tx/0x083d627063823d1569c906995982f856cba16c6156c72415cb0cdab6b41a9680) | 2.35M |
+| `plant(0, encPumpkin)` | [`0x4533126f…51f01dee`](https://sepolia.etherscan.io/tx/0x4533126f186ae7865b1abdc6ec07d80fc67180e9b50f963a71dfcf7a51f01dee) | 0.98M |
+| `hideTrap(0, encGuardDog)` | [`0x1a0b0ade…44e8f580`](https://sepolia.etherscan.io/tx/0x1a0b0adec35597f006a908553095a3fbbbb2aca99eca5ef669d8bc6544e8f580) | 0.64M |
+| `raid(hilde, 5)`: caught by a sealed guard dog, 60 cGOLD burned (decrypted by the raider only) | [`0x6e3b5606…751b859c`](https://sepolia.etherscan.io/tx/0x6e3b56069d0c7d91a33d1ed63a61e11783417ba54e183c28da446eeb751b859c) | 3.89M |
+| `endDay()` night 1 | [`0x0fc38753…c4a5511f`](https://sepolia.etherscan.io/tx/0x0fc38753c1681466438e387770c3c2f6db9869d8302914d12d4d0560c4a5511f) | 0.76M |
+| `raidPlayer(0x491B…, 0)`: **versus**, a real farmer's unguarded pumpkin stolen, 140 cGOLD minted | [`0x293791df…97f31d87`](https://sepolia.etherscan.io/tx/0x293791dfde0cfe362c394c937fab41f08a456f3b20b37bfe9abbaef797f31d87) | 5.10M |
+| `endDay()` night 2 | [`0x6ac016dc…40fef884`](https://sepolia.etherscan.io/tx/0x6ac016dc2d1543a51986e63950ac840b4db255e5d60f35c6fe20d08c40fef884) | 0.47M |
+| `endDay()` night 3 | [`0x3d925a92…6f2b3ac4`](https://sepolia.etherscan.io/tx/0x3d925a926b1d23819488f030e7b537b928e0970eefce09c9b91ade7c6f2b3ac4) | 0.47M |
+| `endDay()` night 4 | [`0xfcbb8e1c…a5925469`](https://sepolia.etherscan.io/tx/0xfcbb8e1ce1d475ca501b37c8336cfb9f6b5a98664975e3aa64d3e4f3a5925469) | 0.47M |
+| `harvest(0)`: a ripe pumpkin, 140 cGOLD minted; the purse decrypts to 520 | [`0xe171a153…69f99c7f`](https://sepolia.etherscan.io/tx/0xe171a15337d647a8ec472ab722130a6061751fb8ef16dbf777e2ea8e69f99c7f) | 1.92M |
+| `endDay()` night 5 | [`0xb25a186a…4278983a`](https://sepolia.etherscan.io/tx/0xb25a186a407890829319cb328c8aa37164e242da52f1ccb5deefaee54278983a) | 0.47M |
+| `endDay()` night 6 | [`0x65a1664b…cf5820ee`](https://sepolia.etherscan.io/tx/0x65a1664bb1dc59f225d765ee368f0ab769dc776cc18de359575a76cecf5820ee) | 0.47M |
+| `endDay()` night 7: the festival opens, with the public replay | [`0x0ecaf3c7…a6b7370f`](https://sepolia.etherscan.io/tx/0x0ecaf3c72563d79b9bc4298b8df0ce31561826bc61aa5456ad1cabbda6b7370f) | 2.36M |
+| `finalize(player, cleartexts, proof)`: KMS signatures checked, season 1 recorded as 280 gold | [`0x4a47b60d…c2e5d1a2`](https://sepolia.etherscan.io/tx/0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2) | 0.48M |
 
-After the festival the raided bed is public: it held **no trap**, and the outcome was **a stolen pumpkin**, exactly
-as the rules say. Anyone can check it with `raidReplay` (see [docs/FAIRNESS.md](docs/FAIRNESS.md)).
+After the festival the raided neighbour bed is public: it held a **guard dog**, and the outcome was **caught**,
+exactly as the rules say. The rival farmer's bed stays theirs until their own festival. Anyone can check with
+`raidReplay` and `visitReplay` (see [docs/FAIRNESS.md](docs/FAIRNESS.md)).
 
 ## The waiting
 
@@ -170,7 +184,7 @@ testnet relayer is busy.
 
 | Path | What |
 | --- | --- |
-| [contracts/](contracts) | `HushfarmGame.sol` and `HushfarmGold.sol` (cGOLD), 36 tests on the FHEVM mock, a Sepolia end-to-end test, the keeper ([details](contracts/README.md)) |
+| [contracts/](contracts) | `HushfarmGame.sol` and `HushfarmGold.sol` (cGOLD), 42 tests on the FHEVM mock, a Sepolia end-to-end test, the keeper and the resident farms ([details](contracts/README.md)) |
 | [frontend/](frontend) | the game: Next.js 15, three.js through React Three Fiber, zustand |
 | [frontend/src/game/](frontend/src/game) | the rules, the season clock, levels and upgrades, with tests that keep them equal to the contract's |
 | [frontend/src/web3/](frontend/src/web3) | `FarmChain` (Sepolia + Zama relayer), the burner wallet |
@@ -183,7 +197,7 @@ testnet relayer is busy.
 ```bash
 cd contracts
 npm ci
-npm test                                                       # 36 tests, prints the HCU per transaction
+npm test                                                       # 42 tests, prints the HCU per transaction
 npm run coverage                                               # 100% lines and functions
 npx hardhat test --network sepolia test/HushfarmGameSepolia.ts # one real season on Sepolia
 
@@ -204,8 +218,8 @@ Controls: **WASD** move · **Shift** run · **click** a bed to walk there and ac
 
 Written down so nobody has to find them:
 
-- **The neighbours are not other players.** Their beds are sealed by onchain randomness, which keeps raids fair and
-  lets one person play a full season. Raiding other real players is on the roadmap.
+- **Versus needs other farmers growing a season.** Three resident test farms (clearly labelled) keep it playable alone;
+  they don't move on their own, so their beds only change when someone raids them or the resident script refreshes them.
 - **Only the home field is onchain.** Beds on the extra land parcels, farmhand assignments and the Lv5 auction screen
   run in the browser for now. The contract already has land purchases and the sealed auction, with tests.
 - **Market prices are simulated** in the browser, not computed from an encrypted total supply.

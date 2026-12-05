@@ -9,6 +9,7 @@ Where chance enters a season, who controls it, and how anyone can check a finish
 | Chance | Source | Why it is fair |
 | --- | --- | --- |
 | What is planted and hidden on a neighbour's bed | `FHE.randEuint8(4)` for the crop and for the trap, drawn inside `raid()` the first time that bed is visited ([`HushfarmGame.sol`](../contracts/contracts/HushfarmGame.sol)) | Generated onchain by the FHEVM, encrypted from birth: no player, no node and not the deployer can read it, so nobody can pick a raid target in advance. The bound is 4, a power of two, so every value is equally likely (no modulo bias). |
+| A real rival's bed in Versus | Their own encrypted crop and trap, chosen by them | Nothing random: the outcome follows the same rules on ciphertext, and both sides can check it after the owner's festival. |
 | Which of your beds a thief visits at night, and whether one comes | `keccak256(block.prevrandao, player, season, day)` in `endDay()` | The bed is public anyway (boot prints in the mud), so it needs no encryption. A block proposer could bias it, but only towards *which* bed; the outcome there is decided by your encrypted trap. |
 
 Every other result is deterministic and computed on ciphertext: ripeness and harvest value, the Golden Seed rule,
@@ -32,6 +33,11 @@ the guard dog's fine, land and bids.
 | Night report | your scarecrow or guard dog → scared off (1) · your decoy → fooled (2) · no trap → 10 + the crop taken, or 0 for an empty bed |
 | Harvest | carrot 3 nights / 80, pumpkin 4 / 140, Golden Crop 5 / 600; unripe or robbed → 0 |
 | Golden Seed | the second one sown in a season is a carrot |
+
+**Versus raids** are checked at the **owner's** festival, when `visitReplay(owner)` becomes public: who raided which
+bed, the outcome, and the crop and trap that were on that bed **at that moment** (a later trap change doesn't hide it).
+The raider's own festival reveals their outcome but never the rival's bed, which stays secret until the rival's
+festival.
 
 The game's **Verify** panel (the festival edition of the Gazette) does exactly this in the browser: it public-decrypts
 the board and the replay like any observer would, shows each raid and night next to the trap that decided it with a

@@ -22,6 +22,13 @@ const STATE: Record<TxState, string> = {
 };
 const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
 
+/** What happens after "Play onchain", in the order goOnchain() does it (matched on its stage messages). */
+const CONNECT_STEPS = [
+  { stage: "Loading the Zama", label: "Loading the Zama encryption keys" },
+  { stage: "Topping up", label: "Topping up your browser wallet with test ETH" },
+  { stage: "Opening your farm", label: "Opening your farm on Sepolia" },
+];
+
 /** Title screen: start onchain (burner wallet + sponsor), restoring the farm if a season is already running. */
 export function PlayOnchainButton() {
   const stage = useChain((s) => s.stage);
@@ -84,9 +91,23 @@ export function PlayOnchainButton() {
           Versus <small>{VERSUS_READY ? "raid real players" : "coming soon"}</small>
         </button>
       </div>
-      <small className="onchain-entry__note">
-        {stage ?? error ?? (ONCHAIN_READY ? "No extension, no faucet: a wallet is made in your browser and topped up with test ETH." : "Onchain play opens once the contract is deployed.")}
-      </small>
+      {busy ? (
+        <ol className="connect-steps">
+          {CONNECT_STEPS.map((step, i) => {
+            const now = CONNECT_STEPS.findIndex((x) => stage?.startsWith(x.stage));
+            const state = now < 0 ? (i === 0 ? "now" : "todo") : i < now ? "done" : i === now ? "now" : "todo";
+            return (
+              <li key={step.label} className={`connect-steps__${state}`}>
+                <span>{state === "done" ? "✓" : state === "now" ? "⏳" : "·"}</span> {step.label}
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <small className="onchain-entry__note">
+          {error ?? (ONCHAIN_READY ? "No extension, no faucet: a wallet is made in your browser and topped up with test ETH." : "Onchain play opens once the contract is deployed.")}
+        </small>
+      )}
     </div>
   );
 }

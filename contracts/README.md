@@ -38,6 +38,11 @@ Land: `buyParcel(id)` burns 1500 / 2500 / 4000 cGOLD; a purse that can't cover i
 looks exactly like a successful one. Sealed auction: `openAuction`, `bid` (burned as escrow, zero if you cannot cover
 it), `closeAuction` after 15 minutes, `settleAuction` with the KMS-signed winner, `refund` for the losers.
 
+Versus: `raidPlayer(rival, bed)` digs up a real player's planted bed (one raid a night, shared with neighbour raids).
+Their crop and trap are their own ciphertexts: the raider decrypts the outcome, the rival decrypts what happened to the
+bed, a guard dog's fine is paid to its owner, and the visit (with the crop and trap of that night) is replayed in public
+at the owner's festival (`visitReplay`). `players(i)` / `playerCount()` list every farmer for rival discovery.
+
 cGOLD is a standard ERC-7984 token: `confidentialBalanceOf`, `confidentialTransfer` (players can send gold to each other
 privately), operators. Only the game that deployed it can `mint` and `burn`.
 
@@ -45,12 +50,12 @@ privately), operators. Only the game that deployed it can `mint` and `burn`.
 
 ```bash
 npm ci
-npm test            # 36 tests on the FHEVM mock, prints and asserts the HCU per transaction
+npm test            # 42 tests on the FHEVM mock, prints and asserts the HCU per transaction
 npm run coverage    # 100% statements, lines and functions
 npm run lint        # solhint, ESLint, Prettier
 ```
 
-The heaviest transaction (`raid`, with a cGOLD mint and burn) uses about 2.4M HCU of the 20M allowed.
+The heaviest transaction (`raidPlayer`, with two cGOLD mints and a burn) uses about 3.1M HCU of the 20M allowed.
 
 ## Deploy to Sepolia (a fresh wallet)
 
@@ -64,6 +69,7 @@ npx hardhat deploy --network sepolia          # deploys HushfarmGame, which depl
 node scripts/export-frontend.cjs              # writes both addresses and ABIs to frontend/src/web3/deployment.json
 npx hardhat test --network sepolia test/HushfarmGameSepolia.ts   # one real season end to end
 npx hardhat run scripts/keeper.ts --network sepolia              # finalize festivals players left open
+npx hardhat run scripts/residents.ts --network sepolia           # three resident test farms for versus play
 ```
 
 ## License

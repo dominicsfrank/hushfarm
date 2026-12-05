@@ -1,5 +1,5 @@
 {
-  "address": "0x46Ae740117D8182759aC3a0fe795a1BA4DDe18Ed",
+  "address": "0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f",
   "abi": [
     {
       "inputs": [],
@@ -739,5 +739,5 @@
       "type": "function"
     }
   ],
-  "numDeployments": 1
+  "numDeployments": 2
 }

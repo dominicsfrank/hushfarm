@@ -1,7 +1,7 @@
 {
  "chainId": 11155111,
- "address": "0x751c88203158c33269f4b2ed70ed2F2117A61682",
- "deployBlock": 12275601,
+ "address": "0xD63d4835D275395AeeD73dD934dcbD28F571e43A",
+ "deployBlock": 12275982,
  "abi": [
   {
    "inputs": [],
@@ -94,6 +94,17 @@
     }
    ],
    "name": "BadParcel",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "rival",
+     "type": "address"
+    }
+   ],
+   "name": "BadRival",
    "type": "error"
   },
   {
@@ -420,6 +431,43 @@
     }
    ],
    "name": "Raided",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "raider",
+     "type": "address"
+    },
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "rival",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "index",
+     "type": "uint256"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "visit",
+     "type": "uint256"
+    }
+   ],
+   "name": "RaidedPlayer",
    "type": "event"
   },
   {
@@ -1296,6 +1344,38 @@
    "type": "function"
   },
   {
+   "inputs": [],
+   "name": "playerCount",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "name": "players",
+   "outputs": [
+    {
+     "internalType": "address",
+     "name": "",
+     "type": "address"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
    "inputs": [
     {
      "internalType": "uint8",
@@ -1317,6 +1397,24 @@
    "inputs": [
     {
      "internalType": "address",
+     "name": "rival",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "bed",
+     "type": "uint8"
+    }
+   ],
+   "name": "raidPlayer",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
      "name": "player",
      "type": "address"
     }
@@ -1325,6 +1423,11 @@
    "outputs": [
     {
      "components": [
+      {
+       "internalType": "address",
+       "name": "rival",
+       "type": "address"
+      },
       {
        "internalType": "uint8",
        "name": "farm",
@@ -1473,10 +1576,56 @@
    "outputs": [],
    "stateMutability": "nonpayable",
    "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "visitReplay",
+   "outputs": [
+    {
+     "components": [
+      {
+       "internalType": "address",
+       "name": "raider",
+       "type": "address"
+      },
+      {
+       "internalType": "uint8",
+       "name": "bed",
+       "type": "uint8"
+      },
+      {
+       "internalType": "euint8",
+       "name": "outcome",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "euint8",
+       "name": "crop",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "euint8",
+       "name": "defense",
+       "type": "bytes32"
+      }
+     ],
+     "internalType": "struct HushfarmGame.Visit[]",
+     "name": "visits",
+     "type": "tuple[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
   }
  ],
  "gold": {
-  "address": "0x46Ae740117D8182759aC3a0fe795a1BA4DDe18Ed",
+  "address": "0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f",
   "abi": [
    {
     "inputs": [],
@@ -2216,5 +2365,10 @@
     "type": "function"
    }
   ]
- }
+ },
+ "residents": [
+  "0x491Bc1Ce62bf6b1800411e7F4F7E8190a861FFa1",
+  "0x039f11B79D3DCf037653160e26F69ED50D113056",
+  "0x4cCf583d04829AbbE6D3C5435d076f56131746fd"
+ ]
 }

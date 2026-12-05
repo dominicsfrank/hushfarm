@@ -2,6 +2,8 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import { ethers, fhevm, deployments } from "hardhat";
 import { expect } from "chai";
 import { FhevmType } from "@fhevm/hardhat-plugin";
+import fs from "node:fs";
+import path from "node:path";
 import { HushfarmGame } from "../types";
 
 // One full season against the deployed contract on Sepolia: real input proofs, user decryption through the
@@ -92,7 +94,30 @@ describe("HushfarmGame on Sepolia", function () {
     );
     log(`raid outcome code ${code} (0 empty · 1-3 stolen · 4 caught · 5 scared · 6 decoy)`);
 
-    for (let d = 0; d < 4; d++) await send(`endDay ${d + 1}`, () => game.endDay(END_DAY));
+    await send("endDay 1", () => game.endDay(END_DAY));
+
+    // versus: raid a real farmer (a resident test farm, see scripts/residents.ts) on night 2
+    let pvpDelta = 0;
+    const residents = JSON.parse(
+      fs.readFileSync(path.join(__dirname, "../deployments/sepolia/residents.json"), "utf8"),
+    );
+    if (residents.game === addr) {
+      const rival = residents.residents[0];
+      const planted = (await game.plantedDays(rival)).map(Number);
+      const bed = planted.findIndex((d) => d > 0);
+      await send(`raidPlayer(resident ${rival.slice(0, 6)}, ${bed})`, () => game.raidPlayer(rival, bed));
+      const raids = await game.raidReplay(player.address, { blockTag: "latest" });
+      const pvp = raids[raids.length - 1];
+      expect(pvp.rival).to.eq(rival);
+      const pvpCode = await retry("versus raid", async () =>
+        fhevm.userDecryptEuint(FhevmType.euint8, pvp.outcome, addr, player),
+      );
+      log(`versus outcome code ${pvpCode} (their crop and trap stay theirs until their festival)`);
+      expect(Number(pvpCode)).to.be.within(0, 6);
+      const c = Number(pvpCode);
+      pvpDelta = c >= 1 && c <= 3 ? [0, 80, 140, 600][c] : c === 4 ? -60 : 0;
+    }
+    for (let d = 1; d < 4; d++) await send(`endDay ${d + 1}`, () => game.endDay(END_DAY));
     await send("harvest(0)", () => game.harvest(0));
     const value = await retry("harvest", async () =>
       fhevm.userDecryptEuint(FhevmType.euint64, await game.harvestValue(player.address, 0), addr, player),
@@ -114,7 +139,7 @@ describe("HushfarmGame on Sepolia", function () {
       Number(code) >= 1 && Number(code) <= 3 ? [0, 80, 140, 600][Number(code)] : Number(code) === 4 ? -60 : 0;
     log(`cGOLD purse ${purse} (decrypted for the player only)`);
     if (Number(await game.seasonOf(player.address).then((x) => x[0])) === 1)
-      expect(Number(purse)).to.eq(300 + 140 + raidDelta);
+      expect(Number(purse)).to.eq(300 + 140 + raidDelta + pvpDelta);
 
     let block = 0;
     for (let d = 0; d < 3; d++) block = await send(`endDay ${d + 5}`, () => game.endDay(END_DAY));
