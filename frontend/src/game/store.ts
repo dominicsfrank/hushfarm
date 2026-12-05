@@ -17,7 +17,7 @@
  */
 import { create } from "zustand";
 import { runtime } from "@/three/shared";
-import { farmChain, NEIGHBOUR_INDEX, onchain } from "@/web3/chain";
+import { farmChain, farmerName, NEIGHBOUR_INDEX, onchain, RIVAL_FARM, useChain } from "@/web3/chain";
 import { sfx } from "./audio";
 import { lifeOvernight, useLife } from "./life";
 import { cropPrice, EGG_PRICE, EGGS_PER_DAY, goalText, hasUpgrade, minuteMs, progressNewSeason, progressOvernight, useProgress, XP } from "./progress";
@@ -575,11 +575,16 @@ function mockDefend(index: number) {
 function mockRaid(farm: FarmId, index: number) {
   const s = useGame.getState();
   if (s.raidUsed) return s.whisper("You already sneaked once tonight. Get home before sunrise!", "system");
-  const owner = OWNER[farm];
+  // versus: tonight this farm belongs to a real player
+  const rival = onchain() && farm === RIVAL_FARM ? useChain.getState().rival : null;
+  if (rival && !rival.planted[index]) return s.whisper(`Nothing grows in that bed. __${rival.name}__ only planted the beds with a sprout.`, "system");
+  const owner = rival ? rival.name : OWNER[farm];
   useGame.setState({ raidUsed: true, raidTarget: { farm, index }, lastAction: { kind: "steal", at: Date.now(), pos: plotPosition(farm, index) } });
   s.whisper(`Encrypted raid on __${owner}__ submitted. Decrypting your private outcome...`, "raid");
   const chain = onchain() ? farmChain() : null;
-  if (chain)
+  if (chain && rival)
+    chainMove("raid", () => chain.raidPlayer(rival, index), (code) => raidOutcome(farm, index, code, rival.name, true));
+  else if (chain)
     chainMove("raid", () => chain.raid(NEIGHBOUR_INDEX[farm], index), (code) => raidOutcome(farm, index, code));
   else
     later(2200, () => {
@@ -591,9 +596,9 @@ function mockRaid(farm: FarmId, index: number) {
 
 /** Raid outcome codes, as in HushfarmGame.sol: 1-3 stole that crop, 4 caught by a dog, 5 scared off, 6 a decoy, 0 empty. */
 const RAID_CAUGHT = 4, RAID_SCARED = 5, RAID_DECOY = 6;
-function raidOutcome(farm: FarmId, index: number, code: number) {
+function raidOutcome(farm: FarmId, index: number, code: number, name?: string, realPlayer = false) {
   const g = useGame.getState();
-  const owner = OWNER[farm];
+  const owner = name ?? OWNER[farm];
   const log = (line: string) => useGame.setState((st) => ({ seasonLog: [...st.seasonLog, line] }));
   if (code >= Crop.Carrot && code <= Crop.Golden) {
     const name = CROPS[code as Exclude<Crop, Crop.Empty>].name;
@@ -601,7 +606,7 @@ function raidOutcome(farm: FarmId, index: number, code: number) {
     useGame.setState({ bag: { ...g.bag, [code]: g.bag[code as Crop] + 1 } });
     log(`__FarmerNeo__ stole a **${name}** from __${owner}__`);
   } else if (code === RAID_CAUGHT) {
-    g.whisper(`Caught! A hidden **Guard Dog** chased you off __${owner}__'s farm. You dropped $60.`, "raid");
+    g.whisper(`Caught! A hidden **Guard Dog** chased you off __${owner}__'s farm. You dropped $60${realPlayer ? `, paid to ${owner}` : ""}.`, "raid");
     useGame.setState({ gold: Math.max(0, g.gold - 60) });
     log(`__FarmerNeo__ was chased off __${owner}__'s farm by a guard dog`);
   } else if (code === RAID_SCARED) {
@@ -617,8 +622,47 @@ function onPhaseStart(phase: Phase) {
   if (phase === "DUSK") s.whisper("The sun is setting. Last chance to hide **traps** before dark.", "alert");
   if (phase === "NIGHT") {
     useGame.setState({ raidTarget: null, raidUsed: false, tool: "steal" });
+    if (versus()) refreshRivals();
     s.whisper(`Night falls. ${neighbours.length} neighbours are asleep... or are they?`, "system");
   }
+}
+
+const versus = () => onchain() && useChain.getState().play === "versus";
+
+/** Versus: who is growing a season right now, to raid tonight (the farm you picked keeps its latest sprouts). */
+export function refreshRivals() {
+  const chain = farmChain();
+  if (!chain) return;
+  chain
+    .rivals()
+    .then((rivals) => {
+      const picked = useChain.getState().rival;
+      useChain.setState({ rivals, rival: picked ? rivals.find((r) => r.address === picked.address) ?? null : null });
+    })
+    .catch(() => undefined);
+}
+
+/** Versus: rivals who raided your farm, told the morning after (or when you come back). */
+export function reportVisitors() {
+  const chain = farmChain();
+  if (!chain || !versus()) return;
+  chain
+    .newVisits()
+    .then((visits) => {
+      for (const v of visits) {
+        const who = `__${farmerName(v.raider)}__ (${v.raider.slice(0, 6)})`;
+        const where = `your ${plotLabel(v.bed)}`;
+        const g = useGame.getState();
+        if (v.outcome === RAID_CAUGHT) g.whisper(`🔓 ${who} dug up ${where}: your **guard dog** caught them. +$60 into your purse!`, "system");
+        else if (v.outcome === RAID_SCARED) g.whisper(`🔓 ${who} dug up ${where}: your **scarecrow** sent them running.`, "system");
+        else if (v.outcome === RAID_DECOY) g.whisper(`🔓 ${who} dug up ${where}: they found your **decoy**. Ha!`, "system");
+        else if (v.outcome >= Crop.Carrot && v.outcome <= Crop.Golden) {
+          useGame.setState((st) => ({ plots: st.plots.map((p, i) => (i === v.bed ? emptyPlot(false, p.bonus) : p)) }));
+          g.whisper(`🔓 ${who} stole your **${CROPS[v.outcome as Exclude<Crop, Crop.Empty>].name}** from ${where}. It had no trap.`, "alert");
+        } else g.whisper(`🔓 ${who} dug up ${where}, but found nothing.`, "system");
+      }
+    })
+    .catch(() => undefined);
 }
 
 /** The onchain night report (practice mode rolls its thief in overnight()). */
@@ -738,7 +782,10 @@ function overnight() {
   lines.push(...progressOvernight(day));
   const chain = onchain() ? farmChain() : null;
   if (chain) {
-    chainMove("night", () => chain.endDay(), nightReport);
+    chainMove("night", () => chain.endDay(), (r) => {
+      nightReport(r);
+      reportVisitors();
+    });
     if (day > DAYS_PER_SEASON)
       chainMove("festival", () => chain.festival(), (r) =>
         useGame.getState().whisper(`🔓 Festival verified onchain: you earned **$${r.earnings}** this season${r.golden ? " and grew the **Golden Crop**" : ""}. The KMS signatures checked out.`, "system"),

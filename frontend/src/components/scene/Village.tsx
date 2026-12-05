@@ -26,6 +26,7 @@ import { SUITORS, useLife } from "@/game/life";
 import { cowCount, cropPrice, goalProgress, goalText, useProgress } from "@/game/progress";
 import { TextSign } from "./TextSign";
 import { Videotron } from "./Videotron";
+import { RIVAL_FARM, useChain } from "@/web3/chain";
 
 const [TX, TZ] = TOWN_SQUARE;
 
@@ -806,10 +807,11 @@ function Lanterns() {
 /* ----------------------------------------------------------- neighbours */
 
 function Neighbours() {
+  const hasRival = useChain((s) => !!s.rival);
   return (
     <>
       {FARMS.filter((f) => f.id !== "player").map((f, i) => (
-        <Neighbour key={f.id} id={f.id} seed={i + 1} />
+        <Neighbour key={f.id} id={f.id} seed={i + 1} away={f.id === RIVAL_FARM && hasRival} />
       ))}
     </>
   );
@@ -827,7 +829,7 @@ function pickTarget(id: FarmId, rand: () => number): [number, number] {
   return [cx - 2.5 + rand() * 9, cz - 2 + rand() * 9];
 }
 
-function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
+function Neighbour({ id, seed, away = false }: { id: FarmId; seed: number; away?: boolean }) {
   const def = FARM_BY_ID[id];
   const rand = useMemo(() => rng(seed * 7919), [seed]);
   const group = useRef<THREE.Group>(null);
@@ -886,6 +888,7 @@ function Neighbour({ id, seed }: { id: FarmId; seed: number }) {
     g.position.copy(p);
   });
 
+  if (away) return null; // gone to town: a rival farms here tonight
   return (
     <group ref={group}>
       <AnimatedModel name={def.avatar} motion={motion} />

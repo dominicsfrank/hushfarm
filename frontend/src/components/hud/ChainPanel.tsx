@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { applySave, autosave, readSave } from "@/game/save";
 import { Crop, Defense, useGame } from "@/game/store";
 import { plotLabel } from "@/game/world";
-import { farmChain, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, VERSUS_READY, useChain, type TxState, type VerifiedSeason } from "@/web3/chain";
+import { farmChain, farmerName, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, VERSUS_READY, useChain, type TxState, type VerifiedSeason } from "@/web3/chain";
 import { addressUrl, existingBurner, txUrl } from "@/web3/wallet";
 import { ICONS, PixelIcon } from "./PixelIcon";
 
@@ -146,7 +146,7 @@ const RAID_RESULT: Record<number, string> = { 0: "empty bed", 1: "stole a carrot
 const NIGHT_RESULT = (r: number) => (r === 1 ? "thief scared off" : r === 2 ? "thief fooled" : r >= 10 ? `${CROP_NAME[r - 10] ?? "crop"} taken` : "nothing taken");
 const trapAt = (v: VerifiedSeason, bed: number) => v.beds.find((b) => b.bed === bed)?.defense ?? 0;
 /** The same rules as HushfarmGame.raid(): a dog catches you, a scarecrow scares you, a decoy fools you. */
-const raidMatches = (r: VerifiedSeason["raids"][number]) => (r.trap === 2 ? r.outcome === 4 : r.trap === 1 ? r.outcome === 5 : r.trap === 3 ? r.outcome === 6 : r.outcome <= 3);
+const raidMatches = (r: { trap: number; outcome: number }) => (r.trap === 2 ? r.outcome === 4 : r.trap === 1 ? r.outcome === 5 : r.trap === 3 ? r.outcome === 6 : r.outcome <= 3);
 /** The same rules as HushfarmGame.endDay(): your scarecrow or dog scares the thief off, a decoy fools them. */
 const nightMatches = (v: VerifiedSeason, n: VerifiedSeason["nights"][number]) => {
   const t = trapAt(v, n.bed);
@@ -188,15 +188,34 @@ export function VerifyPanel() {
             );
           })}
         </div>
-        {(v.raids.length > 0 || v.nights.some((n) => n.bed !== 255)) && (
+        {(v.raids.length > 0 || v.visits.length > 0 || v.nights.some((n) => n.bed !== 255)) && (
           <table className="verify__replay">
             <tbody>
-              {v.raids.map((r, i) => (
-                <tr key={`r${i}`}>
-                  <td>Raid · {neighbourName(r.farm)} {plotLabel(r.bed)}</td>
-                  <td>{TRAP_NAME[r.trap]} was hidden there</td>
-                  <td>{RAID_RESULT[r.outcome] ?? "?"}</td>
-                  <td className="verify__ok">{raidMatches(r) ? "✓" : "✗"}</td>
+              {v.raids.map((r, i) =>
+                r.rival ? (
+                  <tr key={`r${i}`}>
+                    <td>Raid · {farmerName(r.rival)} {plotLabel(r.bed)}</td>
+                    <td>their trap: revealed at their festival</td>
+                    <td>{RAID_RESULT[r.outcome] ?? "?"}</td>
+                    <td className="verify__ok" title="A rival's bed stays their secret until their own festival">🔒</td>
+                  </tr>
+                ) : (
+                  <tr key={`r${i}`}>
+                    <td>Raid · {neighbourName(r.farm)} {plotLabel(r.bed)}</td>
+                    <td>{TRAP_NAME[r.trap]} was hidden there</td>
+                    <td>{RAID_RESULT[r.outcome] ?? "?"}</td>
+                    <td className="verify__ok">{raidMatches(r) ? "✓" : "✗"}</td>
+                  </tr>
+                ),
+              )}
+              {v.visits.map((x, i) => (
+                <tr key={`v${i}`}>
+                  <td>
+                    Visitor · {farmerName(x.raider)} at your {plotLabel(x.bed)}
+                  </td>
+                  <td>{x.trap ? `your ${TRAP_NAME[x.trap]}` : "no trap"}</td>
+                  <td>{RAID_RESULT[x.outcome] ?? "?"}</td>
+                  <td className="verify__ok">{raidMatches({ trap: x.trap, outcome: x.outcome }) ? "✓" : "✗"}</td>
                 </tr>
               ))}
               {v.nights.map((n, i) =>

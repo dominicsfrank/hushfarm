@@ -14,6 +14,7 @@ import { Crop, CROPS, Defense, isRipe, useGame } from "@/game/store";
 import { type FarmId, parcelOf, PLOT_SIZE, plotLabel, plotPosition } from "@/game/world";
 import { carrotPatch, decoySign, goldenPlant, padlock, soilBed, sprouts, wildBed } from "@/three/models";
 import { goldMaterial, voxelMaterial } from "@/three/shared";
+import { RIVAL_FARM, useChain } from "@/web3/chain";
 import { Baked } from "./Assets3D";
 import { Label } from "./Label";
 
@@ -28,7 +29,9 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
   const owned = useProgress((s) => !parcel || s.parcels.includes(parcel.id));
   const plot = useGame((s) => (own ? s.plots[index] : null));
   const wild = !!plot?.wild || !owned;
-  const sprouted = useGame((s) => (own ? false : s.neighbourSprouts[farm][index]));
+  // versus: the farm a rival borrows shows the beds they really planted (public), never what grows there
+  const rivalSprout = useChain((s) => (farm === RIVAL_FARM && s.rival ? s.rival.planted[index] > 0 : null));
+  const sprouted = useGame((s) => (own ? false : (rivalSprout ?? s.neighbourSprouts[farm][index])));
   const hovered = useGame((s) => s.hovered?.farm === farm && s.hovered.index === index);
   const targeted = useGame((s) => s.raidTarget?.farm === farm && s.raidTarget.index === index);
   const tool = useGame((s) => s.tool);

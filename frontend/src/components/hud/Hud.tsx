@@ -2,7 +2,8 @@
 /** Dark-wood + gold HUD overlay laid out per the Hushfarm UI spec. */
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock, MIDNIGHT, PHASE_INFO, type Phase, type Tool, useGame, WAKE } from "@/game/store";
+import { Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock, MIDNIGHT, PHASE_INFO, type Phase, refreshRivals, reportVisitors, type Tool, useGame, WAKE } from "@/game/store";
+import { type Rival, RIVAL_FARM, useChain } from "@/web3/chain";
 import { FARMS, type FarmId, farmArrival, HOME_DOOR, PEDDLER_SPOT, SHIPPING_BIN, STORE_COUNTER } from "@/game/world";
 import { runtime } from "@/three/shared";
 import { type AssetName, previewUrl } from "@/three/assets";
@@ -365,10 +366,13 @@ function RightPanel() {
   const prices = useGame((s) => s.prices);
   const marketDay = useProgress((s) => s.marketDay);
   const teleport = useGame((s) => s.teleport);
-  const opponents = FARMS.filter((f) => f.id !== "player");
+  const lent = useChain((s) => (s.mode === "onchain" && s.play === "versus" && s.rival ? RIVAL_FARM : null));
+  // in versus, the mill farm is lent to the rival you picked: it is listed under Real farmers
+  const opponents = FARMS.filter((f) => f.id !== "player" && f.id !== lent);
   const goTo = (id: FarmId) => teleport(farmArrival(id));
   return (
     <>
+      <RivalList />
       <div className="panel opponents">
         <h2 className="panel__title">Neighbours</h2>
         {opponents.map((f) => (
@@ -394,6 +398,60 @@ function RightPanel() {
         <div className="score">{marketDay ? "📣 Market Day: 1.8× today!" : "from the encrypted total supply"}</div>
       </div>
     </>
+  );
+}
+
+/** Versus: real farmers growing right now. Picking one lends them the mill farm for the night: walk there and dig. */
+function RivalList() {
+  const mode = useChain((s) => s.mode);
+  const play = useChain((s) => s.play);
+  const rivals = useChain((s) => s.rivals);
+  const rival = useChain((s) => s.rival);
+  const phase = useGame((s) => s.phase);
+  const on = mode === "onchain" && play === "versus";
+  useEffect(() => {
+    if (!on) return;
+    refreshRivals();
+    reportVisitors();
+    const id = setInterval(reportVisitors, 60_000); // rivals raid on their own nights
+    return () => clearInterval(id);
+  }, [on]);
+  if (!on) return null;
+  const pick = (r: Rival) => {
+    useChain.setState({ rival: r });
+    useGame.getState().teleport(farmArrival(RIVAL_FARM));
+    useGame
+      .getState()
+      .whisper(
+        phase === "NIGHT"
+          ? `You crept onto __${r.name}__'s farm. Dig up one bed with a sprout: their crop and trap are their secret.`
+          : `__${r.name}__'s farm is by the mill tonight. Come back after dark to raid it.`,
+        "system",
+      );
+  };
+  return (
+    <div className="panel opponents rivals">
+      <h2 className="panel__title">
+        Real farmers{" "}
+        <button className="mini-btn" title="Look again" onClick={refreshRivals}>
+          ↻
+        </button>
+      </h2>
+      {rivals.length === 0 && <small className="rivals__empty">Nobody else is growing right now. Your farm is open to raids too.</small>}
+      {rivals.slice(0, 6).map((r) => (
+        <button key={r.address} className={`opponent ${rival?.address === r.address ? "opponent--on" : ""}`} onClick={() => pick(r)} title={r.address}>
+          <span className="opponent__info">
+            <b>
+              {r.name} <small>{r.address.slice(0, 6)}</small>
+            </b>
+            <small>
+              {r.resident ? "test farm" : "real player"} · {r.planted.filter((d) => d > 0).length} sprouts
+            </small>
+          </span>
+          <span className="opponent__go">{phase === "NIGHT" ? "Raid" : "Visit"}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

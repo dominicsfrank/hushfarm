@@ -15,10 +15,13 @@ import { voxelMaterial } from "@/three/shared";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useBaked } from "@/three/assets";
 import { AnimatedModel, Baked, BakedInstances, Wanderer } from "./Assets3D";
+import { RIVAL_FARM, useChain } from "@/web3/chain";
 import { Label } from "./Label";
 import { Plot } from "./Plot";
 
 export function Farm({ def }: { def: FarmDef }) {
+  // versus: a real rival borrows this farm for the night
+  const rival = useChain((st) => (def.id === RIVAL_FARM ? st.rival : null));
   const [cx, cz] = def.center;
   const isPlayer = def.id === "player";
   // DOM labels only in play (not over the title screen or cutscenes)
@@ -48,7 +51,13 @@ export function Farm({ def }: { def: FarmDef }) {
       {isPlayer && <Kitchen />}
 
       {labels && (
-        <Label text={def.name} sub={isPlayer ? undefined : def.direction} style={isPlayer ? "home" : "sign"} height={isPlayer ? 0.55 : 0.8} position={[cx, 2.4, cz + 10.6]} />
+        <Label
+          text={rival ? `${rival.name}'s Farm` : def.name}
+          sub={isPlayer ? undefined : rival ? (rival.resident ? "village resident · test farm" : "real player") : def.direction}
+          style={isPlayer ? "home" : "sign"}
+          height={isPlayer ? 0.55 : 0.8}
+          position={[cx, 2.4, cz + 10.6]}
+        />
       )}
     </group>
   );

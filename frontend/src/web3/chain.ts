@@ -21,6 +21,15 @@ export const GAME_ADDRESS = (deployment as { address: string | null }).address;
 export const GOLD_ADDRESS = (deployment as { gold?: { address: string } }).gold?.address ?? null;
 /** Onchain play is offered only once the contract is deployed (see contracts/scripts/export-frontend.cjs). */
 export const ONCHAIN_READY = !!GAME_ADDRESS;
+/** In versus, a real rival borrows this neighbour's farm: you walk there and dig like any night raid. */
+export const RIVAL_FARM = "gottlieb";
+const RESIDENTS = new Set(((deployment as { residents?: string[] }).residents ?? []).map((a) => a.toLowerCase()));
+const NAMES = ["Juniper", "Basil", "Clover", "Hazel", "Rowan", "Sage", "Willow", "Fennel", "Poppy", "Thistle", "Bramble", "Maple", "Sorrel", "Tansy", "Yarrow", "Linden"];
+/** A friendly farmer name for an address, always the same one ("Juniper"). */
+export const farmerName = (address: string) => NAMES[parseInt(address.slice(2, 6), 16) % NAMES.length];
+/** A real farmer growing a season right now: the beds they planted are public, what grows there is not. */
+export interface Rival { address: string; name: string; planted: number[]; resident: boolean }
+
 /** Versus (raiding real players) needs a deployment with raidPlayer. */
 export const VERSUS_READY = (deployment as { abi: { name?: string }[] }).abi.some((x) => x.name === "raidPlayer");
 /** Sepolia's base fee sits near zero; a small fixed price keeps a whole season well under 0.002 ETH. */
@@ -40,8 +49,11 @@ export interface VerifiedSeason {
   golden: boolean;
   /** every bed that held something this season: crop and trap codes, publicly decrypted after the festival */
   beds: { bed: number; crop: number; defense: number }[];
-  /** the season replayed: each raid's outcome with the trap that was really sealed on that bed */
-  raids: { farm: number; bed: number; outcome: number; trap: number }[];
+  /** the season replayed: each raid's outcome with the trap that was really sealed on that bed (a rival's trap
+   *  stays theirs until their own festival: `trap` is -1) */
+  raids: { rival: string | null; farm: number; bed: number; outcome: number; trap: number }[];
+  /** versus: rivals' raids on your farm, with your crop and trap that night */
+  visits: { raider: string; bed: number; outcome: number; crop: number; trap: number }[];
   /** each night: the bed a thief tried (255: nobody) and the report */
   nights: { bed: number; report: number }[];
   finalizeTx: string;
@@ -63,8 +75,13 @@ interface ChainState {
   verified: VerifiedSeason | null;
   /** Solo raids sealed neighbours; versus raids real players. */
   play: "solo" | "versus";
+  /** Versus: farmers you could raid tonight, and the one whose farm you are visiting. */
+  rivals: Rival[];
+  rival: Rival | null;
+  /** Versus: how many visits to your farm this season you have already been told about. */
+  visitsSeen: number;
 }
-export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false, verified: null, play: "solo" }));
+export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false, verified: null, play: "solo", rivals: [], rival: null, visitsSeen: 0 }));
 export const onchain = () => useChain.getState().mode === "onchain";
 
 let txId = 0;
@@ -279,6 +296,7 @@ export class FarmChain {
     if (phase === 0 || phase === 3) {
       const { t } = await this.#send("startSeason()", "a new season, earnings back to 0", (o) => this.game.startSeason(o), track("New season", "startSeason()", "a new season, earnings back to 0"));
       t({ state: "done" });
+      useChain.setState({ visitsSeen: 0 }); // each season replays its own visits
     }
     const [season, day] = await this.#read<[bigint, bigint, bigint]>("seasonOf", [this.address]);
     const planted = (await this.#read<bigint[]>("plantedDays", [this.address])).map(Number);
@@ -383,7 +401,7 @@ export class FarmChain {
       const [season, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [this.address], receipt.blockNumber);
       t({ state: "done" });
       // the board was secret all season; now anyone can decrypt it, and so do we, to show what was hidden
-      const reveal = await this.#reveal(receipt.blockNumber).catch(() => ({ beds: [], raids: [], nights: [] }));
+      const reveal = await this.#reveal(receipt.blockNumber).catch(() => ({ beds: [], raids: [], nights: [], visits: [] }));
       useChain.setState({ verified: { season: Number(season), earnings: Number(earnings), golden, ...reveal, finalizeTx: receipt.hash } });
       return { earnings: Number(earnings), golden };
     });
@@ -401,21 +419,76 @@ export class FarmChain {
       const [crop, defense] = await Promise.all([this.#read<string>("cropHandle", [this.address, bed], block), this.#read<string>("defenseHandle", [this.address, bed], block)]);
       if (!zero.test(crop) || !zero.test(defense)) slots.push({ bed, crop: zero.test(crop) ? undefined : crop, defense: zero.test(defense) ? undefined : defense });
     }
-    type RaidRow = { farm: bigint; bed: bigint; outcome: string; sealedTrap: string };
+    type RaidRow = { rival?: string; farm: bigint; bed: bigint; outcome: string; sealedTrap: string };
+    type VisitRow = { raider: string; bed: bigint; outcome: string; crop: string; defense: string };
+    const versus = VERSUS_READY;
+    const isRival = (r: RaidRow) => !!r.rival && !/^0x0+$/.test(r.rival);
     type NightRow = { thiefBed: bigint; report: string };
-    const [raidRows, nightRows] = await Promise.all([this.#read<RaidRow[]>("raidReplay", [this.address], block), this.#read<NightRow[]>("nightReplay", [this.address], block)]);
+    const [raidRows, nightRows, visitRows] = await Promise.all([
+      this.#read<RaidRow[]>("raidReplay", [this.address], block),
+      this.#read<NightRow[]>("nightReplay", [this.address], block),
+      versus ? this.#read<VisitRow[]>("visitReplay", [this.address], block) : Promise.resolve([] as VisitRow[]),
+    ]);
     const handles = [
       ...slots.flatMap((x) => [x.crop, x.defense].filter((h): h is string => !!h)),
-      ...raidRows.flatMap((r) => [r.outcome, r.sealedTrap]),
+      ...raidRows.flatMap((r) => (isRival(r) ? [r.outcome] : [r.outcome, r.sealedTrap])),
+      ...visitRows.flatMap((v) => [v.outcome, v.crop, v.defense]),
       ...nightRows.filter((n) => Number(n.thiefBed) !== 255).map((n) => n.report),
     ];
     const { clearValues } = handles.length ? await retry(() => fhe.publicDecrypt(handles), 20) : { clearValues: {} };
     const value = (h?: string) => (h ? Number((clearValues as Record<string, bigint>)[h] ?? 0) : 0);
     return {
       beds: slots.map((x) => ({ bed: x.bed, crop: value(x.crop), defense: value(x.defense) })).filter((x) => x.crop || x.defense),
-      raids: raidRows.map((r) => ({ farm: Number(r.farm), bed: Number(r.bed), outcome: value(r.outcome), trap: value(r.sealedTrap) })),
+      raids: raidRows.map((r) => ({ rival: isRival(r) ? r.rival! : null, farm: Number(r.farm), bed: Number(r.bed), outcome: value(r.outcome), trap: isRival(r) ? -1 : value(r.sealedTrap) })),
+      visits: visitRows.map((v) => ({ raider: v.raider, bed: Number(v.bed), outcome: value(v.outcome), crop: value(v.crop), trap: value(v.defense) })),
       nights: nightRows.map((n) => ({ bed: Number(n.thiefBed), report: Number(n.thiefBed) === 255 ? 0 : value(n.report) })),
     };
+  }
+
+  // ------------------------------------------------------------ versus
+
+  /** Farmers growing a season right now (most recent first), with their public sprouts. */
+  async rivals(limit = 24): Promise<Rival[]> {
+    const count = Number(await this.#read<bigint>("playerCount", []));
+    const addrs: string[] = [];
+    for (let i = count - 1; i >= 0 && addrs.length < limit; i--) addrs.push(await this.#read<string>("players", [i]));
+    const rows = await Promise.all(
+      addrs
+        .filter((a) => a.toLowerCase() !== this.address.toLowerCase())
+        .map(async (address) => {
+          const [phase, planted] = await Promise.all([this.#read<bigint>("phaseOf", [address]), this.#read<bigint[]>("plantedDays", [address])]);
+          return { address, phase: Number(phase), planted: planted.map(Number) };
+        }),
+    );
+    const list = rows
+      .filter((r) => r.phase === 1 && r.planted.some((d) => d > 0))
+      .map((r) => ({ address: r.address, name: farmerName(r.address), planted: r.planted, resident: RESIDENTS.has(r.address.toLowerCase()) }));
+    // real players first, the resident test farms after them
+    return [...list.filter((r) => !r.resident), ...list.filter((r) => r.resident)];
+  }
+
+  /** Raid a rival's planted bed; resolves to your outcome code (as raid()). */
+  raidPlayer(rival: Rival, bed: number) {
+    return this.enqueue(async () => {
+      const { receipt, t } = await this.#send(`raidPlayer(${rival.address.slice(0, 6)}, ${bed})`, "their crop and trap, resolved on ciphertext", (o) => this.game.raidPlayer(rival.address, bed, o), track(`Raid · ${rival.name} ${plotLabel(bed)}`, `raidPlayer(${rival.address.slice(0, 6)}…, ${bed})`, "their crop and trap, resolved on ciphertext"));
+      t({ state: "decrypting" });
+      const h = await this.#read<string>("raidResult", [this.address, this.#index(receipt, "RaidedPlayer", "index")], receipt.blockNumber);
+      const code = Number((await this.decrypt([h]))[h]);
+      t({ state: "done" });
+      return code;
+    });
+  }
+
+  /** Rivals' raids on your farm you haven't been told about yet, decrypted for you. */
+  async newVisits(): Promise<{ raider: string; bed: number; outcome: number }[]> {
+    type VisitRow = { raider: string; bed: bigint; outcome: string };
+    const rows = await this.#read<VisitRow[]>("visitReplay", [this.address]);
+    const seen = useChain.getState().visitsSeen;
+    const fresh = rows.slice(seen);
+    if (!fresh.length) return [];
+    const clear = await this.decrypt(fresh.map((v) => v.outcome));
+    useChain.setState({ visitsSeen: rows.length });
+    return fresh.map((v) => ({ raider: v.raider, bed: Number(v.bed), outcome: Number(clear[v.outcome]) }));
   }
 
   startSeason() {
