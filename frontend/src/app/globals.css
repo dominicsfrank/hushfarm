@@ -246,7 +246,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   animation: hud-in 0.8s ease-out;
 }
 .title-screen__top { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.title-screen__menu { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.title-screen__menu { display: flex; flex-direction: column; align-items: center; gap: 9px; margin-bottom: 26px; }
 .big-btn {
   min-width: 280px; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
   padding: 6px 22px; font-family: var(--font-display); font-size: 30px; color: #fff4d6; text-shadow: 0 2px 0 #2a160a;
@@ -256,6 +256,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   transition: transform 0.12s;
 }
 .big-btn:hover { transform: translateY(-2px) scale(1.02); }
+.big-btn--practice { min-width: 0; flex-direction: column; gap: 0; padding: 2px 16px; font-size: 18px; border-width: 10px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
+.big-btn--practice .big-btn__sub { font-size: 11px; margin-top: 0; }
+.big-btn__sub { display: block; margin-top: 2px; font-family: var(--font-body); font-size: 12px; font-weight: 800; color: var(--muted); }
+.link-btn { background: none; border: 0; padding: 2px 6px; font-family: var(--font-body); font-size: 13px; font-weight: 800; color: var(--cream); text-decoration: underline; text-shadow: 0 2px 0 #2a160a; cursor: pointer; pointer-events: auto; }
 .big-btn--ghost { min-width: 220px; font-size: 20px; border-image-source: var(--frame-card); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
 .howto { display: grid; grid-template-columns: repeat(4, minmax(0, 200px)); gap: 10px; }
 .howto__card {
@@ -510,9 +514,14 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* ------------------------------------------------------------ onchain */
 .onchain-entry { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 380px; pointer-events: auto; }
-.big-btn--chain { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
-.big-btn--chain small { font-family: var(--font-body); font-size: 11px; font-weight: 800; color: var(--muted); }
+.big-btn--chain { display: inline-flex; flex-direction: column; align-items: center; min-width: 320px; }
 .big-btn--chain:disabled { opacity: 0.55; cursor: not-allowed; }
+.title-screen__minor { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+.mode-pick { display: inline-flex; gap: 6px; pointer-events: auto; }
+.mode-pick button { display: flex; flex-direction: column; align-items: center; min-width: 150px; padding: 6px 12px; border-radius: 9px; border: 2px solid #7a5130; background: rgba(35, 20, 11, 0.85); color: var(--cream); font-family: var(--font-display); font-size: 17px; cursor: pointer; }
+.mode-pick button small { font-family: var(--font-body); font-size: 11px; font-weight: 800; color: var(--muted); }
+.mode-pick button.on { border-color: var(--gold-400); background: rgba(90, 58, 32, 0.95); box-shadow: 0 0 0 2px rgba(246, 207, 106, 0.35); }
+.mode-pick button:disabled { opacity: 0.55; cursor: not-allowed; }
 .onchain-entry__note { text-align: center; font-size: 11px; font-weight: 700; color: var(--cream); text-shadow: 0 1px 0 #2a160a; }
 .chain { pointer-events: auto; font-size: 11px; }
 .chain__head { display: flex; align-items: center; gap: 6px; width: 100%; color: var(--cream); }

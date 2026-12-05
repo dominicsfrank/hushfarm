@@ -9,6 +9,7 @@ import { useProgress as useFarm } from "@/game/progress";
 import { PlayOnchainButton } from "./ChainPanel";
 import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
 import { ICONS, PixelIcon } from "./PixelIcon";
+import { applySave, autosave, clearSave, readSave, type Save, savedWhen } from "@/game/save";
 
 /**
  * Voxel "HUSHFARM" wordmark (grass-topped honey blocks, a padlock in the U, a
@@ -49,6 +50,45 @@ function FastSeasonToggle() {
       <span>⚡ Fast Season</span>
       <small>{fast ? "2-minute days" : "7-minute days"}</small>
     </label>
+  );
+}
+
+/** Practice: continue the saved farm, or start a new one (the save is kept in this browser). */
+function PracticeButtons() {
+  const [save, setSave] = useState<Save | null>(null);
+  useEffect(() => setSave(readSave("practice")), []);
+  const play = (resume: boolean) => {
+    if (resume && save) {
+      applySave(save);
+      useGame.setState({ started: true, lastTick: Date.now() });
+    } else {
+      clearSave("practice");
+      useGame.getState().start();
+    }
+    autosave("practice");
+  };
+  if (!save)
+    return (
+      <button className="big-btn big-btn--ghost big-btn--practice" onClick={() => play(false)}>
+        <span>
+          <PixelIcon sprite={ICONS.seedBag} size={18} /> Practice offline
+        </span>
+        <small className="big-btn__sub">same rules in your browser · no transactions</small>
+      </button>
+    );
+  const g = save.game as { season?: number; day?: number };
+  return (
+    <>
+      <button className="big-btn big-btn--ghost big-btn--practice" onClick={() => play(true)}>
+        <span>
+          <PixelIcon sprite={ICONS.seedBag} size={18} /> Continue practice
+        </span>
+        <small className="big-btn__sub">Season {g.season} · Day {g.day} · saved {savedWhen(save)}</small>
+      </button>
+      <button className="link-btn" onClick={() => play(false)}>
+        New practice farm
+      </button>
+    </>
   );
 }
 
@@ -111,14 +151,14 @@ export function StartScreen() {
       )}
 
       <div className="title-screen__menu">
-        <button className="big-btn" onClick={() => useGame.getState().start()}>
-          <PixelIcon sprite={ICONS.seedBag} size={30} /> Start Game
-        </button>
-        <button className="big-btn big-btn--ghost" onClick={() => setHowTo((v) => !v)}>
-          <PixelIcon sprite={ICONS.lock} size={22} /> {howTo ? "Hide rules" : "How to Play"}
-        </button>
-        <FastSeasonToggle />
         <PlayOnchainButton />
+        <PracticeButtons />
+        <div className="title-screen__minor">
+          <button className="link-btn" onClick={() => setHowTo((v) => !v)}>
+            {howTo ? "Hide rules" : "How to Play"}
+          </button>
+          <FastSeasonToggle />
+        </div>
       </div>
 
       <div className="title-screen__foot">

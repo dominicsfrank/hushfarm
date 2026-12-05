@@ -21,6 +21,8 @@ export const GAME_ADDRESS = (deployment as { address: string | null }).address;
 export const GOLD_ADDRESS = (deployment as { gold?: { address: string } }).gold?.address ?? null;
 /** Onchain play is offered only once the contract is deployed (see contracts/scripts/export-frontend.cjs). */
 export const ONCHAIN_READY = !!GAME_ADDRESS;
+/** Versus (raiding real players) needs a deployment with raidPlayer. */
+export const VERSUS_READY = (deployment as { abi: { name?: string }[] }).abi.some((x) => x.name === "raidPlayer");
 /** Sepolia's base fee sits near zero; a small fixed price keeps a whole season well under 0.002 ETH. */
 const GAS_PRICE = BigInt(50_000_000);
 // endDay's thief is drawn from block.prevrandao, unknown when gas is estimated: the estimate can take the cheap
@@ -59,8 +61,10 @@ interface ChainState {
   busy: boolean;
   /** The last festival, verified onchain (shown in the Verify panel until dismissed). */
   verified: VerifiedSeason | null;
+  /** Solo raids sealed neighbours; versus raids real players. */
+  play: "solo" | "versus";
 }
-export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false, verified: null }));
+export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false, verified: null, play: "solo" }));
 export const onchain = () => useChain.getState().mode === "onchain";
 
 let txId = 0;

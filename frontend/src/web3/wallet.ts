@@ -15,6 +15,16 @@ export interface Player { signer: Signer; address: string; kind: "burner" | "wal
 
 export const provider = () => new JsonRpcProvider(RPC_URL);
 
+/** The burner this browser already has, if any (without making one). */
+export function existingBurner(): string | null {
+  try {
+    const key = localStorage.getItem(KEY);
+    return key ? new Wallet(key).address : null;
+  } catch {
+    return null;
+  }
+}
+
 export function burner(): Player {
   let key: string | null = null;
   try {

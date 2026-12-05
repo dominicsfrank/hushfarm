@@ -4,11 +4,12 @@
  * the live list of transactions (encrypt → send → confirm → decrypt) with
  * Etherscan links, plus the encrypted purse the player can decrypt.
  */
-import { useState } from "react";
-import { useGame } from "@/game/store";
+import { useEffect, useState } from "react";
+import { applySave, autosave, readSave } from "@/game/save";
+import { Crop, Defense, useGame } from "@/game/store";
 import { plotLabel } from "@/game/world";
-import { farmChain, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, useChain, type TxState, type VerifiedSeason } from "@/web3/chain";
-import { addressUrl, txUrl } from "@/web3/wallet";
+import { farmChain, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, VERSUS_READY, useChain, type TxState, type VerifiedSeason } from "@/web3/chain";
+import { addressUrl, existingBurner, txUrl } from "@/web3/wallet";
 import { ICONS, PixelIcon } from "./PixelIcon";
 
 const STATE: Record<TxState, string> = {
@@ -30,29 +31,61 @@ export function PlayOnchainButton() {
     setBusy(true);
     try {
       const farm = await goOnchain();
-      // the farm as the chain knows it: season, day, and the beds you planted (decrypted for you)
+      // this wallet's saved farm first (levels, land, upgrades, your bag...), then the season as the chain knows it
+      const slot = `onchain:${useChain.getState().address}`;
+      const save = readSave(slot);
+      const sameSeason = save && (save.game as { season?: number }).season === farm.season;
+      if (save) applySave(save);
       useGame.setState((s) => ({
         season: farm.season,
         day: farm.day,
         plots: s.plots.map((p, i) => {
+          if (i >= farm.beds.length) return p; // parcel beds live in the browser
           const b = farm.beds[i];
-          return b?.planted ? { ...p, crop: b.crop, stage: Math.max(0, farm.day - b.planted), watered: false, wild: false } : p;
+          const defense = sameSeason ? p.defense : Defense.None;
+          return b?.planted
+            ? { ...p, crop: b.crop, stage: Math.max(0, farm.day - b.planted), defense, wild: false, pending: false }
+            : { ...p, crop: Crop.Empty, stage: 0, watered: false, defense, pending: false };
         }),
       }));
-      useGame.getState().start();
+      if (save) useGame.setState({ started: true, lastTick: Date.now() });
+      else useGame.getState().start();
+      autosave(slot);
     } catch {
       /* the error is shown below; practice mode is still one click away */
     } finally {
       setBusy(false);
     }
   };
+  const play_ = useChain((s) => s.play);
+  const [saved, setSaved] = useState<{ season?: number; day?: number } | null>(null);
+  useEffect(() => {
+    const who = existingBurner();
+    setSaved(who ? ((readSave(`onchain:${who}`)?.game as { season?: number; day?: number }) ?? null) : null);
+  }, []);
   return (
     <div className="onchain-entry">
-      <button className="big-btn big-btn--ghost big-btn--chain" disabled={!ONCHAIN_READY || busy} onClick={play}>
-        ⛓ {busy ? "Connecting…" : "Play onchain"} <small>Sepolia · Zama FHEVM</small>
+      <button className="big-btn big-btn--chain" disabled={!ONCHAIN_READY || busy} onClick={play}>
+        ⛓ {busy ? "Connecting…" : saved ? "Continue onchain" : "Play onchain"}
+        <small className="big-btn__sub">{saved ? `Season ${saved.season} · Day ${saved.day} on Sepolia` : "Sepolia · every secret encrypted with Zama FHEVM"}</small>
       </button>
+      <div className="mode-pick" role="radiogroup" aria-label="Onchain mode">
+        <button role="radio" aria-checked={play_ === "solo"} className={play_ === "solo" ? "on" : ""} onClick={() => useChain.setState({ play: "solo" })}>
+          Solo <small>raid sealed neighbours</small>
+        </button>
+        <button
+          role="radio"
+          aria-checked={play_ === "versus"}
+          className={play_ === "versus" ? "on" : ""}
+          disabled={!VERSUS_READY}
+          title={VERSUS_READY ? "Raid real players; they can raid you" : "Versus opens with the next deployment"}
+          onClick={() => useChain.setState({ play: "versus" })}
+        >
+          Versus <small>{VERSUS_READY ? "raid real players" : "coming soon"}</small>
+        </button>
+      </div>
       <small className="onchain-entry__note">
-        {stage ?? error ?? (ONCHAIN_READY ? "A wallet is made in your browser and topped up with test ETH: no extension, no faucet." : "Onchain play opens once the contract is deployed. Start Game plays offline, no wallet needed.")}
+        {stage ?? error ?? (ONCHAIN_READY ? "No extension, no faucet: a wallet is made in your browser and topped up with test ETH." : "Onchain play opens once the contract is deployed.")}
       </small>
     </div>
   );
