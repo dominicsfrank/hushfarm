@@ -1,160 +1,164 @@
 1
-00:00:00,400 --> 00:00:04,890
-On a public blockchain, a farming game with thieves is broken.
+00:00:00,800 --> 00:00:04,882
+On a public blockchain, a farming game with thieves is
 
 2
-00:00:04,890 --> 00:00:09,380
-Anyone can read your field, so every thief knows exactly where
+00:00:04,882 --> 00:00:07,331
+broken: anyone can read your field.
 
 3
-00:00:09,380 --> 00:00:11,012
-your best crop is.
-
-4
-00:00:12,400 --> 00:00:15,257
+00:00:07,331 --> 00:00:10,188
 This is Hushfarm. Everyone sees the sprouts.
 
+4
+00:00:10,188 --> 00:00:14,269
+Nobody knows what grows, because every crop, trap and coin
+
 5
-00:00:15,257 --> 00:00:19,747
-Nobody knows what grows. Every crop, trap, raid and coin is
+00:00:14,269 --> 00:00:16,310
+is encrypted with Zama's FHEVM.
 
 6
-00:00:19,747 --> 00:00:21,788
-encrypted onchain with Zama's FHEVM.
-
-7
-00:00:23,800 --> 00:00:27,065
+00:00:18,417 --> 00:00:21,682
 I press Play onchain. No extension, no faucet:
 
+7
+00:00:21,682 --> 00:00:26,172
+a wallet is created in my browser, topped up with test
+
 8
-00:00:27,065 --> 00:00:31,963
-a wallet is created in my browser, topped up with test ETH,
+00:00:26,172 --> 00:00:29,029
+ETH, and my season opens on Sepolia.
 
 9
-00:00:31,963 --> 00:00:34,412
-and my season opens on Sepolia.
+00:00:31,367 --> 00:00:35,856
+Day one. I plant my only Golden Seed, worth six hundred
 
 10
-00:00:35,744 --> 00:00:40,642
-Day one. I plant my only Golden Seed, worth six hundred gold,
+00:00:35,856 --> 00:00:38,714
+gold, then two pumpkins and a carrot.
 
 11
-00:00:40,642 --> 00:00:43,091
-then two pumpkins and a carrot.
-
-12
-00:00:43,091 --> 00:00:47,173
+00:00:38,714 --> 00:00:42,795
 Each crop is encrypted in my browser before it leaves.
 
-13
-00:00:47,173 --> 00:00:52,071
-The panel on the right shows every move as a real transaction.
+12
+00:00:42,795 --> 00:00:46,469
+On the right, every move becomes a real transaction.
 
-14
-00:00:52,071 --> 00:00:56,153
+13
+00:00:46,469 --> 00:00:50,550
 Even the one Golden Seed rule is checked on ciphertext.
 
+14
+00:00:53,657 --> 00:00:58,146
+At dusk, a scarecrow guards the golden bed and a decoy
+
 15
-00:00:59,592 --> 00:01:04,898
-At dusk, a scarecrow guards the golden bed and a decoy sits on
+00:00:58,146 --> 00:01:02,636
+sits on an empty one. On Etherscan, both moves are just
 
 16
-00:01:04,898 --> 00:01:08,980
-an empty one. On Etherscan, both moves are just ciphertext.
+00:01:02,636 --> 00:01:03,044
+ciphertext.
 
 17
-00:01:11,742 --> 00:01:14,832
+00:01:06,907 --> 00:01:10,172
 At night I sneak onto Oma Hilde's farm.
 
 18
-00:01:14,832 --> 00:01:18,694
-Her beds were sealed by Zama's onchain randomness, so nobody
+00:01:10,172 --> 00:01:13,845
+Her beds were sealed by Zama's onchain randomness, so
 
 19
-00:01:18,694 --> 00:01:21,785
-knew what was there. A hidden guard dog!
+00:01:13,845 --> 00:01:15,886
+nobody knew what was there.
 
 20
-00:01:21,785 --> 00:01:25,261
-Only I can decrypt that I lost sixty gold.
+00:01:15,886 --> 00:01:19,560
+A hidden scarecrow! Nothing taken, and only I know.
 
 21
-00:01:25,961 --> 00:01:29,297
+00:01:22,057 --> 00:01:25,730
 While I sleep, a thief may visit my farm.
 
 22
-00:01:29,297 --> 00:01:33,004
+00:01:25,730 --> 00:01:29,812
 Which bed is public, like boot prints in the mud.
 
 23
-00:01:33,004 --> 00:01:36,711
-Whether my trap stopped them is computed on encrypted data.
+00:01:29,812 --> 00:01:33,485
+Whether my trap stopped them is computed on encrypted
 
 24
-00:01:37,411 --> 00:01:41,084
-On night four a thief took an unguarded pumpkin.
+00:01:33,485 --> 00:01:33,893
+data.
 
 25
-00:01:41,084 --> 00:01:43,533
-But my guarded Golden Crop ripened:
+00:01:34,507 --> 00:01:38,180
+But my Golden Crop, guarded by the scarecrow, ripened.
 
 26
-00:01:43,533 --> 00:01:46,799
-six hundred gold, straight into my encrypted purse.
+00:01:38,180 --> 00:01:41,445
+Six hundred gold, straight into my encrypted purse.
 
 27
-00:01:49,911 --> 00:01:54,401
+00:01:44,687 --> 00:01:49,176
 Play it from above, over the shoulder, or in first person.
 
 28
-00:01:55,911 --> 00:01:59,176
+00:01:49,937 --> 00:01:53,202
 Between the secrets, it's a real farm life:
 
 29
-00:01:59,176 --> 00:02:04,074
+00:01:53,202 --> 00:01:58,100
 milk the cows, level up, buy land and plough it with a
 
 30
-00:02:04,074 --> 00:02:08,156
-tractor, upgrade the farm, collect eggs, buy a scooter, get
+00:01:58,100 --> 00:02:01,773
+tractor, upgrade the farm, collect eggs, buy a scooter,
 
 31
-00:02:08,156 --> 00:02:10,197
-married, and send money home.
+00:02:01,773 --> 00:02:04,222
+get married, and send money home.
 
 32
-00:02:19,012 --> 00:02:21,869
+00:02:12,987 --> 00:02:15,844
 After seven nights comes the Harvest Festival.
 
 33
-00:02:21,869 --> 00:02:25,135
-Every secret of the season becomes publicly decryptable.
+00:02:15,844 --> 00:02:19,109
+Every secret of the season becomes publicly decryptable,
 
 34
-00:02:25,135 --> 00:02:29,216
-Finalize only accepts results signed by Zama's KMS, and the
+00:02:19,109 --> 00:02:22,783
+and finalize only accepts results signed by Zama's KMS.
 
 35
-00:02:29,216 --> 00:02:32,482
-contract checks them: nine hundred gold, Golden Crop
+00:02:22,783 --> 00:02:26,456
+The contract checks them: eight hundred and twenty gold,
 
 36
-00:02:32,482 --> 00:02:34,522
-confirmed. Anyone can verify it.
+00:02:26,456 --> 00:02:30,538
+Golden Crop confirmed. Then I decrypt my purse, for my
 
 37
-00:02:34,522 --> 00:02:36,155
-Nobody can fake it.
+00:02:30,538 --> 00:02:31,354
+eyes only.
 
 38
-00:02:42,012 --> 00:02:46,094
-A full season is about twenty transactions on Sepolia, open
+00:02:38,407 --> 00:02:42,080
+A full season is about twenty transactions on Sepolia,
 
 39
-00:02:46,094 --> 00:02:48,135
-source and live today. Hushfarm:
+00:02:42,080 --> 00:02:44,121
+open source and live today.
 
 40
-00:02:48,135 --> 00:02:51,400
-everyone sees the sprouts. Nobody knows what grows.
+00:02:44,121 --> 00:02:46,162
+Hushfarm: everyone sees the sprouts.
+
+41
+00:02:46,162 --> 00:02:47,794
+Nobody knows what grows.
 
