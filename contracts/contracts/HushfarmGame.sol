@@ -3,16 +3,18 @@ pragma solidity ^0.8.24;
 
 import {FHE, ebool, euint8, euint64, eaddress, externalEuint8, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
+import {HushfarmGold} from "./HushfarmGold.sol";
 
 /// @title Hushfarm
 /// @notice A cozy farming season where every field is a secret. What you plant and which traps you hide are FHE
 ///         ciphertexts that only you can read. At night you may raid one bed on a neighbour's farm: the neighbours'
 ///         beds are sealed by the FHEVM random generator, and the raid is resolved on ciphertext, so you learn only
-///         your own outcome. Thieves visit your farm too, and their luck is computed the same way. Gold is an
-///         encrypted balance: land is bought with FHE.ge (nobody learns whether you could afford it) and a sealed-bid
-///         auction picks the highest bidder with FHE.gt. After seven days the Harvest Festival makes the season's
-///         secrets publicly decryptable and `finalize` checks the KMS signatures before the score counts.
-/// @dev The rules mirror `frontend/src/web3/rules.ts` so the browser can re-check a finished season.
+///         your own outcome. Thieves visit your farm too, and their luck is computed the same way. Your purse is
+///         Hushfarm Gold (cGOLD), an ERC-7984 confidential token this contract mints and burns: land is paid for with
+///         a burn that takes nothing if you can't afford it (nobody learns which), and a sealed-bid auction picks the
+///         highest bidder with FHE.gt. After seven days the Harvest Festival makes the season's secrets publicly
+///         decryptable and `finalize` checks the KMS signatures before the score counts.
+/// @dev The browser plays the same rules offline in Practice mode (frontend/src/game/store.ts).
 contract HushfarmGame is ZamaEthereumConfig {
     // ---------------------------------------------------------------- rules
 
@@ -39,6 +41,9 @@ contract HushfarmGame is ZamaEthereumConfig {
     uint8 public constant NIGHT_STOLEN = 10;
     uint32 public constant AUCTION_TIME = 15 minutes;
 
+    /// @notice The players' purses: an ERC-7984 confidential token minted and burned only by this game.
+    HushfarmGold public immutable gold;
+
     enum Phase {
         None,
         Growing,
@@ -56,13 +61,18 @@ contract HushfarmGame is ZamaEthereumConfig {
         euint8[16] crop;
         euint8[16] defense;
         ebool goldenUsed;
-        euint64 gold;
         euint64 earnings;
         ebool[3] parcels;
         euint8[] raids;
+        /// which neighbour's farm and bed each raid dug up (public anyway: they are the raid's calldata)
+        uint8[] raidFarms;
+        uint8[] raidBeds;
         euint64[] harvests;
         uint8[] nightBeds;
         euint8[] nights;
+        /// where this season starts in `raids` and `nights`: the festival replays them in public
+        uint32 raidsFrom;
+        uint32 nightsFrom;
         uint64 finalEarnings;
         bool finalGolden;
     }
@@ -82,15 +92,16 @@ contract HushfarmGame is ZamaEthereumConfig {
         eaddress leader;
         address winner;
         uint64 winningBid;
-        mapping(address => euint64) bids;
-        mapping(address => bool) bidded;
-        mapping(address => bool) refunded;
+        mapping(address bidder => euint64 amount) bids;
+        mapping(address bidder => bool done) bidded;
+        mapping(address bidder => bool done) refunded;
     }
 
-    mapping(address => Farm) private _farms;
+    mapping(address player => Farm farm) private _farms;
     /// player => season => neighbour => bed: the neighbours' beds, drawn the first time someone raids them
-    mapping(address => mapping(uint32 => mapping(uint8 => mapping(uint8 => SealedPlot)))) private _sealed;
-    mapping(uint256 => Auction) private _auctions;
+    mapping(address who => mapping(uint32 season => mapping(uint8 farm => mapping(uint8 bed => SealedPlot plot))))
+        private _sealed;
+    mapping(uint256 id => Auction auction) private _auctions;
     uint256 public auctionCount;
 
     // --------------------------------------------------------------- events
@@ -122,14 +133,30 @@ contract HushfarmGame is ZamaEthereumConfig {
     error AlreadyBid(uint256 id);
     error NothingToRefund(uint256 id);
 
+    constructor() {
+        gold = new HushfarmGold();
+    }
+
+    /// @dev Pay into a purse (cGOLD mint); the token needs to read `amount` for this call only.
+    function _pay(address to, euint64 amount) private returns (euint64) {
+        FHE.allowTransient(amount, address(gold));
+        return gold.mint(to, amount);
+    }
+
+    /// @dev Take from a purse (cGOLD burn): everything asked for, or nothing if the purse can't cover it.
+    function _charge(address from, euint64 amount) private returns (euint64) {
+        FHE.allowTransient(amount, address(gold));
+        return gold.burn(from, amount);
+    }
+
     // -------------------------------------------------------------- seasons
 
-    /// @notice Start a season (the first one also opens your encrypted purse with 300 gold).
+    /// @notice Start a season (the first one also fills your cGOLD purse with 300 gold).
     function startSeason() external {
         Farm storage f = _farms[msg.sender];
         if (f.phase == Phase.Growing || f.phase == Phase.Festival) revert WrongPhase(Phase.Finalized, f.phase);
         if (f.phase == Phase.None) {
-            f.gold = FHE.asEuint64(START_GOLD);
+            _pay(msg.sender, FHE.asEuint64(START_GOLD));
             for (uint8 i = 0; i < PARCELS; i++) {
                 f.parcels[i] = FHE.asEbool(false);
                 FHE.allowThis(f.parcels[i]);
@@ -138,13 +165,13 @@ contract HushfarmGame is ZamaEthereumConfig {
         }
         f.season += 1;
         f.day = 1;
+        f.raidsFrom = uint32(f.raids.length);
+        f.nightsFrom = uint32(f.nights.length);
         f.lastRaidDay = 0;
         f.phase = Phase.Growing;
         for (uint8 i = 0; i < BEDS; i++) f.planted[i] = 0;
         f.goldenUsed = FHE.asEbool(false);
         f.earnings = FHE.asEuint64(0);
-        FHE.allowThis(f.gold);
-        FHE.allow(f.gold, msg.sender);
         FHE.allowThis(f.goldenUsed);
         FHE.allowThis(f.earnings);
         FHE.allow(f.earnings, msg.sender);
@@ -184,7 +211,7 @@ contract HushfarmGame is ZamaEthereumConfig {
         emit TrapHidden(msg.sender, bed);
     }
 
-    /// @notice Bring in a bed. Its value (80 / 140 / 600) is added to your encrypted gold and season earnings only if
+    /// @notice Bring in a bed. Its value (80 / 140 / 600) is paid into your cGOLD purse and season earnings only if
     ///         it had grown long enough (3 / 4 / 5 nights): ripeness is checked on ciphertext, so the timing of your
     ///         harvest says nothing about what grew. A bed robbed in the night pays nothing.
     function harvest(uint8 bed) external {
@@ -193,15 +220,17 @@ contract HushfarmGame is ZamaEthereumConfig {
         if (f.planted[bed] == 0) revert BedEmpty(bed);
         euint8 c = f.crop[bed];
         uint8 age = f.day - f.planted[bed];
-        euint8 grow = FHE.select(FHE.eq(c, CARROT), FHE.asEuint8(3), FHE.select(FHE.eq(c, PUMPKIN), FHE.asEuint8(4), FHE.asEuint8(5)));
+        euint8 grow = FHE.select(
+            FHE.eq(c, CARROT),
+            FHE.asEuint8(3),
+            FHE.select(FHE.eq(c, PUMPKIN), FHE.asEuint8(4), FHE.asEuint8(5))
+        );
         ebool ripe = FHE.and(FHE.ge(age, grow), FHE.ne(c, 0));
         euint64 value = FHE.select(ripe, _value(c), FHE.asEuint64(0));
-        f.gold = FHE.add(f.gold, value);
+        _pay(msg.sender, value);
         f.earnings = FHE.add(f.earnings, value);
         f.planted[bed] = 0;
         f.harvests.push(value);
-        FHE.allowThis(f.gold);
-        FHE.allow(f.gold, msg.sender);
         FHE.allowThis(f.earnings);
         FHE.allow(f.earnings, msg.sender);
         FHE.allowThis(value);
@@ -213,7 +242,8 @@ contract HushfarmGame is ZamaEthereumConfig {
 
     /// @notice Sneak onto a neighbour's farm and dig up one bed (once a night). Their beds were sealed by
     ///         FHE.randEuint8 when first visited, so nobody, not even the deployer, knew what was there. You learn
-    ///         only your outcome: a stolen crop, a decoy, a scarecrow, or a guard dog and a 60 gold fine.
+    ///         only your outcome: a stolen crop, a decoy, a scarecrow, or a guard dog and a 60 gold fine (taken from
+    ///         your cGOLD purse if it can cover it).
     function raid(uint8 neighbour, uint8 bed) external {
         Farm storage f = _growing(msg.sender);
         if (neighbour >= NEIGHBOURS) revert BadNeighbour(neighbour);
@@ -239,18 +269,18 @@ contract HushfarmGame is ZamaEthereumConfig {
         code = FHE.select(dog, FHE.asEuint8(RAID_CAUGHT), code);
 
         euint64 loot = FHE.select(stolen, _value(p.crop), FHE.asEuint64(0));
-        euint64 fine = FHE.select(dog, FHE.select(FHE.ge(f.gold, CAUGHT_FINE), FHE.asEuint64(CAUGHT_FINE), f.gold), FHE.asEuint64(0));
-        f.gold = FHE.sub(FHE.add(f.gold, loot), fine);
+        _pay(msg.sender, loot);
+        _charge(msg.sender, FHE.select(dog, FHE.asEuint64(CAUGHT_FINE), FHE.asEuint64(0)));
         f.earnings = FHE.add(f.earnings, loot);
         p.crop = FHE.select(stolen, FHE.asEuint8(0), p.crop);
 
         f.raids.push(code);
+        f.raidFarms.push(neighbour);
+        f.raidBeds.push(bed);
         FHE.allowThis(p.crop);
         FHE.allowThis(p.defense);
         FHE.allowThis(code);
         FHE.allow(code, msg.sender);
-        FHE.allowThis(f.gold);
-        FHE.allow(f.gold, msg.sender);
         FHE.allowThis(f.earnings);
         FHE.allow(f.earnings, msg.sender);
         emit Raided(msg.sender, neighbour, bed, f.raids.length - 1);
@@ -288,8 +318,9 @@ contract HushfarmGame is ZamaEthereumConfig {
         if (f.day > DAYS) _openFestival(msg.sender, f);
     }
 
-    /// @notice The festival reveal: this season's earnings, whether you grew the Golden Crop, and every bed and trap
-    ///         become publicly decryptable, so anyone can check the result.
+    /// @notice The festival reveal: this season's earnings, whether you grew the Golden Crop, every bed and trap,
+    ///         and the replay of the season (each raid's outcome with the trap that was sealed on the neighbour's
+    ///         bed, each night's report) become publicly decryptable, so anyone can check every result.
     function _openFestival(address player, Farm storage f) private {
         f.phase = Phase.Festival;
         FHE.makePubliclyDecryptable(f.earnings);
@@ -298,6 +329,13 @@ contract HushfarmGame is ZamaEthereumConfig {
             if (FHE.isInitialized(f.crop[i])) FHE.makePubliclyDecryptable(f.crop[i]);
             if (FHE.isInitialized(f.defense[i])) FHE.makePubliclyDecryptable(f.defense[i]);
         }
+        for (uint256 i = f.raidsFrom; i < f.raids.length; i++) {
+            FHE.makePubliclyDecryptable(f.raids[i]);
+            SealedPlot storage p = _sealed[player][f.season][f.raidFarms[i]][f.raidBeds[i]];
+            FHE.makePubliclyDecryptable(p.crop);
+            FHE.makePubliclyDecryptable(p.defense);
+        }
+        for (uint256 i = f.nightsFrom; i < f.nights.length; i++) FHE.makePubliclyDecryptable(f.nights[i]);
         emit FestivalOpened(player, f.season);
     }
 
@@ -315,25 +353,30 @@ contract HushfarmGame is ZamaEthereumConfig {
 
     // ----------------------------------------------------------------- land
 
-    /// @notice Try to buy a parcel. FHE.ge checks your encrypted gold covers the price and FHE.select takes it only
-    ///         then: a failed purchase looks exactly like a successful one onchain. Decrypt `parcelHandle` to see.
+    /// @notice Try to buy a parcel. The price is burned from your cGOLD purse only if it can cover it (nothing is
+    ///         taken otherwise): a failed purchase looks exactly like a successful one onchain. Decrypt `parcelHandle`.
     function buyParcel(uint8 parcel) external {
         Farm storage f = _farms[msg.sender];
         if (f.phase == Phase.None) revert WrongPhase(Phase.Growing, f.phase);
         if (parcel >= PARCELS) revert BadParcel(parcel);
         uint64 price = parcelPrice(parcel);
-        ebool buys = FHE.and(FHE.ge(f.gold, price), FHE.not(f.parcels[parcel]));
-        f.gold = FHE.select(buys, FHE.sub(f.gold, price), f.gold);
-        f.parcels[parcel] = FHE.or(f.parcels[parcel], buys);
-        FHE.allowThis(f.gold);
-        FHE.allow(f.gold, msg.sender);
+        ebool owned = f.parcels[parcel];
+        euint64 cost = FHE.select(owned, FHE.asEuint64(0), FHE.asEuint64(price));
+        euint64 paid = _charge(msg.sender, cost);
+        ebool buys = FHE.and(FHE.not(owned), FHE.eq(paid, cost));
+        f.parcels[parcel] = FHE.or(owned, buys);
         FHE.allowThis(f.parcels[parcel]);
         FHE.allow(f.parcels[parcel], msg.sender);
         emit ParcelAttempt(msg.sender, parcel);
     }
 
     function parcelPrice(uint8 parcel) public pure returns (uint64) {
-        return parcel == 0 ? 1500 : parcel == 1 ? 2500 : 4000;
+        return
+            parcel == 0
+                ? 1500
+                : parcel == 1
+                    ? 2500
+                    : 4000;
     }
 
     // --------------------------------------------------- sealed land auction
@@ -353,7 +396,7 @@ contract HushfarmGame is ZamaEthereumConfig {
         emit AuctionOpened(id, parcel, a.closesAt);
     }
 
-    /// @notice A sealed bid: escrowed from your encrypted gold (zero if you can't cover it), compared with FHE.gt.
+    /// @notice A sealed bid: burned from your cGOLD purse as escrow (zero if you can't cover it), compared with FHE.gt.
     ///         Nobody sees any bid, not even the leading one, until the auction closes.
     function bid(uint256 id, externalEuint64 encAmount, bytes calldata inputProof) external {
         Auction storage a = _auctions[id];
@@ -362,17 +405,13 @@ contract HushfarmGame is ZamaEthereumConfig {
         if (a.bidded[msg.sender]) revert AlreadyBid(id);
         if (f.phase == Phase.None) revert WrongPhase(Phase.Growing, f.phase);
         a.bidded[msg.sender] = true;
-        euint64 amount = FHE.fromExternal(encAmount, inputProof);
-        amount = FHE.select(FHE.ge(f.gold, amount), amount, FHE.asEuint64(0));
-        f.gold = FHE.sub(f.gold, amount);
+        euint64 amount = _charge(msg.sender, FHE.fromExternal(encAmount, inputProof));
         ebool better = FHE.gt(amount, a.highest);
         a.highest = FHE.select(better, amount, a.highest);
         a.leader = FHE.select(better, FHE.asEaddress(msg.sender), a.leader);
         a.bids[msg.sender] = amount;
         FHE.allowThis(amount);
         FHE.allow(amount, msg.sender);
-        FHE.allowThis(f.gold);
-        FHE.allow(f.gold, msg.sender);
         FHE.allowThis(a.highest);
         FHE.allowThis(a.leader);
         emit BidPlaced(id, msg.sender);
@@ -409,12 +448,10 @@ contract HushfarmGame is ZamaEthereumConfig {
     /// @notice Losing bidders take their sealed bid back once the auction is settled.
     function refund(uint256 id) external {
         Auction storage a = _auctions[id];
-        if (!a.settled || !a.bidded[msg.sender] || a.refunded[msg.sender] || msg.sender == a.winner) revert NothingToRefund(id);
+        if (!a.settled || !a.bidded[msg.sender] || a.refunded[msg.sender] || msg.sender == a.winner)
+            revert NothingToRefund(id);
         a.refunded[msg.sender] = true;
-        Farm storage f = _farms[msg.sender];
-        f.gold = FHE.add(f.gold, a.bids[msg.sender]);
-        FHE.allowThis(f.gold);
-        FHE.allow(f.gold, msg.sender);
+        _pay(msg.sender, a.bids[msg.sender]);
     }
 
     // ---------------------------------------------------------------- views
@@ -440,8 +477,9 @@ contract HushfarmGame is ZamaEthereumConfig {
         return _farms[player].defense[bed];
     }
 
+    /// @notice The player's cGOLD balance handle; decrypt it against the `gold` token's address.
     function goldHandle(address player) external view returns (euint64) {
-        return _farms[player].gold;
+        return gold.confidentialBalanceOf(player);
     }
 
     function earningsHandle(address player) external view returns (euint64) {
@@ -465,6 +503,42 @@ contract HushfarmGame is ZamaEthereumConfig {
         return (f.nightBeds[index], f.nights[index]);
     }
 
+    /// @notice One raid of this season: the bed dug up, the outcome, and what was really sealed there (after any
+    ///         theft). Public once the festival opens; before that only the raider reads the outcome, nobody the bed.
+    struct RaidReplay {
+        uint8 farm;
+        uint8 bed;
+        euint8 outcome;
+        euint8 sealedCrop;
+        euint8 sealedTrap;
+    }
+
+    /// @notice One night of this season: the bed a thief visited (255: nobody) and the encrypted report.
+    struct NightReplay {
+        uint8 thiefBed;
+        euint8 report;
+    }
+
+    /// @notice This season's raids, for the festival replay.
+    function raidReplay(address player) external view returns (RaidReplay[] memory raids) {
+        Farm storage f = _farms[player];
+        raids = new RaidReplay[](f.raids.length - f.raidsFrom);
+        for (uint256 i = 0; i < raids.length; i++) {
+            uint256 k = f.raidsFrom + i;
+            SealedPlot storage p = _sealed[player][f.season][f.raidFarms[k]][f.raidBeds[k]];
+            raids[i] = RaidReplay(f.raidFarms[k], f.raidBeds[k], f.raids[k], p.crop, p.defense);
+        }
+    }
+
+    /// @notice This season's nights, for the festival replay.
+    function nightReplay(address player) external view returns (NightReplay[] memory nights) {
+        Farm storage f = _farms[player];
+        nights = new NightReplay[](f.nights.length - f.nightsFrom);
+        for (uint256 i = 0; i < nights.length; i++) {
+            nights[i] = NightReplay(f.nightBeds[f.nightsFrom + i], f.nights[f.nightsFrom + i]);
+        }
+    }
+
     function finalResult(address player) external view returns (uint32 season, uint64 earnings, bool golden) {
         Farm storage f = _farms[player];
         return (f.season, f.finalEarnings, f.finalGolden);
@@ -478,7 +552,13 @@ contract HushfarmGame is ZamaEthereumConfig {
         handles[1] = FHE.toBytes32(f.goldenUsed);
     }
 
-    function auctionInfo(uint256 id) external view returns (uint8 parcel, uint32 closesAt, bool closed, bool settled, address winner, uint64 winningBid) {
+    function auctionInfo(
+        uint256 id
+    )
+        external
+        view
+        returns (uint8 parcel, uint32 closesAt, bool closed, bool settled, address winner, uint64 winningBid)
+    {
         Auction storage a = _auctions[id];
         return (a.parcel, a.closesAt, a.closed, a.settled, a.winner, a.winningBid);
     }
@@ -508,7 +588,11 @@ contract HushfarmGame is ZamaEthereumConfig {
             FHE.select(
                 FHE.eq(c, CARROT),
                 FHE.asEuint64(80),
-                FHE.select(FHE.eq(c, PUMPKIN), FHE.asEuint64(140), FHE.select(FHE.eq(c, GOLDEN), FHE.asEuint64(600), FHE.asEuint64(0)))
+                FHE.select(
+                    FHE.eq(c, PUMPKIN),
+                    FHE.asEuint64(140),
+                    FHE.select(FHE.eq(c, GOLDEN), FHE.asEuint64(600), FHE.asEuint64(0))
+                )
             );
     }
 }
