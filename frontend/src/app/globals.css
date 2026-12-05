@@ -519,7 +519,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .chain__head b { font-family: var(--font-display); font-size: 13px; color: var(--gold-300); }
 .chain__head span { flex: 1; text-align: left; color: var(--muted); font-weight: 700; }
 .chain__purse { display: flex; align-items: center; gap: 6px; margin: 5px 0; font-weight: 800; }
-.chain__purse span { flex: 1; }
+.chain__purse span { flex: 1; line-height: 1.1; }
+.chain__erc { display: block; font-size: 8.5px; font-weight: 700; color: var(--muted); }
 .chain__purse a, .chain__tx a { color: var(--gold-300); text-decoration: none; }
 .chain__txs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .chain__tx { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; padding: 3px 5px; border-radius: 5px; background: var(--wood-800); border: 1px solid var(--wood-500); }

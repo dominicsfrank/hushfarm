@@ -78,7 +78,8 @@ export function ChainPanel() {
         <>
           <div className="chain__purse">
             <span title="Your purse is Hushfarm Gold (cGOLD), an ERC-7984 confidential token: only you can decrypt the balance">
-              cGOLD purse <small>ERC-7984</small>
+              cGOLD purse
+              <small className="chain__erc">ERC-7984 confidential token</small>
             </span>
             <button className="mini-btn mini-btn--sleep" onClick={() => farmChain()?.purse()}>{purse === null ? "🔒 decrypt" : `🪙 ${purse.toLocaleString("en-US")}`}</button>
             {address && <a href={addressUrl(address)} target="_blank" rel="noreferrer">wallet ↗</a>}
@@ -169,7 +170,7 @@ export function VerifyPanel() {
                 n.bed === 255 ? null : (
                   <tr key={`n${i}`}>
                     <td>Night {i + 1} · thief at {plotLabel(n.bed)}</td>
-                    <td>your {TRAP_NAME[trapAt(v, n.bed)]}</td>
+                    <td>{trapAt(v, n.bed) ? `your ${TRAP_NAME[trapAt(v, n.bed)]}` : "no trap"}</td>
                     <td>{NIGHT_RESULT(n.report)}</td>
                     <td className="verify__ok">{nightMatches(v, n) ? "✓" : "✗"}</td>
                   </tr>

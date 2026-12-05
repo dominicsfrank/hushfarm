@@ -135,30 +135,30 @@ Every secret of the season becomes publicly decryptable,
 and finalize only accepts results signed by Zama's KMS.
 
 35
-00:02:22,783 --> 00:02:26,456
-The contract checks them: eight hundred and twenty gold,
+00:02:22,783 --> 00:02:26,864
+The Gazette replays every raid and every night against the
 
 36
-00:02:26,456 --> 00:02:30,538
-Golden Crop confirmed. Then I decrypt my purse, for my
+00:02:26,864 --> 00:02:31,354
+trap that decided it. And my purse is cGOLD, an ERC-7984
 
 37
-00:02:30,538 --> 00:02:31,354
-eyes only.
+00:02:31,354 --> 00:02:34,211
+confidential token: only I can read it.
 
 38
-00:02:38,407 --> 00:02:42,080
+00:02:42,757 --> 00:02:46,430
 A full season is about twenty transactions on Sepolia,
 
 39
-00:02:42,080 --> 00:02:44,121
+00:02:46,430 --> 00:02:48,471
 open source and live today.
 
 40
-00:02:44,121 --> 00:02:46,162
+00:02:48,471 --> 00:02:50,512
 Hushfarm: everyone sees the sprouts.
 
 41
-00:02:46,162 --> 00:02:47,794
+00:02:50,512 --> 00:02:52,144
 Nobody knows what grows.
 

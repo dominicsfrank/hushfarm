@@ -1,6 +1,6 @@
 # Hushfarm demo: voice-over script
 
-Length **2:51.9**, 1080p at 60 fps. Read each line inside its window, at a calm pace (about 2.5 words a second). The subtitles follow these exact words.
+Length **2:56.3**, 1080p at 60 fps. Read each line inside its window, at a calm pace (about 2.5 words a second). The subtitles follow these exact words.
 
 | # | Window | Scene | Say |
 |---|---|---|---|
@@ -13,5 +13,5 @@ Length **2:51.9**, 1080p at 60 fps. Read each line inside its window, at a calm 
 | 7 | 01:34–01:41 | harvest | But my Golden Crop, guarded by the scarecrow, ripened. Six hundred gold, straight into my encrypted purse. |
 | 8 | 01:44–01:49 | cameras | Play it from above, over the shoulder, or in first person. |
 | 9 | 01:49–02:04 | life | Between the secrets, it's a real farm life: milk the cows, level up, buy land and plough it with a tractor, upgrade the farm, collect eggs, buy a scooter, get married, and send money home. |
-| 10 | 02:12–02:31 | festival | After seven nights comes the Harvest Festival. Every secret of the season becomes publicly decryptable, and finalize only accepts results signed by Zama's KMS. The contract checks them: eight hundred and twenty gold, Golden Crop confirmed. Then I decrypt my purse, for my eyes only. |
-| 11 | 02:38–02:47 | end | A full season is about twenty transactions on Sepolia, open source and live today. Hushfarm: everyone sees the sprouts. Nobody knows what grows. |
+| 10 | 02:12–02:34 | festival | After seven nights comes the Harvest Festival. Every secret of the season becomes publicly decryptable, and finalize only accepts results signed by Zama's KMS. The Gazette replays every raid and every night against the trap that decided it. And my purse is cGOLD, an ERC-7984 confidential token: only I can read it. |
+| 11 | 02:42–02:52 | end | A full season is about twenty transactions on Sepolia, open source and live today. Hushfarm: everyone sees the sprouts. Nobody knows what grows. |
