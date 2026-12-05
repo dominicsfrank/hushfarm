@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  contracts:
+    name: Contracts (lint, tests, coverage)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - run: npm ci
+      - run: npm run compile
+      - run: npm run lint
+      - run: npm test
+      - run: npm run coverage
+      - name: Coverage summary
+        run: |
+          node -e '
+          const c = require("./coverage.json");
+          for (const [f, d] of Object.entries(c)) {
+            const pct = (o) => { const v = Object.values(o).flat(); return v.length ? (100 * v.filter((x) => x > 0).length / v.length).toFixed(1) : "n/a"; };
+            console.log(`${f.split("/").pop()}: statements ${pct(d.s)}%, branches ${pct(d.b)}%, functions ${pct(d.f)}%`);
+          }' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  frontend:
+    name: Frontend (lint, types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: npx tsc --noEmit
+      - run: pnpm test
+      - run: pnpm build

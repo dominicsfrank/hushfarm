@@ -1,0 +1,70 @@
+# Hushfarm against the Season 5 judging criteria
+
+Each criterion from the brief, what answers it, where the code is, which test checks it, and where to see it work.
+Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame.sol) unless noted; tests are in
+[`HushfarmGame.ts`](../contracts/test/HushfarmGame.ts) (FHEVM mock) and
+[`HushfarmGameSepolia.ts`](../contracts/test/HushfarmGameSepolia.ts) (a full season on Sepolia).
+
+> This project is not audited, endorsed or operated by Zama. Use at your own risk.
+
+## Gameplay and UX: is it fun and intuitive, does encrypted state feel simple?
+
+| What | Where | Evidence |
+| --- | --- | --- |
+| A 3D voxel village with a full farming loop: sow, water, trap, raid, harvest, festival | `frontend/src/components/scene/`, `frontend/src/game/store.ts` | the video; Practice mode |
+| Bluffing that only works with hidden state: decoys, hidden traps, one Golden Seed | `plant`, `hideTrap`, `raid`, `endDay` | tests "allows one Golden Seed a season…", "reports a stolen crop, a scared thief or a decoy…" |
+| One click to play onchain: a burner wallet topped up by a sponsor, no extension, no faucet | `frontend/src/web3/wallet.ts`, `frontend/src/app/api/fund/route.ts` | title screen → **Play onchain** |
+| Encryption as game moments: "ENCRYPTING…" over the bed, padlocks on sprouts, game-language transaction panel ("Secret seed · B2 🔐 encrypting"), a "village is busy" notice instead of a stuck screen | `frontend/src/components/hud/ChainPanel.tsx`, `frontend/src/web3/chain.ts` | the video |
+| Moves never wait for the chain: one ordered queue sends them while you keep playing | `FarmChain.enqueue` in `chain.ts` | — |
+| Practice mode with the same rules, offline; ⚡ Fast Season (2-minute days) for a quick look | `frontend/src/game/`, rule tests in `frontend/src/game/__tests__/rules.test.ts` | 8 Vitest tests keep the browser rules equal to the contract's |
+| Depth for replayability: 5 levels, land, a tractor, farmhands, upgrades, three camera modes | `frontend/src/game/progress.ts` | the video |
+
+## Confidentiality design: what stays encrypted, and would the game break if it were public?
+
+| What | Where | Evidence |
+| --- | --- | --- |
+| Every secret, its reader and when it opens | [CONFIDENTIALITY.md](CONFIDENTIALITY.md) | — |
+| Crops, traps, the Golden Seed flag, raid outcomes, night reports, earnings: encrypted, readable by the player alone | `plant`, `hideTrap`, `raid`, `endDay`, `harvest` | "keeps the crop secret: the owner reads it, a neighbour and the deployer cannot", "keeps traps secret…", "keeps this season's earnings readable by the player alone" |
+| The purse is **cGOLD, an ERC-7984 confidential token**; players can `confidentialTransfer` gold privately | [`HushfarmGold.sol`](../contracts/contracts/HushfarmGold.sol) | "is an ERC-7984 confidential token minted by the game alone", "lets players send gold to each other, and only they learn how much", "keeps the total supply encrypted" |
+| No reverts on secrets: `FHE.select` and burns that move nothing | `plant`, `harvest`, `raid`, `buyParcel`, `bid` | "takes nothing when the encrypted balance is short, and a failed purchase looks like any other", "turns a bid the bidder cannot cover into zero", "moves nothing when a transfer is larger than the purse" |
+| Sealed-bid land auction: only the winner is revealed | `openAuction` … `refund` | "lets the highest sealed bid win, reveals only the winner and refunds the loser" |
+| Public on purpose, and why | [CONFIDENTIALITY.md § Public on purpose](CONFIDENTIALITY.md#public-on-purpose-and-why) | — |
+| Would it break if public? Yes: raids would always hit the unguarded crop, decoys would fool nobody, the Golden Seed would be stolen first. | README "Why this game cannot exist on a public chain" | — |
+
+## Fairness: is randomness onchain, can players verify the outcome?
+
+| What | Where | Evidence |
+| --- | --- | --- |
+| Neighbours' beds drawn by `FHE.randEuint8(4)` inside the raid (power of two: no bias) | `raid` | "seals each neighbour's bed with onchain randomness nobody can read, in range and once", "draws different sealed beds on different neighbours' farms" |
+| The festival reveals the whole season, including a **replay** of every raid (with the trap that was sealed there) and every night | `_openFestival`, `raidReplay`, `nightReplay` | "replays every raid and night in public at the festival, each outcome matching the hidden traps", "keeps the neighbours' sealed beds secret until the festival" |
+| `finalize` accepts only KMS-signed cleartexts, once, from anyone | `finalize` | "opens after the 7th night, reveals the season and finalizes once with KMS signatures", "rejects forged cleartexts", "refuses to finalize a season that is still growing" |
+| A **Verify** panel in the game: the revealed board, the replay with ✓ per result, the `finalize` transaction | `VerifyPanel` in `ChainPanel.tsx` | — |
+| How to check a season yourself | [FAIRNESS.md](FAIRNESS.md) | — |
+
+## Functionality: does it work end to end on Sepolia, can a full round be played and verified?
+
+| What | Where | Evidence |
+| --- | --- | --- |
+| Deployed: `HushfarmGame` and `HushfarmGold` (cGOLD) on Sepolia | `contracts/deployments/sepolia/` | README "Sepolia" |
+| A full season played on Sepolia from a fresh wallet: plant, trap, raid, 7 nights, harvest, cGOLD purse, festival, `finalize`, public raid replay | `HushfarmGameSepolia.ts` | README "A real season on Sepolia" (every transaction linked) |
+| Robust against a lagging RPC and a busy relayer: reads pinned to the transaction's block, retries, fixed gas for `endDay` | `chain.ts`, `HushfarmGameSepolia.ts` | — |
+| No season stays stuck: a keeper finalizes festivals players left open | [`keeper.ts`](../contracts/scripts/keeper.ts), `.github/workflows/keeper.yml` | — |
+| The sponsor can't be drained: per address, per IP and global limits, shared through Upstash when configured | `frontend/src/app/api/fund/route.ts` | — |
+
+## Demo quality: how well does the 3-minute video communicate the game?
+
+| What | Where |
+| --- | --- |
+| A 2:52 cut at 1080p and 60 fps from a real Sepolia season: the problem, the one sharp mechanic, proof it works | `video/` (renders are not committed), script in [`video/VIDEO_SCRIPT.md`](../video/VIDEO_SCRIPT.md) |
+| Real-person voice over, subtitles in [`video/hushfarm-demo.srt`](../video/hushfarm-demo.srt) | — |
+
+## Code quality: clean, well tested, documented?
+
+| What | Where |
+| --- | --- |
+| 36 contract tests on the FHEVM mock, **100% statement, line and function coverage** (84% branches); HCU per transaction printed and asserted under the limits | `contracts/test/HushfarmGame.ts`, `npm run coverage` |
+| A Sepolia end-to-end test | `contracts/test/HushfarmGameSepolia.ts` |
+| 8 frontend tests that keep the Practice rules identical to the contract | `frontend/src/game/__tests__/rules.test.ts` |
+| CI on every push: solhint, ESLint, Prettier, contract tests and coverage; frontend lint, types, tests and production build | `.github/workflows/ci.yml` |
+| NatSpec on the contracts, custom errors, mapped to plain messages in the game | `HushfarmGame.sol`, `chain.ts` (`#named`) |
+| Honest limits | [CONFIDENTIALITY.md § Limits](CONFIDENTIALITY.md#limits-written-down), README "Known limitations" |

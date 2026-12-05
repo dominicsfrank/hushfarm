@@ -1,0 +1,33 @@
+name: Keeper
+
+# Finalizes Harvest Festivals players left open on Sepolia (see contracts/scripts/keeper.ts).
+# Needs the repository secret HUSHFARM_PRIVATE_KEY: a funded Sepolia test key, never a real one.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  finalize:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    env:
+      HARDHAT_VAR_HUSHFARM_PRIVATE_KEY: ${{ secrets.HUSHFARM_PRIVATE_KEY }}
+    steps:
+      - name: Skip without a keeper key
+        if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY == ''
+        run: echo "No HUSHFARM_PRIVATE_KEY secret set; nothing to do."
+      - uses: actions/checkout@v4
+        if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''
+      - uses: actions/setup-node@v4
+        if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''
+        run: npm ci && npm run compile
+      - if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''
+        run: npx hardhat run scripts/keeper.ts --network sepolia

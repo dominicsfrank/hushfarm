@@ -1,0 +1,86 @@
+# Confidentiality in Hushfarm
+
+What is encrypted, who can read it and when, what is public on purpose, and what an attacker can and cannot learn.
+Everything below is enforced by [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame.sol) and
+[`HushfarmGold.sol`](../contracts/contracts/HushfarmGold.sol) and checked by the tests in
+[`HushfarmGame.ts`](../contracts/test/HushfarmGame.ts) unless it says otherwise.
+
+> This project is not audited, endorsed or operated by Zama. Use at your own risk.
+
+## Secret during the season
+
+| Value | Type | Readable by (ACL) | Becomes public |
+| --- | --- | --- | --- |
+| The crop on each of your beds | `euint8` | the contract, you | at your festival |
+| The trap on each of your beds | `euint8` | the contract, you | at your festival |
+| Whether you already sowed this season's Golden Seed | `ebool` | the contract only, not even you | at your festival |
+| The crop and trap on a neighbour's bed you raid | `euint8` × 2, `FHE.randEuint8(4)` | the contract only | at your festival (only the beds you raided) |
+| A raid's outcome | `euint8` | the contract, you | at your festival |
+| A night's report (what the thief found on your bed) | `euint8` | the contract, you | at your festival |
+| A harvest's value | `euint64` | the contract, you | never needed: your earnings are revealed |
+| This season's earnings | `euint64` | the contract, you | at your festival |
+| Your purse: a **cGOLD** balance (ERC-7984) | `euint64` | the cGOLD token, you | never |
+| cGOLD transfers between players | `euint64` | the token, sender and receiver | never |
+| cGOLD total supply | `euint64` | the token only | never |
+| Whether a land purchase went through | `ebool` | the contract, you | never |
+| Sealed auction bids and the leading bidder | `euint64`, `eaddress` | the contract only | only the winner and winning bid, when the auction closes |
+
+The deployer has no special access: no owner, no admin function, no decryption right. Randomness comes from the
+FHEVM, not from the deployer. The cGOLD token can be minted and burned by the game contract alone
+(`OnlyGame`), never by a person.
+
+## Public on purpose (and why)
+
+| Anyone can see | Why it is public | What stays hidden |
+| --- | --- | --- |
+| **That** a bed was planted and on which day (`plantedDays`) | A sprout is visible in any village, and it gives a thief a target. | What it is. |
+| **That** you hid or lifted a trap on a bed | Transactions are public. | Whether it is a scarecrow, a guard dog, a decoy or nothing (an invalid value becomes "nothing"). |
+| **Which** bed you harvest | The value is computed on ciphertext; an unripe or robbed bed pays 0. | Whether it paid, and how much. |
+| **Which** neighbour and bed you raid | They are the raid's calldata. | What was there and what happened. |
+| **Which** of your beds a thief visited (`nightReport` bed) | Like boot prints in the mud: it makes the night visible and the trap matter. | Whether your trap stopped them. |
+| **That** you tried to buy a parcel or placed a bid | Transactions are public. | Whether you could afford it, and how much you bid. A failed payment burns 0 gold instead of reverting, so success and failure look the same onchain. |
+| Your whole season, **after** the festival | So anyone can check the result: see [FAIRNESS.md](FAIRNESS.md). | Your purse and your cGOLD transfers stay private. |
+
+## Design rules that keep secrets secret
+
+- **No reverts on secrets.** Every rule that depends on an encrypted value is applied with `FHE.select`, or by an
+  ERC-7984 burn that moves nothing when the purse is short: the Golden Seed limit, ripeness, the guard dog's fine,
+  paying for land, covering a bid. A transaction never fails, and never costs a different code path, because of a
+  secret.
+- **One ACL grant per reader.** Each ciphertext is allowed to the contract (`FHE.allowThis`) and to the one player
+  it belongs to (`FHE.allow`), never to anyone else. Cross-contract use (game → cGOLD) uses `FHE.allowTransient`
+  for that call only.
+- **Inputs are proven.** Crops, traps and bids arrive as `externalEuint8` / `externalEuint64` with a ZK input proof,
+  bound to the contract and the sender.
+- **Range-safe inputs.** An out-of-range crop becomes a carrot, an out-of-range trap becomes none, both on ciphertext,
+  so a malformed input reveals nothing and breaks nothing.
+- **Decryption is opt-in and scoped.** The player's browser signs one EIP-712 permit per session covering only the
+  game and the cGOLD token, and the relayer re-encrypts answers to a key that exists only in that browser.
+
+## Threat model
+
+| Attacker | Wants | Stopped by |
+| --- | --- | --- |
+| A neighbour or a chain watcher | your crops, your traps, your purse | ACL: nobody but you is allowed on those handles; tests check a neighbour and the deployer are refused |
+| A raider | to know a neighbour's bed before digging | the bed is drawn by `FHE.randEuint8` at the moment of the raid, inside the contract; only the outcome is shared, with the raider |
+| The deployer | to rig or read a season | no owner, no admin, no decryption right; randomness from the FHEVM |
+| A player | a second Golden Seed | the limit is enforced on ciphertext; the second one silently becomes a carrot |
+| A player | to harvest early | ripeness is checked on ciphertext; an unripe harvest pays 0 |
+| A player | to buy land or bid without the gold | the cGOLD burn moves nothing; the parcel or the bid is worth 0 |
+| A player or anyone | to fake a festival score | `finalize` accepts only cleartexts signed by the Zama KMS (`FHE.checkSignatures`), once per season (phase guard) |
+| A player | to stall a lost season | anyone may call `finalize`; the keeper ([`keeper.ts`](../contracts/scripts/keeper.ts)) does it on a schedule |
+| A thief | to pick the richest bed at night | the bed is drawn from `block.prevrandao`, not chosen; what happens there is decided by your hidden trap |
+
+## Limits, written down
+
+- **Timing and gas are public.** Anyone sees when you act and which function you call. The game is designed around
+  that (see the table above); amounts and outcomes never change the code path.
+- **The night thief's bed** comes from `block.prevrandao`, which a block proposer could bias. It only chooses which
+  of your beds is visited, which is public anyway; the outcome is decided by your encrypted trap.
+- **Neighbours are sealed by randomness, not other players.** That keeps raids fair and lets one person play a full
+  season. Raiding other real players is on the roadmap.
+- **Only the home field is onchain.** Extra parcels' beds, farmhand assignments, market prices and the cUSDT life
+  shop run in the browser. The contract already has land purchases and the sealed auction, with tests.
+- **Trust in Zama.** Confidentiality relies on the Zama coprocessor and the KMS threshold network, as with any FHEVM
+  application.
+- **Burner wallets** live in the browser's localStorage and hold only test ETH.
