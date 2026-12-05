@@ -510,7 +510,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .chain__purse a, .chain__tx a { color: var(--gold-300); text-decoration: none; }
 .chain__txs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .chain__tx { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; padding: 3px 5px; border-radius: 5px; background: var(--wood-800); border: 1px solid var(--wood-500); }
-.chain__fn { font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chain__label { font-weight: 800; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chain__fn { grid-column: 1 / -1; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chain__busy { margin: 0 0 4px; padding: 3px 6px; border-radius: 5px; background: var(--wood-800); border: 1px dashed var(--gold-300); color: var(--gold-300); font-weight: 800; }
 .chain__state { font-weight: 800; color: var(--muted); white-space: nowrap; }
 .chain__tx a { grid-column: 1 / -1; font-size: 10px; }
 .chain__tx--failed { border-color: var(--red); }

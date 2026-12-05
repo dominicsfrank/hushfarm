@@ -4,9 +4,8 @@
   "private": true,
   "scripts": {
     "predev": "node scripts/copy-relayer-sdk.mjs",
-    "prebuild": "node scripts/copy-relayer-sdk.mjs",
     "dev": "next dev --turbopack",
-    "build": "next build --turbopack",
+    "build": "node scripts/copy-relayer-sdk.mjs && next build --turbopack",
     "start": "next start",
     "lint": "eslint"
   },

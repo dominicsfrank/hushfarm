@@ -185,6 +185,8 @@ Written down so nobody has to find them:
   run in the browser for now. The contract already has the sealed auction (`openAuction`, `bid`, `closeAuction`,
   `settleAuction`, `refund`) and its tests.
 - **Market prices are simulated** in the browser, not computed from an encrypted total supply.
+- **The cUSDT life shop** (outfits, house paint, rides, the ring and the wedding, money sent home) runs in the browser.
+  Paying with real confidential cUSDT transfers (ERC-7984) is on the roadmap.
 - **The night thief** uses `block.prevrandao`, which a block proposer could influence. It only chooses which bed is
   visited, never the outcome.
 - **Burner wallets** live in the browser's localStorage and hold only test ETH.

@@ -12,6 +12,7 @@
 import { Contract, NonceManager, type Signer, type TransactionReceipt, Wallet } from "ethers";
 import type { FhevmInstance } from "@zama-fhe/relayer-sdk/web";
 import { create } from "zustand";
+import { FARMS, plotLabel } from "@/game/world";
 import deployment from "./deployment.json";
 import { burner, fund, type Player, provider, RPC_URL } from "./wallet";
 
@@ -25,7 +26,8 @@ const GAS_PRICE = BigInt(50_000_000);
 const END_DAY_GAS = BigInt(3_000_000);
 
 export type TxState = "encrypting" | "sending" | "confirmed" | "decrypting" | "done" | "failed";
-export interface ChainTx { id: number; fn: string; note: string; hash?: string; state: TxState }
+/** `label` is the move in the game's words; `fn` and `note` are what happens onchain, for the curious. */
+export interface ChainTx { id: number; label: string; fn: string; note: string; hash?: string; state: TxState }
 
 interface ChainState {
   mode: "practice" | "onchain";
@@ -37,14 +39,16 @@ interface ChainState {
   txs: ChainTx[];
   /** The decrypted onchain purse (only after the player asks). */
   purse: number | null;
+  /** Set while the relayer or the RPC keeps saying "not yet": the game says so instead of looking stuck. */
+  busy: boolean;
 }
-export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null }));
+export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false }));
 export const onchain = () => useChain.getState().mode === "onchain";
 
 let txId = 0;
-function track(fn: string, note: string): (patch: Partial<ChainTx>) => void {
+function track(label: string, fn: string, note: string): (patch: Partial<ChainTx>) => void {
   const id = ++txId;
-  useChain.setState((s) => ({ txs: [{ id, fn, note, state: "encrypting" as TxState }, ...s.txs].slice(0, 12) }));
+  useChain.setState((s) => ({ txs: [{ id, label, fn, note, state: "encrypting" as TxState }, ...s.txs].slice(0, 12) }));
   return (patch) => useChain.setState((s) => ({ txs: s.txs.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
 }
 
@@ -56,7 +60,8 @@ export function loadFhevm(): Promise<FhevmInstance> {
     const load = new Function("url", "return import(url)") as (url: string) => Promise<typeof import("@zama-fhe/relayer-sdk/web")>;
     const { initSDK, createInstance, SepoliaConfig } = await load("/relayer-sdk-js.js");
     await initSDK();
-    return createInstance({ ...SepoliaConfig, network: RPC_URL });
+    // the testnet relayer now and then drops the first connection: fetching the network keys is worth a few tries
+    return retry(() => createInstance({ ...SepoliaConfig, network: RPC_URL }), 6);
   })();
   sdk.catch(() => {
     sdk = null;
@@ -65,20 +70,35 @@ export function loadFhevm(): Promise<FhevmInstance> {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** The relayer and the public RPC both lag a few blocks behind a fresh transaction: keep asking. */
+let waiting = 0;
+/**
+ * The relayer and the public RPC both lag a few blocks behind a fresh transaction, and the testnet relayer is
+ * sometimes busy (503): keep asking. After a few misses the game says the village is busy rather than look stuck.
+ */
 async function retry<T>(fn: () => Promise<T>, tries = 60, ms = 4000): Promise<T> {
-  for (let i = 0; ; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      if (i >= tries) throw e;
-      await sleep(Math.min(ms, 1500 + i * 500));
+  let flagged = false;
+  try {
+    for (let i = 0; ; i++) {
+      try {
+        return await fn();
+      } catch (e) {
+        if (i >= tries) throw e;
+        if (i === 3 && !flagged) {
+          flagged = true;
+          if (waiting++ === 0) useChain.setState({ busy: true });
+        }
+        await sleep(Math.min(ms, 1500 + i * 500));
+      }
     }
+  } finally {
+    if (flagged && --waiting === 0) useChain.setState({ busy: false });
   }
 }
 
 /** Neighbour index onchain (the order of FARMS without the player). */
 export const NEIGHBOUR_INDEX: Record<string, number> = { hilde: 0, max: 1, lena: 2, gottlieb: 3 };
+/** The neighbour's first name, short enough for the onchain panel ("Oma Hilde" -> "Hilde"). */
+const neighbourName = (i: number) => FARMS.find((f) => NEIGHBOUR_INDEX[f.id] === i)?.owner.split(" ").pop() ?? "neighbour";
 
 export class FarmChain {
   readonly game: Contract;
@@ -103,7 +123,7 @@ export class FarmChain {
     return next;
   }
 
-  async #send(fn: string, note: string, call: (o: { gasPrice: bigint }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>, t = track(fn, note)) {
+  async #send(fn: string, note: string, call: (o: { gasPrice: bigint }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>, t = track(fn, fn, note)) {
     t({ state: "sending" });
     let tx: Awaited<ReturnType<typeof call>> | undefined;
     for (let i = 0; !tx; i++) {
@@ -160,7 +180,7 @@ export class FarmChain {
 
   async #encrypt8(v: number) {
     const fhe = await loadFhevm();
-    return fhe.createEncryptedInput(GAME_ADDRESS!, this.address).add8(v).encrypt();
+    return retry(() => fhe.createEncryptedInput(GAME_ADDRESS!, this.address).add8(v).encrypt(), 10);
   }
 
   /** One EIP-712 signature per session lets the relayer decrypt this player's answers, for this contract only. */
@@ -213,7 +233,10 @@ export class FarmChain {
       await this.festival();
       phase = 3;
     }
-    if (phase === 0 || phase === 3) await this.#send("startSeason()", "a new season, earnings back to 0", (o) => this.game.startSeason(o));
+    if (phase === 0 || phase === 3) {
+      const { t } = await this.#send("startSeason()", "a new season, earnings back to 0", (o) => this.game.startSeason(o), track("New season", "startSeason()", "a new season, earnings back to 0"));
+      t({ state: "done" });
+    }
     const [season, day] = await this.#read<[bigint, bigint, bigint]>("seasonOf", [this.address]);
     const planted = (await this.#read<bigint[]>("plantedDays", [this.address])).map(Number);
     const beds = planted.map((p) => ({ crop: 0, defense: 0, planted: p }));
@@ -229,7 +252,7 @@ export class FarmChain {
 
   plant(bed: number, crop: number) {
     return this.enqueue(async () => {
-      const t = track(`plant(${bed}, encCrop)`, "externalEuint8 + input proof");
+      const t = track(`Secret seed · ${plotLabel(bed)}`, `plant(${bed}, encCrop)`, "golden-seed rule checked on ciphertext");
       const e = await this.#encrypt8(crop);
       await this.#send(`plant(${bed}, encCrop)`, "golden-seed rule checked on ciphertext", (o) => this.game.plant(bed, e.handles[0], e.inputProof, o), t);
       t({ state: "done" });
@@ -238,7 +261,7 @@ export class FarmChain {
 
   hideTrap(bed: number, defense: number) {
     return this.enqueue(async () => {
-      const t = track(`hideTrap(${bed}, encTrap)`, "nobody can tell a trap from no trap");
+      const t = track(defense ? `Hidden trap · ${plotLabel(bed)}` : `Trap lifted · ${plotLabel(bed)}`, `hideTrap(${bed}, encTrap)`, "nobody can tell a trap from no trap");
       const e = await this.#encrypt8(defense);
       await this.#send(`hideTrap(${bed}, encTrap)`, "externalEuint8 + input proof", (o) => this.game.hideTrap(bed, e.handles[0], e.inputProof, o), t);
       t({ state: "done" });
@@ -248,7 +271,7 @@ export class FarmChain {
   /** Harvest a bed; resolves to the value added to your encrypted purse (0 if it wasn't ripe or was stolen). */
   harvest(bed: number) {
     return this.enqueue(async () => {
-      const { receipt, t } = await this.#send(`harvest(${bed})`, "ripeness and value computed on ciphertext", (o) => this.game.harvest(bed, o));
+      const { receipt, t } = await this.#send(`harvest(${bed})`, "ripeness and value computed on ciphertext", (o) => this.game.harvest(bed, o), track(`Harvest · ${plotLabel(bed)}`, `harvest(${bed})`, "ripeness and value computed on ciphertext"));
       t({ state: "decrypting" });
       const h = await this.#read<string>("harvestValue", [this.address, this.#index(receipt, "Harvested", "index")], receipt.blockNumber);
       const v = Number((await this.decrypt([h]))[h]);
@@ -260,7 +283,7 @@ export class FarmChain {
   /** Raid a neighbour's sealed bed; resolves to the outcome code (0 nothing, 1-3 stole that crop, 4 caught, 5 scared, 6 decoy). */
   raid(neighbour: number, bed: number) {
     return this.enqueue(async () => {
-      const { receipt, t } = await this.#send(`raid(${neighbour}, ${bed})`, "a bed sealed by FHE.randEuint8, resolved on ciphertext", (o) => this.game.raid(neighbour, bed, o));
+      const { receipt, t } = await this.#send(`raid(${neighbour}, ${bed})`, "a bed sealed by FHE.randEuint8, resolved on ciphertext", (o) => this.game.raid(neighbour, bed, o), track(`Raid · ${neighbourName(neighbour)} ${plotLabel(bed)}`, `raid(${neighbour}, ${bed})`, "a bed sealed by FHE.randEuint8, resolved on ciphertext"));
       t({ state: "decrypting" });
       const h = await this.#read<string>("raidResult", [this.address, this.#index(receipt, "Raided", "index")], receipt.blockNumber);
       const code = Number((await this.decrypt([h]))[h]);
@@ -272,7 +295,7 @@ export class FarmChain {
   /** Go to bed; resolves to the thief's bed (255: nobody came) and the decrypted night report. */
   endDay() {
     return this.enqueue(async () => {
-      const { receipt, t } = await this.#send("endDay()", "a thief's luck against your hidden traps", (o) => this.game.endDay({ ...o, gasLimit: END_DAY_GAS }));
+      const { receipt, t } = await this.#send("endDay()", "a thief's luck against your hidden traps", (o) => this.game.endDay({ ...o, gasLimit: END_DAY_GAS }), track("Night · a thief?", "endDay()", "a thief's luck against your hidden traps"));
       const index = this.#index(receipt, "NightPassed", "index");
       const [bed, h] = await this.#read<[bigint, string]>("nightReport", [this.address, index], receipt.blockNumber);
       let report = 0;
@@ -288,7 +311,7 @@ export class FarmChain {
   /** Try to buy a parcel with the encrypted purse; resolves to whether you own it now. */
   buyParcel(parcel: number) {
     return this.enqueue(async () => {
-      const { receipt, t } = await this.#send(`buyParcel(${parcel})`, "FHE.ge(purse, price), then FHE.select", (o) => this.game.buyParcel(parcel, o));
+      const { receipt, t } = await this.#send(`buyParcel(${parcel})`, "FHE.ge(purse, price), then FHE.select", (o) => this.game.buyParcel(parcel, o), track("Land deed", `buyParcel(${parcel})`, "FHE.ge(purse, price), then FHE.select"));
       t({ state: "decrypting" });
       const h = await this.#read<string>("parcelHandle", [this.address, parcel], receipt.blockNumber);
       const owned = (await this.decrypt([h]))[h] === true;
@@ -308,7 +331,7 @@ export class FarmChain {
   /** The festival: public decryption of the season, KMS signatures checked onchain by finalize(). */
   festival() {
     return this.enqueue(async () => {
-      const t = track("finalize(cleartexts, proof)", "Zama KMS public decryption, FHE.checkSignatures");
+      const t = track("Festival reveal", "finalize(cleartexts, proof)", "Zama KMS public decryption, FHE.checkSignatures");
       t({ state: "decrypting" });
       const fhe = await loadFhevm();
       const handles = [...(await this.#read<string[]>("seasonHandles", [this.address]))];
@@ -322,7 +345,7 @@ export class FarmChain {
 
   startSeason() {
     return this.enqueue(async () => {
-      const { t } = await this.#send("startSeason()", "a new season, earnings back to 0", (o) => this.game.startSeason(o));
+      const { t } = await this.#send("startSeason()", "a new season, earnings back to 0", (o) => this.game.startSeason(o), track("New season", "startSeason()", "a new season, earnings back to 0"));
       t({ state: "done" });
     });
   }

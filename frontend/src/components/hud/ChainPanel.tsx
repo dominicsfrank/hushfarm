@@ -62,6 +62,7 @@ export function ChainPanel() {
   const txs = useChain((s) => s.txs);
   const address = useChain((s) => s.address);
   const purse = useChain((s) => s.purse);
+  const busy = useChain((s) => s.busy);
   const [open, setOpen] = useState(true);
   if (mode !== "onchain") return null;
   return (
@@ -78,12 +79,16 @@ export function ChainPanel() {
             <button className="mini-btn mini-btn--sleep" onClick={() => farmChain()?.purse()}>{purse === null ? "🔒 decrypt" : `🪙 ${purse.toLocaleString("en-US")}`}</button>
             {address && <a href={addressUrl(address)} target="_blank" rel="noreferrer">wallet ↗</a>}
           </div>
+          {busy && <div className="chain__busy">⏳ The village is busy… still working (about 20 s)</div>}
           <ul className="chain__txs">
             {txs.length === 0 && <li className="chain__empty">Your encrypted moves will show up here.</li>}
             {txs.slice(0, 5).map((t) => (
               <li key={t.id} className={`chain__tx chain__tx--${t.state}`}>
-                <span className="chain__fn">{t.fn}</span>
+                <span className="chain__label">{t.label}</span>
                 <span className="chain__state">{STATE[t.state]}</span>
+                <span className="chain__fn" title={t.note}>
+                  {t.fn} · {t.note}
+                </span>
                 {t.hash && <a href={txUrl(t.hash)} target="_blank" rel="noreferrer">{short(t.hash)} ↗</a>}
               </li>
             ))}
