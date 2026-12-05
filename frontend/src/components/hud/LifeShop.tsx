@@ -196,7 +196,7 @@ function FamilyTab() {
           <button key={a} className="mini-btn mini-btn--sleep" disabled={cusdt < a} onClick={() => useLife.getState().sendHome(a)}>{a} cUSDT</button>
         ))}
       </div>
-      {waiting > 0 && <p className="life__hint">📮 Sent. Their reply arrives with tomorrow morning's post.</p>}
+      {waiting > 0 && <p className="life__hint">📮 Sent. Their reply arrives with tomorrow morning&apos;s post.</p>}
       <ul className="family__letters">
         {letters.slice(0, 4).map((l, i) => (
           <li key={i}>

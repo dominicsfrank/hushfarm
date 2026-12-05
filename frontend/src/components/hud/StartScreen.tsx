@@ -125,6 +125,7 @@ export function StartScreen() {
         <span>Season 5 · Confidential Gaming</span>
         <span>Powered by <b>Zama FHEVM</b></span>
         <span>Models: BlockImagine, ZaddyFi &amp; Felix Strefter (CC0) · Music: Sirental · SFX: Bramble &amp; Byte (CC-BY 4.0)</span>
+        <span className="title-screen__disclaimer">This project is not audited, endorsed or operated by Zama. Use at your own risk.</span>
       </div>
     </div>
   );

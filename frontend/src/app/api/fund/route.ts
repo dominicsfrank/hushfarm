@@ -2,6 +2,10 @@
  * POST /api/fund { address }: tops up a player's burner wallet with a little Sepolia ETH, so nobody needs a
  * faucet to play onchain. The sponsor key comes from SPONSOR_KEY on the server (.env.local, never committed)
  * and never reaches the browser. Without it, top-ups are off and players use practice mode or their own wallet.
+ *
+ * Limits, so the sponsor can't be drained: one top-up per address a day, a few per IP an hour, and a global
+ * cap an hour. With UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN set (e.g. on Vercel) the counters are
+ * shared by every server instance; otherwise they live in this instance's memory.
  */
 import { getAddress, isAddress, JsonRpcProvider, parseEther, Wallet } from "ethers";
 
@@ -10,10 +14,35 @@ const DRIP = parseEther(process.env.SPONSOR_DRIP ?? "0.003"); // a few seasons o
 const ENOUGH = parseEther("0.002"); // a burner above this gets nothing
 const KEEP = parseEther(process.env.SPONSOR_KEEP ?? "0.001"); // never spend the sponsor below this
 const PER_IP_PER_HOUR = 3;
-
-const seen = new Map<string, number[]>(); // best effort: this server instance's memory
+const PER_ADDRESS_PER_DAY = 1;
+const ALL_PER_HOUR = Number(process.env.SPONSOR_MAX_PER_HOUR ?? 30);
+const HOUR = 3600;
 
 const json = (status: number, body: Record<string, string>) => Response.json(body, { status });
+
+/** Count one hit on `key` within a `window`-second window; returns the count including this hit. */
+async function hit(key: string, window: number): Promise<number> {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (url && token) {
+    const res = await fetch(`${url}/pipeline`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify([
+        ["INCR", `hushfarm:fund:${key}`],
+        ["EXPIRE", `hushfarm:fund:${key}`, String(window), "NX"],
+      ]),
+    });
+    const [incr] = (await res.json()) as { result: number }[];
+    return incr.result;
+  }
+  const now = Date.now();
+  const hits = (memory.get(key) ?? []).filter((t) => now - t < window * 1000);
+  hits.push(now);
+  memory.set(key, hits);
+  return hits.length;
+}
+const memory = new Map<string, number[]>(); // best effort: this server instance's memory
 
 export async function POST(req: Request) {
   const key = process.env.SPONSOR_KEY;
@@ -21,18 +50,19 @@ export async function POST(req: Request) {
   const { address } = (await req.json().catch(() => ({}))) as { address?: unknown };
   if (typeof address !== "string" || !isAddress(address)) return json(400, { error: "Not an address." });
 
-  const ip = (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
-  const now = Date.now();
-  const hits = (seen.get(ip) ?? []).filter((t) => now - t < 3_600_000);
-  if (hits.length >= PER_IP_PER_HOUR) return json(429, { error: "Enough top-ups for now. Try again in an hour." });
-
   try {
     const provider = new JsonRpcProvider(RPC);
     const to = getAddress(address);
+    // a funded burner needs nothing, and asking costs it no quota
     if ((await provider.getBalance(to)) >= ENOUGH) return json(200, { status: "enough" });
+
+    const ip = (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+    if ((await hit(`ip:${ip}`, HOUR)) > PER_IP_PER_HOUR) return json(429, { error: "Enough top-ups for now. Try again in an hour." });
+    if ((await hit(`addr:${to}`, 24 * HOUR)) > PER_ADDRESS_PER_DAY) return json(429, { error: "This wallet was topped up today. Try again tomorrow, or play in practice mode." });
+    if ((await hit("all", HOUR)) > ALL_PER_HOUR) return json(429, { error: "The village well is busy: lots of new farmers this hour. Try again soon, or play in practice mode." });
+
     const wallet = new Wallet(key, provider);
     if ((await provider.getBalance(wallet.address)) < DRIP + KEEP) return json(503, { error: "The sponsor is out of test ETH. Play in practice mode for now." });
-    seen.set(ip, [...hits, now]);
     const tx = await wallet.sendTransaction({ to, value: DRIP, gasPrice: BigInt(50_000_000) });
     return json(200, { status: "sent", hash: tx.hash });
   } catch {

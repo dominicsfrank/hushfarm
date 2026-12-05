@@ -17,17 +17,33 @@ import deployment from "./deployment.json";
 import { burner, fund, type Player, provider, RPC_URL } from "./wallet";
 
 export const GAME_ADDRESS = (deployment as { address: string | null }).address;
+/** The players' purses: Hushfarm Gold (cGOLD), an ERC-7984 confidential token the game mints and burns. */
+export const GOLD_ADDRESS = (deployment as { gold?: { address: string } }).gold?.address ?? null;
 /** Onchain play is offered only once the contract is deployed (see contracts/scripts/export-frontend.cjs). */
 export const ONCHAIN_READY = !!GAME_ADDRESS;
 /** Sepolia's base fee sits near zero; a small fixed price keeps a whole season well under 0.002 ETH. */
 const GAS_PRICE = BigInt(50_000_000);
 // endDay's thief is drawn from block.prevrandao, unknown when gas is estimated: the estimate can take the cheap
-// "nobody came" path and then run out of gas. A thief night plus the festival reveal stays well under this.
-const END_DAY_GAS = BigInt(3_000_000);
+// "nobody came" path and then run out of gas. The 7th night also opens the festival and its replay (about 2M gas
+// on the mock with every bed planted and a raid each night, roughly twice that on Sepolia): this leaves room.
+const END_DAY_GAS = BigInt(8_000_000);
 
 export type TxState = "encrypting" | "sending" | "confirmed" | "decrypting" | "done" | "failed";
 /** `label` is the move in the game's words; `fn` and `note` are what happens onchain, for the curious. */
 export interface ChainTx { id: number; label: string; fn: string; note: string; hash?: string; state: TxState }
+/** A finished season as anyone can check it: KMS-signed results, the revealed board and the finalize transaction. */
+export interface VerifiedSeason {
+  season: number;
+  earnings: number;
+  golden: boolean;
+  /** every bed that held something this season: crop and trap codes, publicly decrypted after the festival */
+  beds: { bed: number; crop: number; defense: number }[];
+  /** the season replayed: each raid's outcome with the trap that was really sealed on that bed */
+  raids: { farm: number; bed: number; outcome: number; trap: number }[];
+  /** each night: the bed a thief tried (255: nobody) and the report */
+  nights: { bed: number; report: number }[];
+  finalizeTx: string;
+}
 
 interface ChainState {
   mode: "practice" | "onchain";
@@ -41,8 +57,10 @@ interface ChainState {
   purse: number | null;
   /** Set while the relayer or the RPC keeps saying "not yet": the game says so instead of looking stuck. */
   busy: boolean;
+  /** The last festival, verified onchain (shown in the Verify panel until dismissed). */
+  verified: VerifiedSeason | null;
 }
-export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false }));
+export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false, verified: null }));
 export const onchain = () => useChain.getState().mode === "onchain";
 
 let txId = 0;
@@ -98,7 +116,23 @@ async function retry<T>(fn: () => Promise<T>, tries = 60, ms = 4000): Promise<T>
 /** Neighbour index onchain (the order of FARMS without the player). */
 export const NEIGHBOUR_INDEX: Record<string, number> = { hilde: 0, max: 1, lena: 2, gottlieb: 3 };
 /** The neighbour's first name, short enough for the onchain panel ("Oma Hilde" -> "Hilde"). */
-const neighbourName = (i: number) => FARMS.find((f) => NEIGHBOUR_INDEX[f.id] === i)?.owner.split(" ").pop() ?? "neighbour";
+export const neighbourName = (i: number) => FARMS.find((f) => NEIGHBOUR_INDEX[f.id] === i)?.owner.split(" ").pop() ?? "neighbour";
+
+/** HushfarmGame's custom errors, in the game's words. */
+const PLAIN: Record<string, string> = {
+  WrongPhase: "That isn't possible at this point of the season",
+  BadBed: "There is no such bed on the field",
+  BedTaken: "Something is already growing in that bed",
+  BedEmpty: "There is nothing to harvest in that bed",
+  AlreadyRaided: "You already sneaked out once tonight",
+  BadNeighbour: "There is no such farm",
+  BadParcel: "That parcel isn't for sale",
+  AuctionBusy: "Another land auction is still running",
+  AuctionNotOpen: "That auction isn't taking bids",
+  AuctionStillOpen: "The auction hasn't closed yet",
+  AlreadyBid: "You already placed your sealed bid",
+  NothingToRefund: "There is nothing to refund",
+};
 
 export class FarmChain {
   readonly game: Contract;
@@ -154,7 +188,7 @@ export class FarmChain {
     const data = err.data ?? err.info?.error?.data;
     try {
       const parsed = data ? this.game.interface.parseError(data) : null;
-      if (parsed) return new Error(`${parsed.name}(${parsed.args.join(", ")})`);
+      if (parsed) return new Error(`${PLAIN[parsed.name] ?? "The farm refused that move"} (${parsed.name})`);
     } catch {
       /* not one of ours */
     }
@@ -190,7 +224,7 @@ export class FarmChain {
       const { publicKey, privateKey } = fhe.generateKeypair();
       const start = Math.floor(Date.now() / 1000),
         days = 1;
-      const eip = fhe.createEIP712(publicKey, [GAME_ADDRESS!], start, days);
+      const eip = fhe.createEIP712(publicKey, this.#contracts, start, days);
       const signature = await this.signer.signTypedData(eip.domain as never, { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification } as never, eip.message as never);
       return { publicKey, privateKey, signature: signature.replace(/^0x/, ""), start, days };
     })();
@@ -200,19 +234,24 @@ export class FarmChain {
     return this.#auth;
   }
 
-  /** Decrypt handles for this player alone (user decryption through the relayer). */
-  async decrypt(handles: string[]): Promise<Record<string, bigint | boolean | string>> {
+  /** The contracts this player's permit covers: the game, and the cGOLD token that holds the purse. */
+  get #contracts() {
+    return [GAME_ADDRESS!, ...(GOLD_ADDRESS ? [GOLD_ADDRESS] : [])];
+  }
+
+  /** Decrypt handles for this player alone (user decryption through the relayer), each held by `contract`. */
+  async decrypt(handles: string[], contract = GAME_ADDRESS!): Promise<Record<string, bigint | boolean | string>> {
     const fhe = await loadFhevm();
     const a = await this.#permit();
     // the ACL grant reaches the gateway a few blocks after the transaction; until then the relayer says no
     return retry(
       () =>
         fhe.userDecrypt(
-          handles.map((handle) => ({ handle, contractAddress: GAME_ADDRESS! })),
+          handles.map((handle) => ({ handle, contractAddress: contract })),
           a.privateKey,
           a.publicKey,
           a.signature,
-          [GAME_ADDRESS!],
+          this.#contracts,
           this.address,
           a.start,
           a.days,
@@ -320,10 +359,10 @@ export class FarmChain {
     });
   }
 
-  /** Decrypt the onchain purse for the player. */
+  /** Decrypt the onchain purse (the player's cGOLD balance) for the player. */
   async purse() {
     const h = await this.#read<string>("goldHandle", [this.address]);
-    const v = Number((await this.decrypt([h]))[h]);
+    const v = Number((await this.decrypt([h], GOLD_ADDRESS ?? GAME_ADDRESS!))[h]);
     useChain.setState({ purse: v });
     return v;
   }
@@ -337,10 +376,42 @@ export class FarmChain {
       const handles = [...(await this.#read<string[]>("seasonHandles", [this.address]))];
       const res = await retry(() => fhe.publicDecrypt(handles));
       const { receipt } = await this.#send("finalize(cleartexts, proof)", "FHE.checkSignatures", (o) => this.game.finalize(this.address, res.abiEncodedClearValues, res.decryptionProof, o), t);
-      const [, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [this.address], receipt.blockNumber);
+      const [season, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [this.address], receipt.blockNumber);
       t({ state: "done" });
+      // the board was secret all season; now anyone can decrypt it, and so do we, to show what was hidden
+      const reveal = await this.#reveal(receipt.blockNumber).catch(() => ({ beds: [], raids: [], nights: [] }));
+      useChain.setState({ verified: { season: Number(season), earnings: Number(earnings), golden, ...reveal, finalizeTx: receipt.hash } });
       return { earnings: Number(earnings), golden };
     });
+  }
+
+  /**
+   * After the festival the season is public: every bed and trap, each raid with what was really sealed on the
+   * neighbour's bed, each night's report. Read it all like any observer would, with public decryption.
+   */
+  async #reveal(block: number) {
+    const fhe = await loadFhevm();
+    const zero = /^0x0+$/;
+    const slots: { bed: number; crop?: string; defense?: string }[] = [];
+    for (let bed = 0; bed < 16; bed++) {
+      const [crop, defense] = await Promise.all([this.#read<string>("cropHandle", [this.address, bed], block), this.#read<string>("defenseHandle", [this.address, bed], block)]);
+      if (!zero.test(crop) || !zero.test(defense)) slots.push({ bed, crop: zero.test(crop) ? undefined : crop, defense: zero.test(defense) ? undefined : defense });
+    }
+    type RaidRow = { farm: bigint; bed: bigint; outcome: string; sealedTrap: string };
+    type NightRow = { thiefBed: bigint; report: string };
+    const [raidRows, nightRows] = await Promise.all([this.#read<RaidRow[]>("raidReplay", [this.address], block), this.#read<NightRow[]>("nightReplay", [this.address], block)]);
+    const handles = [
+      ...slots.flatMap((x) => [x.crop, x.defense].filter((h): h is string => !!h)),
+      ...raidRows.flatMap((r) => [r.outcome, r.sealedTrap]),
+      ...nightRows.filter((n) => Number(n.thiefBed) !== 255).map((n) => n.report),
+    ];
+    const { clearValues } = handles.length ? await retry(() => fhe.publicDecrypt(handles), 20) : { clearValues: {} };
+    const value = (h?: string) => (h ? Number((clearValues as Record<string, bigint>)[h] ?? 0) : 0);
+    return {
+      beds: slots.map((x) => ({ bed: x.bed, crop: value(x.crop), defense: value(x.defense) })).filter((x) => x.crop || x.defense),
+      raids: raidRows.map((r) => ({ farm: Number(r.farm), bed: Number(r.bed), outcome: value(r.outcome), trap: value(r.sealedTrap) })),
+      nights: nightRows.map((n) => ({ bed: Number(n.thiefBed), report: Number(n.thiefBed) === 255 ? 0 : value(n.report) })),
+    };
   }
 
   startSeason() {

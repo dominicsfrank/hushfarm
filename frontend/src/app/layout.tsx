@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Lilita_One, Nunito } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const display = Lilita_One({ weight: "400", subsets: ["latin"], variable: "--font-display" });
-const body = Nunito({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-body" });
+// self-hosted (SIL Open Font License, see fonts/OFL.txt) so a build never depends on reaching Google Fonts
+const display = localFont({ src: "./fonts/LilitaOne-Regular.woff2", weight: "400", variable: "--font-display", display: "swap" });
+const body = localFont({ src: "./fonts/Nunito-latin.woff2", weight: "600 800", variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Hushfarm",

@@ -6,8 +6,10 @@
  */
 import { useState } from "react";
 import { useGame } from "@/game/store";
-import { farmChain, goOnchain, ONCHAIN_READY, useChain, type TxState } from "@/web3/chain";
+import { plotLabel } from "@/game/world";
+import { farmChain, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, useChain, type TxState, type VerifiedSeason } from "@/web3/chain";
 import { addressUrl, txUrl } from "@/web3/wallet";
+import { ICONS, PixelIcon } from "./PixelIcon";
 
 const STATE: Record<TxState, string> = {
   encrypting: "🔐 encrypting",
@@ -75,7 +77,9 @@ export function ChainPanel() {
       {open && (
         <>
           <div className="chain__purse">
-            <span>Encrypted purse</span>
+            <span title="Your purse is Hushfarm Gold (cGOLD), an ERC-7984 confidential token: only you can decrypt the balance">
+              cGOLD purse <small>ERC-7984</small>
+            </span>
             <button className="mini-btn mini-btn--sleep" onClick={() => farmChain()?.purse()}>{purse === null ? "🔒 decrypt" : `🪙 ${purse.toLocaleString("en-US")}`}</button>
             {address && <a href={addressUrl(address)} target="_blank" rel="noreferrer">wallet ↗</a>}
           </div>
@@ -93,8 +97,105 @@ export function ChainPanel() {
               </li>
             ))}
           </ul>
+          <small className="chain__disclaimer">This project is not audited, endorsed or operated by Zama. Use at your own risk.</small>
         </>
       )}
+    </div>
+  );
+}
+
+const CROP_ICON = [null, ICONS.carrot, ICONS.pumpkin, ICONS.golden] as const;
+const TRAP_ICON = [null, ICONS.scarecrow, ICONS.dog, ICONS.decoy] as const;
+const TRAP_NAME = ["no trap", "scarecrow", "guard dog", "decoy"];
+const CROP_NAME = ["empty", "carrot", "pumpkin", "Golden Crop"];
+const RAID_RESULT: Record<number, string> = { 0: "empty bed", 1: "stole a carrot", 2: "stole a pumpkin", 3: "stole the Golden Crop", 4: "caught by the dog", 5: "scared off", 6: "dug up a decoy" };
+const NIGHT_RESULT = (r: number) => (r === 1 ? "thief scared off" : r === 2 ? "thief fooled" : r >= 10 ? `${CROP_NAME[r - 10] ?? "crop"} taken` : "nothing taken");
+const trapAt = (v: VerifiedSeason, bed: number) => v.beds.find((b) => b.bed === bed)?.defense ?? 0;
+/** The same rules as HushfarmGame.raid(): a dog catches you, a scarecrow scares you, a decoy fools you. */
+const raidMatches = (r: VerifiedSeason["raids"][number]) => (r.trap === 2 ? r.outcome === 4 : r.trap === 1 ? r.outcome === 5 : r.trap === 3 ? r.outcome === 6 : r.outcome <= 3);
+/** The same rules as HushfarmGame.endDay(): your scarecrow or dog scares the thief off, a decoy fools them. */
+const nightMatches = (v: VerifiedSeason, n: VerifiedSeason["nights"][number]) => {
+  const t = trapAt(v, n.bed);
+  return t === 1 || t === 2 ? n.report === 1 : t === 3 ? n.report === 2 : n.report === 0 || n.report >= 10;
+};
+
+/**
+ * After the festival: the season as anyone can check it. The results were decrypted by the Zama KMS and their
+ * signatures checked onchain by finalize(); the board, secret all season, is now publicly decryptable.
+ */
+export function VerifyPanel() {
+  const v = useChain((s) => s.verified);
+  const cutscene = useGame((s) => s.cutscene);
+  if (!v || cutscene) return null;
+  const byBed = new Map(v.beds.map((b) => [b.bed, b]));
+  return (
+    <div className="gazette-backdrop">
+      <div className="gazette verify">
+        <div className="gazette__mast">The Hushfarm Gazette</div>
+        <div className="gazette__date">Festival edition · Season {v.season} · verified onchain</div>
+        <div className="verify__result">
+          <span>
+            Earned <b className="hl-gold">{v.earnings.toLocaleString("en-US")} gold</b>
+          </span>
+          <span>Golden Crop {v.golden ? "✓ grown" : "✗ not grown"}</span>
+        </div>
+        <p className="verify__lead">Your field was secret all season. Now anyone can decrypt it:</p>
+        <div className="verify__grid">
+          {Array.from({ length: 16 }, (_, i) => {
+            const b = byBed.get(i);
+            const crop = b ? CROP_ICON[b.crop] : null;
+            const trap = b ? TRAP_ICON[b.defense] : null;
+            return (
+              <div key={i} className="verify__bed" title={b ? `${CROP_NAME[b.crop] ?? "?"} · ${TRAP_NAME[b.defense] ?? "?"}` : "never used"}>
+                <span className="verify__label">{"ABCD"[i % 4]}{Math.floor(i / 4) + 1}</span>
+                {crop && <PixelIcon sprite={crop} size={22} />}
+                {trap && <PixelIcon sprite={trap} size={16} className="verify__trap" />}
+              </div>
+            );
+          })}
+        </div>
+        {(v.raids.length > 0 || v.nights.some((n) => n.bed !== 255)) && (
+          <table className="verify__replay">
+            <tbody>
+              {v.raids.map((r, i) => (
+                <tr key={`r${i}`}>
+                  <td>Raid · {neighbourName(r.farm)} {plotLabel(r.bed)}</td>
+                  <td>{TRAP_NAME[r.trap]} was hidden there</td>
+                  <td>{RAID_RESULT[r.outcome] ?? "?"}</td>
+                  <td className="verify__ok">{raidMatches(r) ? "✓" : "✗"}</td>
+                </tr>
+              ))}
+              {v.nights.map((n, i) =>
+                n.bed === 255 ? null : (
+                  <tr key={`n${i}`}>
+                    <td>Night {i + 1} · thief at {plotLabel(n.bed)}</td>
+                    <td>your {TRAP_NAME[trapAt(v, n.bed)]}</td>
+                    <td>{NIGHT_RESULT(n.report)}</td>
+                    <td className="verify__ok">{nightMatches(v, n) ? "✓" : "✗"}</td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        )}
+        <ul className="verify__proof">
+          <li>The results were decrypted by the Zama KMS; <code>finalize()</code> checked its signatures with <code>FHE.checkSignatures</code> before the season counted.</li>
+          <li>
+            Proof:{" "}
+            <a href={txUrl(v.finalizeTx)} target="_blank" rel="noreferrer">
+              finalize transaction ↗
+            </a>{" "}
+            ·{" "}
+            <a href={addressUrl(GAME_ADDRESS!)} target="_blank" rel="noreferrer">
+              HushfarmGame ↗
+            </a>
+          </li>
+          <li>Anyone can repeat it: public-decrypt <code>seasonHandles(you)</code> and call <code>finalize</code>, which accepts only KMS-signed values, once.</li>
+        </ul>
+        <button className="big-btn" onClick={() => useChain.setState({ verified: null })}>
+          Back to the farm
+        </button>
+      </div>
     </div>
   );
 }
