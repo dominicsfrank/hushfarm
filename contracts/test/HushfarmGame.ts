@@ -343,6 +343,97 @@ describe("HushfarmGame", function () {
     });
   });
 
+  describe("versus: raiding a real player", function () {
+    beforeEach(async function () {
+      await game.connect(alice).startSeason();
+      await game.connect(bob).startSeason();
+    });
+
+    it("lists every farmer once as a rival", async function () {
+      expect(await game.playerCount()).to.eq(2);
+      expect([await game.players(0), await game.players(1)]).to.deep.eq([alice.address, bob.address]);
+      await nights(alice, 7);
+      const res = await fhevm.publicDecrypt([...(await game.seasonHandles(alice.address))]);
+      await game.finalize(alice.address, res.abiEncodedClearValues, res.decryptionProof);
+      await game.connect(alice).startSeason();
+      expect(await game.playerCount()).to.eq(2);
+    });
+
+    it("steals an unguarded crop: the raider learns the outcome, the owner learns what happened, nobody else", async function () {
+      await plant(alice, 3, PUMPKIN);
+      await measure("raidPlayer", game.connect(bob).raidPlayer(alice.address, 3));
+      const [r] = await game.raidReplay(bob.address);
+      expect(r.rival).to.eq(alice.address);
+      expect(await mine8(r.outcome, bob)).to.eq(PUMPKIN);
+      expect(await gold(bob)).to.eq(300 + VALUE[PUMPKIN]);
+      expect(await mine64(await game.earningsHandle(bob.address), bob)).to.eq(VALUE[PUMPKIN]);
+
+      const [v] = await game.visitReplay(alice.address);
+      expect(v.raider).to.eq(bob.address);
+      expect(Number(v.bed)).to.eq(3);
+      expect(await mine8(v.outcome, alice)).to.eq(PUMPKIN);
+      expect(await mine8(await game.cropHandle(alice.address, 3), alice)).to.eq(0); // gone from her field
+      await expect(fhevm.userDecryptEuint(FhevmType.euint8, v.crop, addr, bob)).to.be.rejected; // her crop stays hers
+      await expect(fhevm.userDecryptEuint(FhevmType.euint8, v.outcome, addr, deployer)).to.be.rejected;
+    });
+
+    it("pays the guard dog's fine to the dog's owner", async function () {
+      await plant(alice, 0, CARROT);
+      await trap(alice, 0, DOG);
+      await game.connect(bob).raidPlayer(alice.address, 0);
+      expect(await mine8((await game.raidReplay(bob.address))[0].outcome, bob)).to.eq(4);
+      expect(await gold(bob)).to.eq(300 - 60);
+      expect(await gold(alice)).to.eq(300 + 60);
+      expect(await mine64(await game.earningsHandle(alice.address), alice)).to.eq(60);
+      expect(await mine8(await game.cropHandle(alice.address, 0), alice)).to.eq(CARROT); // the carrot is safe
+    });
+
+    it("is scared off by a scarecrow and fooled by a decoy, with no gold moving", async function () {
+      await plant(alice, 1, PUMPKIN);
+      await trap(alice, 1, SCARECROW);
+      await plant(alice, 2, CARROT);
+      await trap(alice, 2, DECOY);
+      await game.connect(bob).raidPlayer(alice.address, 1);
+      await game.connect(bob).endDay();
+      await game.connect(bob).raidPlayer(alice.address, 2);
+      const raids = await game.raidReplay(bob.address);
+      expect(await mine8(raids[0].outcome, bob)).to.eq(5);
+      expect(await mine8(raids[1].outcome, bob)).to.eq(6);
+      expect(await gold(bob)).to.eq(300);
+      expect(await gold(alice)).to.eq(300);
+    });
+
+    it("guards versus raids: no raiding yourself, a farm out of season, an empty bed, or twice a night", async function () {
+      await plant(alice, 4, CARROT);
+      await expect(game.connect(alice).raidPlayer(alice.address, 4)).to.be.revertedWithCustomError(game, "BadRival");
+      await expect(game.connect(bob).raidPlayer(deployer.address, 0)).to.be.revertedWithCustomError(game, "BadRival");
+      await expect(game.connect(bob).raidPlayer(alice.address, 5)).to.be.revertedWithCustomError(game, "BedEmpty");
+      await expect(game.connect(bob).raidPlayer(alice.address, 16)).to.be.revertedWithCustomError(game, "BadBed");
+      await game.connect(bob).raid(0, 0);
+      await expect(game.connect(bob).raidPlayer(alice.address, 4)).to.be.revertedWithCustomError(game, "AlreadyRaided");
+    });
+
+    it("keeps the rival's bed secret at the raider's festival and replays the visit at the owner's", async function () {
+      await plant(alice, 6, PUMPKIN);
+      await trap(alice, 6, DECOY);
+      await game.connect(bob).raidPlayer(alice.address, 6);
+      await nights(bob, 7); // bob's festival
+      const [r] = await game.raidReplay(bob.address);
+      expect(Number(await fhevm.publicDecryptEuint(FhevmType.euint8, r.outcome))).to.eq(6); // his outcome is public
+      const [v] = await game.visitReplay(alice.address);
+      await expect(fhevm.publicDecrypt([v.defense])).to.be.rejected; // her trap is still her secret
+
+      await trap(alice, 6, DOG); // she may change it later; the replay keeps what was there that night
+      await nights(alice, 7); // her festival
+      const clear = (await fhevm.publicDecrypt([v.outcome, v.crop, v.defense])).clearValues as Record<string, bigint>;
+      expect([Number(clear[v.outcome]), Number(clear[v.crop]), Number(clear[v.defense])]).to.deep.eq([
+        6,
+        PUMPKIN,
+        DECOY,
+      ]);
+    });
+  });
+
   describe("night thieves", function () {
     beforeEach(async function () {
       await game.connect(alice).startSeason();
@@ -414,8 +505,9 @@ describe("HushfarmGame", function () {
 
     it("refuses to finalize a season that is still growing", async function () {
       await game.connect(alice).startSeason();
-      // nothing is publicly decryptable yet, and the phase guard refuses before any signature is checked
-      await expect(fhevm.publicDecrypt([...(await game.seasonHandles(alice.address))].slice(0, 1))).to.be.rejected;
+      // nothing secret is publicly decryptable yet, and the phase guard refuses before any signature is checked
+      await plant(alice, 0, PUMPKIN);
+      await expect(fhevm.publicDecrypt([await game.cropHandle(alice.address, 0)])).to.be.rejected;
       await expect(game.finalize(alice.address, "0x", "0x")).to.be.revertedWithCustomError(game, "WrongPhase");
       await nights(alice, 7);
       await expect(game.connect(alice).endDay()).to.be.revertedWithCustomError(game, "WrongPhase");

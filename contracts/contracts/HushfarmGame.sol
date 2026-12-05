@@ -67,14 +67,26 @@ contract HushfarmGame is ZamaEthereumConfig {
         /// which neighbour's farm and bed each raid dug up (public anyway: they are the raid's calldata)
         uint8[] raidFarms;
         uint8[] raidBeds;
+        /// the rival player raided, or address(0) when the raid was on a sealed neighbour's farm
+        address[] raidRivals;
         euint64[] harvests;
         uint8[] nightBeds;
         euint8[] nights;
         /// where this season starts in `raids` and `nights`: the festival replays them in public
         uint32 raidsFrom;
         uint32 nightsFrom;
+        uint32 visitsFrom;
         uint64 finalEarnings;
         bool finalGolden;
+    }
+
+    /// @notice A rival player's raid on one of your beds, with your crop and trap as they were at that moment.
+    struct Visit {
+        address raider;
+        uint8 bed;
+        euint8 outcome;
+        euint8 crop;
+        euint8 defense;
     }
 
     struct SealedPlot {
@@ -102,6 +114,10 @@ contract HushfarmGame is ZamaEthereumConfig {
     mapping(address who => mapping(uint32 season => mapping(uint8 farm => mapping(uint8 bed => SealedPlot plot))))
         private _sealed;
     mapping(uint256 id => Auction auction) private _auctions;
+    /// rival players' raids on each player's farm (the replay of your festival shows them)
+    mapping(address player => Visit[] visits) private _visits;
+    /// every farmer who ever started a season: rivals to raid in versus play
+    address[] public players;
     uint256 public auctionCount;
 
     // --------------------------------------------------------------- events
@@ -112,6 +128,7 @@ contract HushfarmGame is ZamaEthereumConfig {
     event Harvested(address indexed player, uint8 bed, uint256 index);
     event Raided(address indexed player, uint8 neighbour, uint8 bed, uint256 index);
     event NightPassed(address indexed player, uint8 day, uint8 thiefBed, uint256 index);
+    event RaidedPlayer(address indexed raider, address indexed rival, uint8 bed, uint256 index, uint256 visit);
     event FestivalOpened(address indexed player, uint32 season);
     event SeasonFinalized(address indexed player, uint32 season, uint64 earnings, bool golden);
     event ParcelAttempt(address indexed player, uint8 parcel);
@@ -126,6 +143,7 @@ contract HushfarmGame is ZamaEthereumConfig {
     error BedEmpty(uint8 bed);
     error AlreadyRaided(uint8 day);
     error BadNeighbour(uint8 neighbour);
+    error BadRival(address rival);
     error BadParcel(uint8 parcel);
     error AuctionBusy(uint256 id);
     error AuctionNotOpen(uint256 id);
@@ -156,6 +174,7 @@ contract HushfarmGame is ZamaEthereumConfig {
         Farm storage f = _farms[msg.sender];
         if (f.phase == Phase.Growing || f.phase == Phase.Festival) revert WrongPhase(Phase.Finalized, f.phase);
         if (f.phase == Phase.None) {
+            players.push(msg.sender);
             _pay(msg.sender, FHE.asEuint64(START_GOLD));
             for (uint8 i = 0; i < PARCELS; i++) {
                 f.parcels[i] = FHE.asEbool(false);
@@ -167,6 +186,7 @@ contract HushfarmGame is ZamaEthereumConfig {
         f.day = 1;
         f.raidsFrom = uint32(f.raids.length);
         f.nightsFrom = uint32(f.nights.length);
+        f.visitsFrom = uint32(_visits[msg.sender].length);
         f.lastRaidDay = 0;
         f.phase = Phase.Growing;
         for (uint8 i = 0; i < BEDS; i++) f.planted[i] = 0;
@@ -277,6 +297,7 @@ contract HushfarmGame is ZamaEthereumConfig {
         f.raids.push(code);
         f.raidFarms.push(neighbour);
         f.raidBeds.push(bed);
+        f.raidRivals.push(address(0));
         FHE.allowThis(p.crop);
         FHE.allowThis(p.defense);
         FHE.allowThis(code);
@@ -284,6 +305,69 @@ contract HushfarmGame is ZamaEthereumConfig {
         FHE.allowThis(f.earnings);
         FHE.allow(f.earnings, msg.sender);
         emit Raided(msg.sender, neighbour, bed, f.raids.length - 1);
+    }
+
+    /// @notice Versus: sneak onto a real player's farm and dig up one of their planted beds (once a night, shared
+    ///         with neighbour raids). Their crop and trap are their own ciphertexts, so neither of you learns the
+    ///         other's secrets: you decrypt only your outcome, they decrypt only what happened to their bed. A guard
+    ///         dog's 60 gold fine goes to the dog's owner; a crop with no trap is yours, and gone from their field.
+    function raidPlayer(address rival, uint8 bed) external {
+        Farm storage f = _growing(msg.sender);
+        Farm storage r = _farms[rival];
+        if (rival == msg.sender || r.phase != Phase.Growing) revert BadRival(rival);
+        if (bed >= BEDS) revert BadBed(bed);
+        if (r.planted[bed] == 0) revert BedEmpty(bed);
+        if (f.lastRaidDay == f.day) revert AlreadyRaided(f.day);
+        f.lastRaidDay = f.day;
+
+        euint8 crop = r.crop[bed];
+        euint8 defense = FHE.isInitialized(r.defense[bed]) ? r.defense[bed] : FHE.asEuint8(0);
+        euint8 code = _settleRivalRaid(f, r, rival, bed, crop, defense);
+
+        f.raids.push(code);
+        f.raidFarms.push(type(uint8).max);
+        f.raidBeds.push(bed);
+        f.raidRivals.push(rival);
+        _visits[rival].push(Visit(msg.sender, bed, code, crop, defense));
+        FHE.allowThis(code);
+        FHE.allow(code, msg.sender);
+        FHE.allow(code, rival);
+        FHE.allowThis(defense);
+        emit RaidedPlayer(msg.sender, rival, bed, f.raids.length - 1, _visits[rival].length - 1);
+    }
+
+    /// @dev Resolve a raid on a rival's bed on ciphertext and move the loot and the fine; returns the outcome code.
+    function _settleRivalRaid(
+        Farm storage f,
+        Farm storage r,
+        address rival,
+        uint8 bed,
+        euint8 crop,
+        euint8 defense
+    ) private returns (euint8 code) {
+        ebool dog = FHE.eq(defense, GUARD_DOG);
+        ebool stolen = FHE.and(FHE.ne(crop, 0), FHE.eq(defense, 0));
+        code = FHE.select(stolen, crop, FHE.asEuint8(0));
+        code = FHE.select(FHE.eq(defense, DECOY), FHE.asEuint8(RAID_DECOY), code);
+        code = FHE.select(FHE.eq(defense, SCARECROW), FHE.asEuint8(RAID_SCARED), code);
+        code = FHE.select(dog, FHE.asEuint8(RAID_CAUGHT), code);
+
+        // the loot moves from their field to your purse; the dog's fine moves from your purse to theirs
+        euint64 loot = FHE.select(stolen, _value(crop), FHE.asEuint64(0));
+        _pay(msg.sender, loot);
+        f.earnings = FHE.add(f.earnings, loot);
+        FHE.allowThis(f.earnings);
+        FHE.allow(f.earnings, msg.sender);
+
+        euint64 fine = _charge(msg.sender, FHE.select(dog, FHE.asEuint64(CAUGHT_FINE), FHE.asEuint64(0)));
+        _pay(rival, fine);
+        r.earnings = FHE.add(r.earnings, fine);
+        FHE.allowThis(r.earnings);
+        FHE.allow(r.earnings, rival);
+
+        r.crop[bed] = FHE.select(stolen, FHE.asEuint8(0), crop);
+        FHE.allowThis(r.crop[bed]);
+        FHE.allow(r.crop[bed], rival);
     }
 
     /// @notice Go to bed. A thief may visit one of your beds (the bed is public, like the boot prints in the mud);
@@ -331,9 +415,17 @@ contract HushfarmGame is ZamaEthereumConfig {
         }
         for (uint256 i = f.raidsFrom; i < f.raids.length; i++) {
             FHE.makePubliclyDecryptable(f.raids[i]);
+            // a rival's bed stays their secret until their own festival
+            if (f.raidRivals[i] != address(0)) continue;
             SealedPlot storage p = _sealed[player][f.season][f.raidFarms[i]][f.raidBeds[i]];
             FHE.makePubliclyDecryptable(p.crop);
             FHE.makePubliclyDecryptable(p.defense);
+        }
+        Visit[] storage visits = _visits[player];
+        for (uint256 i = f.visitsFrom; i < visits.length; i++) {
+            FHE.makePubliclyDecryptable(visits[i].outcome);
+            FHE.makePubliclyDecryptable(visits[i].crop);
+            FHE.makePubliclyDecryptable(visits[i].defense);
         }
         for (uint256 i = f.nightsFrom; i < f.nights.length; i++) FHE.makePubliclyDecryptable(f.nights[i]);
         emit FestivalOpened(player, f.season);
@@ -506,6 +598,8 @@ contract HushfarmGame is ZamaEthereumConfig {
     /// @notice One raid of this season: the bed dug up, the outcome, and what was really sealed there (after any
     ///         theft). Public once the festival opens; before that only the raider reads the outcome, nobody the bed.
     struct RaidReplay {
+        /// the rival player raided (address(0): a sealed neighbour's farm, `farm` 0-3)
+        address rival;
         uint8 farm;
         uint8 bed;
         euint8 outcome;
@@ -526,8 +620,22 @@ contract HushfarmGame is ZamaEthereumConfig {
         for (uint256 i = 0; i < raids.length; i++) {
             uint256 k = f.raidsFrom + i;
             SealedPlot storage p = _sealed[player][f.season][f.raidFarms[k]][f.raidBeds[k]];
-            raids[i] = RaidReplay(f.raidFarms[k], f.raidBeds[k], f.raids[k], p.crop, p.defense);
+            raids[i] = RaidReplay(f.raidRivals[k], f.raidFarms[k], f.raidBeds[k], f.raids[k], p.crop, p.defense);
         }
+    }
+
+    /// @notice Rival players' raids on your farm this season: who, which bed, the outcome, and your crop and trap at
+    ///         that moment. You can decrypt them as they happen; everyone can after your festival.
+    function visitReplay(address player) external view returns (Visit[] memory visits) {
+        Visit[] storage all = _visits[player];
+        uint256 from = _farms[player].visitsFrom;
+        visits = new Visit[](all.length - from);
+        for (uint256 i = 0; i < visits.length; i++) visits[i] = all[from + i];
+    }
+
+    /// @notice How many farmers ever started a season (read them with `players(i)`).
+    function playerCount() external view returns (uint256) {
+        return players.length;
     }
 
     /// @notice This season's nights, for the festival replay.
