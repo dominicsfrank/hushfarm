@@ -41,6 +41,8 @@ let musicGain: GainNode | null = g.__hushfarmAudio?.musicGain ?? null;
 let playing: { track: Track; src: AudioBufferSourceNode; gain: GainNode } | null = null;
 let current: Track | null = null;
 let wanted: Track | null = null;
+/** The track whose clip is being fetched and decoded right now. */
+let loading: Track | null = null;
 let muted = readMuted();
 const listeners = new Set<(m: boolean) => void>();
 
@@ -133,10 +135,14 @@ function loadTrack(track: Track) {
   return p;
 }
 
-/** Cross-fade to `track` (null = silence). */
+/** Cross-fade to `track` (null = silence). Called again and again; it starts a track that isn't sounding yet. */
 export function playMusic(track: Track | null) {
   wanted = track;
-  if (!ctx || !musicGain || track === current) return;
+  if (!ctx || !musicGain) return;
+  // the browser can put the context to sleep (a tab in the background, an early gesture): wake it on every call
+  if (ctx.state !== "running") void ctx.resume();
+  // already playing or on its way: nothing to do. A failed load or a lost source falls through and tries again.
+  if (track === current && (track === null || playing?.track === track || loading === track)) return;
   current = track;
   const now = ctx.currentTime;
   if (playing) {
@@ -148,7 +154,9 @@ export function playMusic(track: Track | null) {
     playing = null;
   }
   if (!track) return;
+  loading = track;
   void loadTrack(track).then((buffer) => {
+    if (loading === track) loading = null;
     if (!ctx || !musicGain || current !== track) return; // something else was asked for meanwhile
     const src = ctx.createBufferSource();
     src.buffer = buffer;
@@ -162,6 +170,10 @@ export function playMusic(track: Track | null) {
     src.connect(gain).connect(musicGain);
     src.start(t);
     playing = { track, src, gain };
+  }).catch(() => {
+    // a fetch that failed while the 3D assets were loading, or a decode error: forget it, the next call retries
+    musicBuffers.delete(track);
+    if (loading === track) loading = null;
   });
 }
 
