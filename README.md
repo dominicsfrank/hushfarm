@@ -27,10 +27,36 @@ Every crop, every hidden trap, every raid and every coin in your purse is an FHE
   so you need no extension and no faucet. Pick **Solo** (raid neighbours sealed by onchain randomness) or **Versus**
   (raid real players, who can raid you). **Practice offline** plays the same rules without transactions. Your farm is
   saved in the browser, so **Continue** picks up where you left off. **⚡ Fast Season** squeezes a day into two
-  minutes, so a whole season and its festival fit in about fifteen.
+  minutes; going to bed early ends a day at once, so a whole season and its festival fit in under ten minutes
+  ([the judge's path](#judge-a-full-season-in-under-ten-minutes)).
 - **For judges:** [docs/RUBRIC.md](docs/RUBRIC.md) maps every criterion to code, tests and transactions;
   [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md) lists every secret; [docs/FAIRNESS.md](docs/FAIRNESS.md) shows how
   to verify a season yourself.
+
+## Judge a full season in under ten minutes
+
+One complete round onchain, from a fresh browser to a season verified with the Zama KMS signatures. Every step shows
+up in the **Onchain** panel on the right, in the game's words, with its Etherscan link.
+
+1. **Title screen:** switch on **⚡ Fast Season**, then **Play onchain** → **Solo**. A burner wallet is created and
+   topped up (about a minute; a checklist shows each step).
+2. **Day 1, on your field:** with **Farm Work**, click an empty bed twice: the first click plants a secret seed
+   (`plant`, encrypted in your browser), the second waters it. Pick **Hide a Trap** and click the same bed
+   (`hideTrap`). The sprout is public; what grows and what guards it are not.
+3. **Night (20:00, about a minute and a half in Fast Season, or press ⏩):** open a neighbour from the
+   **Neighbours** list, pick **Night Raid** and dig one bed (`raid`). That bed is sealed by `FHE.randEuint8` at
+   this moment; only you decrypt the outcome. Then **Back home** and walk up to your front yard.
+4. **Sleep:** press **🛏 Sleep** (`endDay`: a thief may visit, and your hidden trap decides on ciphertext). Each
+   morning you wake up in your front yard: close the morning paper, water the carrot (one click on its bed, so it
+   keeps growing) and press **🛏 Sleep** again. On day 4 the carrot is ripe: click it to harvest it into your
+   encrypted **cGOLD** purse (`harvest`), then keep sleeping.
+5. **After the 7th night: the Harvest Festival.** The season is publicly decrypted and `finalize` checks the KMS
+   signatures. The **Verify** panel opens: the revealed board, and every raid and night replayed with ✓ against the
+   trap that decided it.
+
+Optional: **Versus** (step 1) raids a real farmer's beds instead (three labelled resident farms are always growing);
+the **Shop** pays in Zama's confidential cUSDT (+200 from the test faucet, then buy an outfit). If the testnet relayer
+is slow, the game says so and keeps playing; **Practice offline** runs the same rules without transactions.
 
 ## Why this game cannot exist on a public chain
 

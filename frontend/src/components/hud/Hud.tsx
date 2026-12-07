@@ -63,7 +63,8 @@ function useNear() {
     const id = setInterval(() => {
       const p = runtime.player;
       const d = ([x, z]: [number, number]) => Math.hypot(p.x - x, p.z - z);
-      const next = { home: d(HOME_DOOR) < 6, bin: d(SHIPPING_BIN) < 3.2, store: d(STORE_COUNTER) < 5, peddler: d(PEDDLER_SPOT) < 4.5 };
+      // anywhere in the front yard counts as home, including where you wake up: back to bed needs no walk
+      const next = { home: d(HOME_DOOR) < 12, bin: d(SHIPPING_BIN) < 3.2, store: d(STORE_COUNTER) < 5, peddler: d(PEDDLER_SPOT) < 4.5 };
       setNear((n) => (n.home === next.home && n.bin === next.bin && n.store === next.store && n.peddler === next.peddler ? n : next));
     }, 300);
     return () => clearInterval(id);
