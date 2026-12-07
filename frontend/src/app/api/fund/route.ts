@@ -9,7 +9,17 @@
  */
 import { getAddress, isAddress, JsonRpcProvider, parseEther, Wallet } from "ethers";
 
-const RPC = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
+// public Sepolia RPCs have bad minutes: the first that answers within a few seconds serves the request
+const RPCS = [...new Set([process.env.SEPOLIA_RPC_URL, "https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"].filter((u): u is string => !!u))];
+async function sepolia(): Promise<JsonRpcProvider> {
+  for (const url of RPCS) {
+    const p = new JsonRpcProvider(url, 11155111, { staticNetwork: true });
+    const ok = await Promise.race([p.getBlockNumber().then(() => true, () => false), new Promise<boolean>((r) => setTimeout(() => r(false), 4000))]);
+    if (ok) return p;
+    p.destroy();
+  }
+  return new JsonRpcProvider(RPCS[0], 11155111, { staticNetwork: true });
+}
 const DRIP = parseEther(process.env.SPONSOR_DRIP ?? "0.003"); // a few seasons of moves
 const ENOUGH = parseEther("0.002"); // a burner above this gets nothing
 const KEEP = parseEther(process.env.SPONSOR_KEEP ?? "0.001"); // never spend the sponsor below this
@@ -52,7 +62,7 @@ export async function POST(req: Request) {
   if (typeof address !== "string" || !isAddress(address)) return json(400, { error: "Not an address." });
 
   try {
-    const provider = new JsonRpcProvider(RPC);
+    const provider = await sepolia();
     const to = getAddress(address);
     // a funded burner needs nothing, and asking costs it no quota
     if ((await provider.getBalance(to)) >= ENOUGH) return json(200, { status: "enough" });

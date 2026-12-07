@@ -14,7 +14,7 @@ import type { FhevmInstance } from "@zama-fhe/relayer-sdk/web";
 import { create } from "zustand";
 import { FARMS, plotLabel } from "@/game/world";
 import deployment from "./deployment.json";
-import { burner, fund, type Player, provider, RPC_URL } from "./wallet";
+import { burner, fund, nextRpc, type Player, pickRpc, provider, RPC_URL } from "./wallet";
 
 export const GAME_ADDRESS = (deployment as { address: string | null }).address;
 /** The players' purses: Hushfarm Gold (cGOLD), an ERC-7984 confidential token the game mints and burns. */
@@ -121,8 +121,20 @@ export function loadFhevm(): Promise<FhevmInstance> {
     const load = new Function("url", "return import(url)") as (url: string) => Promise<typeof import("@zama-fhe/relayer-sdk/web")>;
     const { initSDK, createInstance, SepoliaConfig } = await load("/relayer-sdk-js.js");
     await initSDK();
-    // the testnet relayer now and then drops the first connection: fetching the network keys is worth a few tries
-    return retry(() => createInstance({ ...SepoliaConfig, network: RPC_URL }), 6);
+    // the testnet relayer now and then drops the first connection, and a public RPC can stall for minutes: give
+    // each try a deadline, and move to the next RPC when one fails
+    await pickRpc();
+    return retry(async () => {
+      try {
+        return await Promise.race([
+          createInstance({ ...SepoliaConfig, network: RPC_URL }),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("the Sepolia RPC is not answering")), 40000)),
+        ]);
+      } catch (e) {
+        nextRpc();
+        throw e;
+      }
+    }, 6);
   })();
   sdk.catch(() => {
     sdk = null;

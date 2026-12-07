@@ -5,7 +5,10 @@
  */
 import { BrowserProvider, formatEther, JsonRpcProvider, type Signer, Wallet } from "ethers";
 
-export const RPC_URL = process.env.NEXT_PUBLIC_SEPOLIA_RPC ?? "https://ethereum-sepolia-rpc.publicnode.com";
+// public Sepolia RPCs have bad minutes: keep a second one to fall back on
+const RPCS = [...new Set([process.env.NEXT_PUBLIC_SEPOLIA_RPC, "https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co"].filter((u): u is string => !!u))];
+/** The Sepolia RPC in use: the first of RPCS that answers quickly (see pickRpc). */
+export let RPC_URL = RPCS[0];
 export const EXPLORER = "https://sepolia.etherscan.io";
 const KEY = "hushfarm.burner";
 /** Enough for a few seasons at the fixed gas price; below this the burner asks the sponsor for more. */
@@ -13,7 +16,41 @@ export const LOW_BALANCE = BigInt("2000000000000000"); // 0.002 ETH
 
 export interface Player { signer: Signer; address: string; kind: "burner" | "wallet" }
 
-export const provider = () => new JsonRpcProvider(RPC_URL);
+let cached: { url: string; provider: JsonRpcProvider } | null = null;
+/** One provider per RPC, told the network up front so it never spends a request finding it out. */
+export function provider() {
+  if (cached?.url !== RPC_URL) cached = { url: RPC_URL, provider: new JsonRpcProvider(RPC_URL, 11155111, { staticNetwork: true }) };
+  return cached.provider;
+}
+
+async function answers(url: string, ms = 4000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }), signal: ctl.signal });
+    return r.ok && !!((await r.json()) as { result?: string }).result;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let picked: Promise<string> | null = null;
+/** Settle on an RPC that answers within a few seconds, in order of preference (once per page). */
+export function pickRpc(): Promise<string> {
+  picked ??= (async () => {
+    for (const url of RPCS) if (await answers(url)) return (RPC_URL = url);
+    return RPC_URL;
+  })();
+  return picked;
+}
+
+/** Move on to the next RPC after one failed us. */
+export function nextRpc() {
+  RPC_URL = RPCS[(RPCS.indexOf(RPC_URL) + 1) % RPCS.length];
+  return RPC_URL;
+}
 
 /** The burner this browser already has, if any (without making one). */
 export function existingBurner(): string | null {
