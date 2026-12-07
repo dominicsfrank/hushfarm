@@ -43,6 +43,16 @@ bed they dug up, never what was guarding it until it is too late. The sharpest c
 scarecrow, a decoy and an empty bed all look exactly the same onchain**, so every night is a real gamble for both
 sides.
 
+| | Public chain | Commit-reveal | Hushfarm (FHE) |
+| --- | --- | --- | --- |
+| What grows in your beds | anyone reads it | hidden, but you must come back to reveal it | **encrypted**, only you can decrypt it |
+| Your traps | public: thieves skip guarded beds | hidden, but the raid can't be resolved until you reveal | **encrypted**, and the raid is resolved on ciphertext the moment it happens |
+| A raid's outcome | public | needs both players online to reveal | **encrypted**, the raider and the owner each decrypt only their side |
+| The neighbours' beds | fixed in storage, readable | someone has to commit them, and knows them | drawn by **`FHE.randEuint8`**, nobody knows them, not even the deployer |
+| The Golden Seed limit | a second try is visible | a cheater is caught only at reveal | enforced with **`FHE.select`**, a second try silently becomes a carrot |
+| Your purse | public balance | public balance | **cGOLD (ERC-7984)**, an encrypted balance |
+| Checking the season | trivial, and so is cheating | only if everyone reveals | **public replay at the festival**, signed by the Zama KMS |
+
 And it works today: both contracts are live on Sepolia and a full season has been played onchain from the first seed
 to a festival verified with Zama KMS signatures and replayed in public ([transactions below](#a-real-season-on-sepolia)).
 
