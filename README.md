@@ -27,13 +27,13 @@ Every crop, every hidden trap, every raid and every coin in your purse is an FHE
   so you need no extension and no faucet. Pick **Solo** (raid neighbours sealed by onchain randomness) or **Versus**
   (raid real players, who can raid you). **Practice offline** plays the same rules without transactions. Your farm is
   saved in the browser, so **Continue** picks up where you left off. **⚡ Fast Season** squeezes a day into two
-  minutes; going to bed early ends a day at once, so a whole season and its festival fit in under ten minutes
-  ([the judge's path](#judge-a-full-season-in-under-ten-minutes)).
+  minutes; going to bed early ends a day at once, so a whole season and its festival fit in about ten minutes
+  ([the judge's path](#judge-a-full-season-in-about-ten-minutes)).
 - **For judges:** [docs/RUBRIC.md](docs/RUBRIC.md) maps every criterion to code, tests and transactions;
   [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md) lists every secret; [docs/FAIRNESS.md](docs/FAIRNESS.md) shows how
   to verify a season yourself.
 
-## Judge a full season in under ten minutes
+## Judge a full season in about ten minutes
 
 One complete round onchain, from a fresh browser to a season verified with the Zama KMS signatures. Every step shows
 up in the **Onchain** panel on the right, in the game's words, with its Etherscan link. **The game never waits for the
@@ -42,7 +42,7 @@ outcome takes a moment (about 15 seconds on Sepolia), because it is computed on 
 alone: the bed reads *DIGGING… WHAT'S HIDDEN HERE?* until it does.
 
 1. **Title screen:** switch on **⚡ Fast Season**, then **Play onchain** → **Solo**. A burner wallet is created and
-   topped up (about a minute; a checklist shows each step).
+   topped up (20 to 30 seconds; a checklist shows each step, and the Zama keys load while you read the title).
 2. **Day 1, on your field:** with **Farm Work**, click an empty bed twice: the first click plants a secret seed
    (`plant`, encrypted in your browser), the second waters it. Pick **Hide a Trap** and click the same bed
    (`hideTrap`). The sprout is public; what grows and what guards it are not.
