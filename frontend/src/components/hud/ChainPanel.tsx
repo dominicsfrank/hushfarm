@@ -196,7 +196,16 @@ export function VerifyPanel() {
           </span>
           <span>Golden Crop {v.golden ? "✓ grown" : "✗ not grown"}</span>
         </div>
-        <p className="verify__lead">Your field was secret all season. Now anyone can decrypt it:</p>
+        {v.replayFailed ? (
+          <p className="verify__lead">
+            The season is verified, but the testnet relayer is busy and the replay of your field didn&apos;t load.{" "}
+            <button className="link-btn" onClick={() => farmChain()?.verifySeason(v.finalizeTx).catch(() => {})}>
+              Load the replay again
+            </button>
+          </p>
+        ) : (
+          <p className="verify__lead">Your field was secret all season. Now anyone can decrypt it:</p>
+        )}
         <div className="verify__grid">
           {Array.from({ length: 16 }, (_, i) => {
             const b = byBed.get(i);

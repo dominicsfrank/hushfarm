@@ -77,6 +77,8 @@ export interface VerifiedSeason {
   /** each night: the bed a thief tried (255: nobody) and the report */
   nights: { bed: number; report: number }[];
   finalizeTx: string;
+  /** The replay could not be decrypted yet (the testnet relayer was busy): the panel offers to try again. */
+  replayFailed?: boolean;
 }
 
 interface ChainState {
@@ -424,25 +426,51 @@ export class FarmChain {
       const handles = [...(await this.#read<string[]>("seasonHandles", [this.address]))];
       const res = await retry(() => fhe.publicDecrypt(handles));
       const { receipt } = await this.#send("finalize(cleartexts, proof)", "FHE.checkSignatures", (o) => this.game.finalize(this.address, res.abiEncodedClearValues, res.decryptionProof, o), t);
-      const [season, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [this.address], receipt.blockNumber);
+      const [, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [this.address], receipt.blockNumber);
       t({ state: "done" });
-      // the board was secret all season; now anyone can decrypt it, and so do we, to show what was hidden
-      const reveal = await this.#reveal(receipt.blockNumber).catch(() => ({ beds: [], raids: [], nights: [], visits: [] }));
-      useChain.setState({ verified: { season: Number(season), earnings: Number(earnings), golden, ...reveal, finalizeTx: receipt.hash } });
+      // the replay can take a while on a busy relayer: it must not hold up the next season's moves
+      this.#showVerified(receipt.blockNumber, receipt.hash, this.address).catch(() => {});
       return { earnings: Number(earnings), golden };
     });
+  }
+
+  /** Load the replay of a finished season again, from its finalize transaction (any player's, `who`). */
+  async verifySeason(finalizeTx: string, who = this.address) {
+    const receipt = await retry(async () => {
+      const r = await provider().getTransactionReceipt(finalizeTx);
+      if (!r) throw new Error("finalize transaction not found yet");
+      return r;
+    });
+    await this.#showVerified(receipt.blockNumber, finalizeTx, who);
+  }
+
+  /** The board was secret all season; now anyone can decrypt it, and so do we, to show what was hidden. */
+  async #showVerified(block: number, finalizeTx: string, who: string) {
+    const [season, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [who], block);
+    const result = { season: Number(season), earnings: Number(earnings), golden, finalizeTx };
+    // a busy relayer can outlast one round of retries: give it a few, then let the player ask again
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const reveal = await this.#reveal(block, who);
+        return useChain.setState({ verified: { ...result, ...reveal } });
+      } catch (e) {
+        console.warn(`season replay, attempt ${attempt}:`, e);
+        if (attempt >= 3) return useChain.setState({ verified: { ...result, beds: [], raids: [], nights: [], visits: [], replayFailed: true } });
+        await sleep(8000);
+      }
+    }
   }
 
   /**
    * After the festival the season is public: every bed and trap, each raid with what was really sealed on the
    * neighbour's bed, each night's report. Read it all like any observer would, with public decryption.
    */
-  async #reveal(block: number) {
+  async #reveal(block: number, who: string) {
     const fhe = await loadFhevm();
     const zero = /^0x0+$/;
     const slots: { bed: number; crop?: string; defense?: string }[] = [];
     for (let bed = 0; bed < 16; bed++) {
-      const [crop, defense] = await Promise.all([this.#read<string>("cropHandle", [this.address, bed], block), this.#read<string>("defenseHandle", [this.address, bed], block)]);
+      const [crop, defense] = await Promise.all([this.#read<string>("cropHandle", [who, bed], block), this.#read<string>("defenseHandle", [who, bed], block)]);
       if (!zero.test(crop) || !zero.test(defense)) slots.push({ bed, crop: zero.test(crop) ? undefined : crop, defense: zero.test(defense) ? undefined : defense });
     }
     type RaidRow = { rival?: string; farm: bigint; bed: bigint; outcome: string; sealedTrap: string };
@@ -450,11 +478,14 @@ export class FarmChain {
     const versus = VERSUS_READY;
     const isRival = (r: RaidRow) => !!r.rival && !/^0x0+$/.test(r.rival);
     type NightRow = { thiefBed: bigint; report: string };
-    const [raidRows, nightRows, visitRows] = await Promise.all([
-      this.#read<RaidRow[]>("raidReplay", [this.address], block),
-      this.#read<NightRow[]>("nightReplay", [this.address], block),
-      versus ? this.#read<VisitRow[]>("visitReplay", [this.address], block) : Promise.resolve([] as VisitRow[]),
-    ]);
+    // ethers returns Result objects: copy them into plain arrays, since flatMap on an empty Result yields [0]
+    const [raidRows, nightRows, visitRows] = (
+      await Promise.all([
+        this.#read<RaidRow[]>("raidReplay", [who], block),
+        this.#read<NightRow[]>("nightReplay", [who], block),
+        versus ? this.#read<VisitRow[]>("visitReplay", [who], block) : Promise.resolve([] as VisitRow[]),
+      ])
+    ).map((rows: unknown[]) => Array.from(rows)) as [RaidRow[], NightRow[], VisitRow[]];
     const handles = [
       ...slots.flatMap((x) => [x.crop, x.defense].filter((h): h is string => !!h)),
       ...raidRows.flatMap((r) => (isRival(r) ? [r.outcome] : [r.outcome, r.sealedTrap])),
@@ -515,7 +546,7 @@ export class FarmChain {
   /** Rivals' raids on your farm you haven't been told about yet, decrypted for you. */
   async newVisits(): Promise<{ raider: string; bed: number; outcome: number }[]> {
     type VisitRow = { raider: string; bed: bigint; outcome: string };
-    const rows = await this.#read<VisitRow[]>("visitReplay", [this.address]);
+    const rows = Array.from(await this.#read<VisitRow[]>("visitReplay", [this.address]));
     const seen = useChain.getState().visitsSeen;
     const fresh = rows.slice(seen);
     if (!fresh.length) return [];
