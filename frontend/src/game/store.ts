@@ -761,7 +761,7 @@ function overnight() {
   const neighbourGold = { ...s.neighbourGold };
   for (const n of neighbours) neighbourGold[n.id] += 60 + Math.round(Math.random() * 180);
 
-  // aggregate supply -> new prices (only the sum is ever decrypted)
+  // the week's supply moves the prices (simulated in the browser, in both modes)
   const jitter = (v: number) => Math.max(30, Math.round(v * (0.85 + Math.random() * 0.35)));
   const prices = { golden: null, pumpkin: jitter(s.prices.pumpkin), carrot: jitter(s.prices.carrot) };
   lines.push(`Market this week: Carrot **$${prices.carrot}**, Pumpkin **$${prices.pumpkin}**.`);

@@ -34,11 +34,11 @@ export function Logo({ size = "lg" }: { size?: "sm" | "lg" }) {
 
 const TIPS = [
   "Neighbours only ever see a padlock — your crops are encrypted onchain with Zama FHEVM.",
-  "You get exactly one Golden Seed per season. Hide it well.",
-  "A Decoy plot looks planted to everyone else… nobody can tell the difference.",
-  "Raids are resolved homomorphically: the contract never learns your target in plaintext.",
-  "Market prices come from the encrypted *sum* of everyone's crops — never individual boards.",
-  "Villagers' whispers are derived from encrypted state. Listen closely in the morning.",
+  "You get exactly one Golden Seed per season. A second try silently becomes a carrot, on ciphertext.",
+  "A guard dog, a scarecrow, a decoy and an empty bed all look the same onchain.",
+  "Everyone sees which bed a thief dug up. Only the thief learns what was there.",
+  "Neighbours' beds are sealed by onchain randomness the moment you raid them: not even the deployer knew.",
+  "At the Harvest Festival the season is decrypted, and anyone can check it against the KMS signatures.",
 ];
 
 /** Demo mode for judges: a 2-minute day, so levels and a full festival fit in ~15 minutes. */
