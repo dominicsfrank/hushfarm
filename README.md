@@ -209,9 +209,10 @@ pnpm test                                                      # the browser rul
 pnpm dev                                                       # http://localhost:3000
 ```
 
-To let the dev server top up burner wallets, put `SPONSOR_KEY=<a funded Sepolia test key>` in
-`frontend/.env.local` (on Vercel, also `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to share the limits).
-Without it, Play onchain needs a funded wallet, and Start Game still plays offline.
+To let the dev server top up burner wallets, copy [`frontend/.env.example`](frontend/.env.example) to
+`frontend/.env.local` and set `SPONSOR_KEY=<a funded Sepolia test key>` (on Vercel, also `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN` to share the limits). Without it, Play onchain needs a funded wallet, and Practice offline
+still works.
 
 Controls: **WASD** move · **Shift** run · **click** a bed to walk there and act · **V** or the buttons switch camera ·
 **Q/E** or right-drag to rotate · **scroll** to zoom.
