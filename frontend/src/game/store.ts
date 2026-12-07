@@ -163,6 +163,8 @@ export interface GameState {
   neighbourGold: Record<FarmId, number>;
   raidUsed: boolean;
   raidTarget: PendingAction | null;
+  /** Tonight's dig is still being resolved (onchain: computed on ciphertext, then decrypted for you alone). */
+  raidWaiting: boolean;
   /** Everything that gets decrypted at the festival. */
   seasonLog: string[];
 
@@ -296,6 +298,7 @@ export const useGame = create<GameState>((set, get) => ({
   cusdt: 0,
   raidUsed: false,
   raidTarget: null,
+  raidWaiting: false,
 
   hovered: null,
   lastAction: null,
@@ -581,13 +584,14 @@ function mockRaid(farm: FarmId, index: number) {
   const rival = onchain() && farm === RIVAL_FARM ? useChain.getState().rival : null;
   if (rival && !rival.planted[index]) return s.whisper(`Nothing grows in that bed. __${rival.name}__ only planted the beds with a sprout.`, "system");
   const owner = rival ? rival.name : OWNER[farm];
-  useGame.setState({ raidUsed: true, raidTarget: { farm, index }, lastAction: { kind: "steal", at: Date.now(), pos: plotPosition(farm, index) } });
-  s.whisper(`Encrypted raid on __${owner}__ submitted. Decrypting your private outcome...`, "raid");
+  useGame.setState({ raidUsed: true, raidWaiting: true, raidTarget: { farm, index }, lastAction: { kind: "steal", at: Date.now(), pos: plotPosition(farm, index) } });
+  s.whisper(`You dig into __${owner}__'s bed ${plotLabel(index)} in the dark... A crop? A guard dog? Only you will ever know.`, "raid");
   const chain = onchain() ? farmChain() : null;
+  const settle = <T,>(p: Promise<T>) => p.finally(() => useGame.setState({ raidWaiting: false }));
   if (chain && rival)
-    chainMove("raid", () => chain.raidPlayer(rival, index), (code) => raidOutcome(farm, index, code, rival.name, true));
+    chainMove("raid", () => settle(chain.raidPlayer(rival, index)), (code) => raidOutcome(farm, index, code, rival.name, true));
   else if (chain)
-    chainMove("raid", () => chain.raid(NEIGHBOUR_INDEX[farm], index), (code) => raidOutcome(farm, index, code));
+    chainMove("raid", () => settle(chain.raid(NEIGHBOUR_INDEX[farm], index)), (code) => raidOutcome(farm, index, code));
   else
     later(2200, () => {
       // practice: the same outcomes as the contract, drawn locally
@@ -599,6 +603,7 @@ function mockRaid(farm: FarmId, index: number) {
 /** Raid outcome codes, as in HushfarmGame.sol: 1-3 stole that crop, 4 caught by a dog, 5 scared off, 6 a decoy, 0 empty. */
 const RAID_CAUGHT = 4, RAID_SCARED = 5, RAID_DECOY = 6;
 function raidOutcome(farm: FarmId, index: number, code: number, name?: string, realPlayer = false) {
+  useGame.setState({ raidWaiting: false });
   const g = useGame.getState();
   const owner = name ?? OWNER[farm];
   const log = (line: string) => useGame.setState((st) => ({ seasonLog: [...st.seasonLog, line] }));
@@ -623,7 +628,7 @@ function onPhaseStart(phase: Phase) {
   if (phase === "DAY") s.whisper("The market is open. Seeds and traps at the **General Store**.", "system");
   if (phase === "DUSK") s.whisper("The sun is setting. Last chance to hide **traps** before dark.", "alert");
   if (phase === "NIGHT") {
-    useGame.setState({ raidTarget: null, raidUsed: false, tool: "steal" });
+    useGame.setState({ raidTarget: null, raidUsed: false, raidWaiting: false, tool: "steal" });
     if (versus()) refreshRivals();
     s.whisper(`Night falls. ${neighbours.length} neighbours are asleep... or are they?`, "system");
   }

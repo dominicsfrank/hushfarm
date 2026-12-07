@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useProgress } from "@react-three/drei";
 import { useProgress as useFarm } from "@/game/progress";
 import { PlayOnchainButton } from "./ChainPanel";
+import { loadFhevm, ONCHAIN_READY } from "@/web3/chain";
 import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
 import { ICONS, PixelIcon } from "./PixelIcon";
 import { applySave, autosave, clearSave, readSave, type Save, savedWhen } from "@/game/save";
@@ -128,6 +129,10 @@ export function StartScreen() {
       return () => clearTimeout(id);
     }
   }, [progress, active]);
+  // once the village has loaded, fetch the Zama keys while the title is up: Play onchain then skips that wait
+  useEffect(() => {
+    if (ready && ONCHAIN_READY) loadFhevm().catch(() => {});
+  }, [ready]);
 
   if (!ready) return <LoadingScreen progress={progress} />;
 

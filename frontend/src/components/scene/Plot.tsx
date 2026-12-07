@@ -34,6 +34,7 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
   const sprouted = useGame((s) => (own ? false : (rivalSprout ?? s.neighbourSprouts[farm][index])));
   const hovered = useGame((s) => s.hovered?.farm === farm && s.hovered.index === index);
   const targeted = useGame((s) => s.raidTarget?.farm === farm && s.raidTarget.index === index);
+  const digging = useGame((s) => targeted && s.raidWaiting);
   const tool = useGame((s) => s.tool);
   const phase = useGame((s) => s.phase);
 
@@ -72,6 +73,7 @@ export const Plot = memo(function Plot({ farm, index }: { farm: FarmId; index: n
 
   let label: string | null = null;
   if (pending) label = own && defense !== Defense.None && tool === "trap" ? "ENCRYPTING DEFENSE…" : "ENCRYPTING…";
+  else if (digging) label = "DIGGING… WHAT'S HIDDEN HERE?";
   else if (hovered) {
     if (own && wild) label = `${plotLabel(index)} · wild ground · click to clear with the hoe`;
     else if (own) {

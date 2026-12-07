@@ -36,7 +36,10 @@ Every crop, every hidden trap, every raid and every coin in your purse is an FHE
 ## Judge a full season in under ten minutes
 
 One complete round onchain, from a fresh browser to a season verified with the Zama KMS signatures. Every step shows
-up in the **Onchain** panel on the right, in the game's words, with its Etherscan link.
+up in the **Onchain** panel on the right, in the game's words, with its Etherscan link. **The game never waits for the
+chain:** planting, watering and traps show at once while their transactions land in the background. Only a raid's
+outcome takes a moment (about 15 seconds on Sepolia), because it is computed on ciphertext and then decrypted for you
+alone: the bed reads *DIGGING… WHAT'S HIDDEN HERE?* until it does.
 
 1. **Title screen:** switch on **⚡ Fast Season**, then **Play onchain** → **Solo**. A burner wallet is created and
    topped up (about a minute; a checklist shows each step).
