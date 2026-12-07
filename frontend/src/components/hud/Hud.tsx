@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Crop, CROPS, DAYS_PER_SEASON, Defense, DEFENSES, formatClock, MIDNIGHT, PHASE_INFO, type Phase, refreshRivals, reportVisitors, type Tool, useGame, WAKE } from "@/game/store";
-import { type Rival, RIVAL_FARM, useChain } from "@/web3/chain";
+import { farmerName, type Rival, RIVAL_FARM, useChain } from "@/web3/chain";
 import { FARMS, type FarmId, farmArrival, HOME_DOOR, PEDDLER_SPOT, SHIPPING_BIN, STORE_COUNTER } from "@/game/world";
 import { runtime } from "@/three/shared";
 import { type AssetName, previewUrl } from "@/three/assets";
@@ -130,12 +130,14 @@ function TopRight() {
   const setMode = useGame((s) => s.setCameraMode);
   const look = useLife((s) => OUTFITS.find((o) => o.id === s.outfit)?.model ?? "farmer");
   const news = useLife((s) => !!s.need || s.awaitingThanks > 0);
+  // onchain you are the farmer other players see in versus (named after your address)
+  const me = useChain((s) => (s.mode === "onchain" ? s.address : null));
   return (
     <div className="topright">
       <div className="panel wallet">
         <Portrait name={look} size={38} />
         <div>
-          <div className="wallet__name">FarmerNeo.eth <i className="dot" /></div>
+          <div className="wallet__name">{me ? `${farmerName(me)} ${me.slice(0, 6)}…` : "FarmerNeo.eth"} <i className="dot" /></div>
           <CusdtBalance />
         </div>
         <button className={`wallet__shop ${news ? "wallet__shop--news" : ""}`} onClick={() => useLife.getState().openShop()} title="cUSDT shop: look, house paint, rides, love, family">
@@ -396,7 +398,7 @@ function RightPanel() {
         <div className="price price--gold"><PixelIcon sprite={ICONS.golden} size={18} />Golden Crop: <b><Gold amount={600} /></b></div>
         <div className={`price ${marketDay?.crop === Crop.Pumpkin ? "price--boost" : ""}`}><PixelIcon sprite={ICONS.pumpkin} size={18} />Pumpkin: <b><Gold amount={cropPrice(Crop.Pumpkin, prices)} /></b></div>
         <div className={`price ${marketDay?.crop === Crop.Carrot ? "price--boost" : ""}`}><PixelIcon sprite={ICONS.carrot} size={18} />Carrot: <b><Gold amount={cropPrice(Crop.Carrot, prices)} /></b></div>
-        <div className="score">{marketDay ? "📣 Market Day: 1.8× today!" : "from the encrypted total supply"}</div>
+        <div className="score">{marketDay ? "📣 Market Day: 1.8× today!" : "this week's village prices"}</div>
       </div>
     </>
   );

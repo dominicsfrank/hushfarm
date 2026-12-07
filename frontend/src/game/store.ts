@@ -11,9 +11,11 @@
  *  - after DAYS_PER_SEASON days the Harvest Festival decrypts everything;
  *  - level, land, tractor and farmhands carry over between seasons (./progress.ts).
  *
- * UI-FIRST MILESTONE: everything that will later come from the FHEVM contract
- * (encrypted boards, raid outcomes, aggregate prices, rumours) is simulated
- * locally in the `mock*` / `overnight` helpers — the seam for the Relayer SDK.
+ * Practice mode plays these rules locally in the `mock*` / `overnight` helpers.
+ * Onchain, the home field's secrets (crops, traps, raids, nights, harvests and
+ * the festival) also go through HushfarmGame on Sepolia (../web3/chain.ts) and
+ * the chain's answers replace the local ones; market prices, extra parcels and
+ * farmhands stay in the browser.
  */
 import { create } from "zustand";
 import { runtime } from "@/three/shared";
@@ -762,7 +764,7 @@ function overnight() {
   // aggregate supply -> new prices (only the sum is ever decrypted)
   const jitter = (v: number) => Math.max(30, Math.round(v * (0.85 + Math.random() * 0.35)));
   const prices = { golden: null, pumpkin: jitter(s.prices.pumpkin), carrot: jitter(s.prices.carrot) };
-  lines.push(`Market (from the encrypted total supply): Carrot **$${prices.carrot}**, Pumpkin **$${prices.pumpkin}**.`);
+  lines.push(`Market this week: Carrot **$${prices.carrot}**, Pumpkin **$${prices.pumpkin}**.`);
 
   // farmhands bring in whatever ripened in their field: it goes in the bin for tomorrow night
   const shipping = counts();

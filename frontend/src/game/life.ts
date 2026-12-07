@@ -178,7 +178,7 @@ export const useLife = create<LifeState>((set, get) => ({
     }
     useGame.setState({ cusdt: g.cusdt + FAUCET });
     sfx("sell-coins");
-    g.whisper(`Claimed **${FAUCET} test cUSDT** from the Sepolia faucet. Your balance stays encrypted.`, "system");
+    g.whisper(`Claimed **${FAUCET} practice cUSDT**. Play onchain for real cUSDT from Zama's test faucet.`, "system");
   },
   buyOutfit: (id) => {
     const o = OUTFITS.find((x) => x.id === id);

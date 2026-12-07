@@ -427,7 +427,7 @@ function TownSquare() {
       { text: "Golden Crop: 600 gold", size: 46, color: "#fbefd6" },
       { text: `Pumpkin: ${cropPrice(Crop.Pumpkin, prices)} gold`, size: 46, color: marketDay?.crop === Crop.Pumpkin ? "#ffd23f" : "#fbefd6" },
       { text: `Carrot: ${cropPrice(Crop.Carrot, prices)} gold`, size: 46, color: marketDay?.crop === Crop.Carrot ? "#ffd23f" : "#fbefd6" },
-      { text: "from the encrypted total supply", size: 26, color: "#d8c3a0" },
+      { text: "this week's village prices", size: 26, color: "#d8c3a0" },
     ],
     [prices, marketDay],
   );

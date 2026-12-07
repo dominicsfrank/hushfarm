@@ -45,7 +45,7 @@ export function LifeShop() {
           <button className="life__balance" onClick={() => { if (!shown) revealCusdt(); setShown(!shown); }} title="Your balance is encrypted: click to decrypt it for yourself">
             {shown ? `${cusdt.toLocaleString("en-US")} cUSDT` : "🔒 ••• cUSDT"}
           </button>
-          <button className="mini-btn mini-btn--sleep" onClick={() => useLife.getState().claimFaucet()} title={real ? "Mints Zama's test USDT and wraps it into confidential cUSDT (3 transactions)" : "Sepolia testnet only"}>+{FAUCET} test faucet</button>
+          <button className="mini-btn mini-btn--sleep" onClick={() => useLife.getState().claimFaucet()} title={real ? "Mints Zama's test USDT and wraps it into confidential cUSDT (3 transactions)" : "Practice cUSDT, kept in this browser"}>+{FAUCET} test faucet</button>
           <button className="mini-btn" onClick={close} title="Close (Esc)">✕</button>
         </div>
         <div className="life__tabs">
