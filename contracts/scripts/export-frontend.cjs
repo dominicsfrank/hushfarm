@@ -12,6 +12,8 @@ const out = {
   chainId: 11155111,
   address: d.address,
   deployBlock: d.receipt.blockNumber,
+  // the life shop's till for cUSDT payments (a test address)
+  deployer: d.receipt.from,
   abi: d.abi,
   gold: { address: g.address, abi: g.abi },
   residents,

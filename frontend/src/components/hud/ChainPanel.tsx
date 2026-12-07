@@ -5,6 +5,7 @@
  * Etherscan links, plus the encrypted purse the player can decrypt.
  */
 import { useEffect, useState } from "react";
+import { revealCusdt } from "@/game/life";
 import { applySave, autosave, readSave } from "@/game/save";
 import { Crop, Defense, useGame } from "@/game/store";
 import { plotLabel } from "@/game/world";
@@ -57,6 +58,7 @@ export function PlayOnchainButton() {
       }));
       if (save) useGame.setState({ started: true, lastTick: Date.now() });
       else useGame.getState().start();
+      revealCusdt(); // the shop spends what the chain holds, not what the save remembered
       autosave(slot);
     } catch {
       /* the error is shown below; practice mode is still one click away */

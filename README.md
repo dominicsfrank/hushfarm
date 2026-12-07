@@ -83,7 +83,10 @@ owner, and a crop with no trap moves from their field to your purse. Three resid
 are always growing, so a judge playing alone can try Versus too.
 
 Between seasons you level up (5 levels), buy land, plough with a tractor, hire farmhands and upgrade the barn, hen
-house and kitchen, in three camera modes. In Solo, the neighbours are sealed by onchain randomness, so a judge can
+house and kitchen, in three camera modes. The **cUSDT shop** sells outfits, house paint, a bike or a scooter, a ring
+and a wedding, and sends money home to your parents. Onchain it pays with **Zama's own confidential USDT** on Sepolia
+([cUSDTMock](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia)): each purchase is a
+`confidentialTransfer` whose amount nobody else can read. In Solo, the neighbours are sealed by onchain randomness, so a judge can
 play a full season alone.
 
 ## What stays secret, and from whom
@@ -98,6 +101,7 @@ play a full season alone.
 | What a rival's raid did to your bed (Versus) | `euint8` outcome | you and the raider |
 | A raid's outcome, a night's report, a harvest's value, your earnings | computed on ciphertext | you |
 | Your purse and every gold transfer | cGOLD balance (ERC-7984, `euint64`) | you (and the receiver, for a transfer) |
+| Your cUSDT and every shop payment | Zama's own cUSDT on Sepolia (ERC-7984, `euint64`) | you (and the shop, for a payment) |
 | Whether a land purchase went through | `ebool` | you |
 | Sealed auction bids and the leader | `euint64`, `eaddress` | nobody, until only the winner is revealed |
 
@@ -236,8 +240,9 @@ Written down so nobody has to find them:
 - **Only the home field is onchain.** Beds on the extra land parcels, farmhand assignments and the Lv5 auction screen
   run in the browser for now. The contract already has land purchases and the sealed auction, with tests.
 - **Market prices are simulated** in the browser, not computed from an encrypted total supply.
-- **The cUSDT life shop** (outfits, house paint, rides, the ring and the wedding, money sent home) runs in the browser.
-  The purse itself is a real ERC-7984 token (cGOLD); paying the shop with confidential cUSDT is on the roadmap.
+- **The cUSDT shop's goods** (outfits, house paint, rides, the ring and the wedding) live in the browser. The payments
+  are real: onchain, each one is a `confidentialTransfer` of Zama's test cUSDT, and the faucet and the festival prize
+  mint Zama's test USDT and wrap it, so a prize is not escrowed from a pool.
 - **The night thief** uses `block.prevrandao`, which a block proposer could influence. It only chooses which bed is
   visited, never the outcome.
 - **Burner wallets** live in the browser's localStorage and hold only test ETH.

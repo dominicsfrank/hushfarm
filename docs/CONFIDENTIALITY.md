@@ -24,6 +24,7 @@ Everything below is enforced by [`HushfarmGame.sol`](../contracts/contracts/Hush
 | Your purse: a **cGOLD** balance (ERC-7984) | `euint64` | the cGOLD token, you | never |
 | cGOLD transfers between players | `euint64` | the token, sender and receiver | never |
 | cGOLD total supply | `euint64` | the token only | never |
+| Your cUSDT balance and each shop payment (Zama's cUSDTMock on Sepolia) | `euint64` | you, and the shop for a payment | never |
 | Whether a land purchase went through | `ebool` | the contract, you | never |
 | Sealed auction bids and the leading bidder | `euint64`, `eaddress` | the contract only | only the winner and winning bid, when the auction closes |
 
@@ -87,8 +88,8 @@ FHEVM, not from the deployer. The cGOLD token can be minted and burned by the ga
   a decoy, a crop): that is the game. They never learn the rest of the field.
 - **Resident test farms** are ours (keys derived from the deployer's), clearly labelled in the game, so Versus is
   playable alone. They hold only test ETH.
-- **Only the home field is onchain.** Extra parcels' beds, farmhand assignments, market prices and the cUSDT life
-  shop run in the browser. The contract already has land purchases and the sealed auction, with tests.
+- **Only the home field is onchain.** Extra parcels' beds, farmhand assignments, market prices and the goods of the
+  cUSDT shop run in the browser (its payments are real cUSDT transfers). The contract already has land purchases and the sealed auction, with tests.
 - **Trust in Zama.** Confidentiality relies on the Zama coprocessor and the KMS threshold network, as with any FHEVM
   application.
 - **Burner wallets** live in the browser's localStorage and hold only test ETH.

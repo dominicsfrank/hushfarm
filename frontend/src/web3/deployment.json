@@ -2,6 +2,7 @@
  "chainId": 11155111,
  "address": "0xD63d4835D275395AeeD73dD934dcbD28F571e43A",
  "deployBlock": 12275982,
+ "deployer": "0x8742135D2D14190fE1801FD2245c1b9A60a824b8",
  "abi": [
   {
    "inputs": [],

@@ -2,10 +2,10 @@
  * Life in the valley, paid for in cUSDT: your look, your house's paint, a bike
  * or a scooter, a ring (and a wedding), and money sent home to your parents.
  *
- * None of it changes who wins the festival; gold (later cGOLD) is still the
- * only currency inside the farming game. Every cUSDT payment is a confidential
- * ERC-7984 transfer: the amount is encrypted, so the valley never learns what
- * you spent or what you sent home.
+ * None of it changes who wins the festival; gold (cGOLD onchain) is still the
+ * only currency inside the farming game. Onchain, every payment is a real
+ * confidential transfer of Zama's cUSDT (ERC-7984): the amount is encrypted, so
+ * the valley never learns what you spent or what you sent home.
  *
  * Kept apart from `useGame` so a new season (which resets the farm) never
  * touches any of this.
@@ -13,6 +13,7 @@
 import { create } from "zustand";
 import type { AssetName } from "@/three/assets";
 import { runtime } from "@/three/shared";
+import { farmChain, onchain } from "@/web3/chain";
 import { sfx } from "./audio";
 import { Crop, Defense, type Plot, useGame } from "./store";
 import { HOME_DOOR } from "./world";
@@ -109,7 +110,28 @@ export interface LifeState {
   sendHome: (amount: number) => void;
 }
 
-/** Pays in cUSDT (a confidential transfer); false if the balance is too low. */
+let cusdtMoves = 0;
+/**
+ * Onchain, the chain has the last word on the cUSDT balance: every payment or faucet claim ends with a user
+ * decryption, applied once no other cUSDT move is still on its way.
+ */
+export function syncCusdt(label: string, move: () => Promise<number>, then?: () => void) {
+  cusdtMoves++;
+  move()
+    .then((balance) => {
+      if (cusdtMoves === 1) useGame.setState({ cusdt: balance });
+      then?.();
+    })
+    .catch((e) => useGame.getState().whisper(`⛓ Onchain ${label} failed: ${(e as Error).message?.slice(0, 120) ?? e}`, "alert"))
+    .finally(() => cusdtMoves--);
+}
+
+/** Decrypt the real cUSDT balance (onchain play only); practice keeps its local balance. */
+export function revealCusdt() {
+  if (onchain()) syncCusdt("balance", () => farmChain()!.cusdtBalance());
+}
+
+/** Pays in cUSDT; false if the balance is too low. Onchain it is a confidential transfer of Zama's cUSDT. */
 function pay(amount: number, what: string): boolean {
   const g = useGame.getState();
   if (g.cusdt < amount) {
@@ -119,6 +141,7 @@ function pay(amount: number, what: string): boolean {
   }
   useGame.setState({ cusdt: g.cusdt - amount });
   sfx("buy");
+  if (onchain()) syncCusdt(`payment for ${what}`, () => farmChain()!.payCusdt(amount, `Shop · ${what}`));
   return true;
 }
 const privately = (what: string) => `${what} · paid with a **confidential cUSDT transfer**: the amount stays encrypted.`;
@@ -146,6 +169,13 @@ export const useLife = create<LifeState>((set, get) => ({
     const today = `${g.season}-${g.day}`;
     if (get().faucetDay === today) return g.whisper("The test faucet already paid out today. Come back tomorrow!", "system");
     set({ faucetDay: today });
+    if (onchain()) {
+      g.whisper(`Minting **${FAUCET} test USDT** and wrapping it into Zama's confidential cUSDT. It arrives in a few moments.`, "system");
+      return syncCusdt("faucet claim", () => farmChain()!.claimCusdt(FAUCET), () => {
+        sfx("sell-coins");
+        useGame.getState().whisper(`**${FAUCET} test cUSDT** arrived. Your balance is encrypted onchain: only you can decrypt it.`, "system");
+      });
+    }
     useGame.setState({ cusdt: g.cusdt + FAUCET });
     sfx("sell-coins");
     g.whisper(`Claimed **${FAUCET} test cUSDT** from the Sepolia faucet. Your balance stays encrypted.`, "system");

@@ -11,7 +11,7 @@ import { Gold, ICONS, PixelIcon, withCoins } from "./PixelIcon";
 import { MapModal, Minimap, PinChip } from "./MapView";
 import { MilkingPanel } from "./MilkingPanel";
 import { LifeShop } from "./LifeShop";
-import { OUTFITS, RIDES, useLife } from "@/game/life";
+import { OUTFITS, revealCusdt, RIDES, useLife } from "@/game/life";
 import { cropPrice, PEDDLER, useProgress } from "@/game/progress";
 import { FarmOffice, LevelChip, LevelUpCard } from "./FarmOffice";
 import { ChainPanel, VerifyPanel } from "./ChainPanel";
@@ -118,7 +118,7 @@ function CusdtBalance() {
   const cusdt = useGame((s) => s.cusdt);
   const [shown, setShown] = useState(false);
   return (
-    <button className="wallet__net wallet__cusdt" onClick={() => setShown((v) => !v)} title="Confidential token: click to decrypt">
+    <button className="wallet__net wallet__cusdt" onClick={() => { if (!shown) revealCusdt(); setShown(!shown); }} title="Confidential token: click to decrypt">
       {shown ? `${cusdt.toLocaleString("en-US")} cUSDT` : "🔒 ••• cUSDT"} · Sepolia
     </button>
   );

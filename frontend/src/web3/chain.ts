@@ -34,6 +34,22 @@ export const farmerName = (address: string) => NAMES[parseInt(address.slice(2, 6
 /** A real farmer growing a season right now: the beds they planted are public, what grows there is not. */
 export interface Rival { address: string; name: string; planted: number[]; resident: boolean }
 
+/**
+ * Zama's own confidential USDT on Sepolia (cUSDTMock, from the official testnet registry): an ERC-7984 wrapper
+ * around a test USDT that anyone may mint. The life shop pays with it onchain; the farming game itself uses cGOLD.
+ */
+export const CUSDT_ADDRESS = "0x4E7B06D78965594eB5EF5414c357ca21E1554491";
+const USDT_ADDRESS = "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0";
+const CUSDT_UNIT = BigInt(1_000_000); // 6 decimals, wrapped 1:1
+const CUSDT_ABI = [
+  "function wrap(address to, uint256 amount)",
+  "function confidentialTransfer(address to, bytes32 encryptedAmount, bytes inputProof) returns (bytes32)",
+  "function confidentialBalanceOf(address account) view returns (bytes32)",
+];
+const USDT_ABI = ["function mint(address to, uint256 amount)", "function approve(address spender, uint256 amount) returns (bool)"];
+/** Where shop payments and the money sent home go: the deployer's test address. */
+const TILL = (deployment as { deployer?: string }).deployer ?? null;
+
 /** Versus (raiding real players) needs a deployment with raidPlayer. */
 export const VERSUS_READY = (deployment as { abi: { name?: string }[] }).abi.some((x) => x.name === "raidPlayer");
 /** Sepolia's base fee sits near zero; a small fixed price keeps a whole season well under 0.002 ETH. */
@@ -162,7 +178,10 @@ const PLAIN: Record<string, string> = {
 export class FarmChain {
   readonly game: Contract;
   readonly reader: Contract;
+  readonly cusdt: Contract;
   readonly address: string;
+  private readonly usdt: Contract;
+  private readonly cusdtReader: Contract;
   private readonly signer: Signer;
   #auth: Promise<{ publicKey: string; privateKey: string; signature: string; start: number; days: number }> | null = null;
   #queue: Promise<unknown> = Promise.resolve();
@@ -173,6 +192,9 @@ export class FarmChain {
     this.address = player.address;
     this.game = new Contract(GAME_ADDRESS!, deployment.abi, this.signer);
     this.reader = new Contract(GAME_ADDRESS!, deployment.abi, provider());
+    this.cusdt = new Contract(CUSDT_ADDRESS, CUSDT_ABI, this.signer);
+    this.usdt = new Contract(USDT_ADDRESS, USDT_ABI, this.signer);
+    this.cusdtReader = new Contract(CUSDT_ADDRESS, CUSDT_ABI, provider());
   }
 
   /** Every move waits for the one before it: they land onchain in the order the player made them. */
@@ -259,9 +281,9 @@ export class FarmChain {
     return this.#auth;
   }
 
-  /** The contracts this player's permit covers: the game, and the cGOLD token that holds the purse. */
+  /** The contracts this player's permit covers: the game, the cGOLD token that holds the purse, and Zama's cUSDT. */
   get #contracts() {
-    return [GAME_ADDRESS!, ...(GOLD_ADDRESS ? [GOLD_ADDRESS] : [])];
+    return [GAME_ADDRESS!, ...(GOLD_ADDRESS ? [GOLD_ADDRESS] : []), CUSDT_ADDRESS];
   }
 
   /** Decrypt handles for this player alone (user decryption through the relayer), each held by `contract`. */
@@ -500,6 +522,50 @@ export class FarmChain {
     const clear = await this.decrypt(fresh.map((v) => v.outcome));
     useChain.setState({ visitsSeen: rows.length });
     return fresh.map((v) => ({ raider: v.raider, bed: Number(v.bed), outcome: Number(clear[v.outcome]) }));
+  }
+
+  // ------------------------------------------------------------ cUSDT (Zama's confidential USDT)
+
+  /** Decrypt this player's cUSDT balance, in whole dollars, at or after `block`. */
+  async cusdtBalance(block?: number): Promise<number> {
+    const h = await retry(() => this.cusdtReader.confidentialBalanceOf(this.address, block ? { blockTag: block } : {}) as Promise<string>);
+    if (/^0x0+$/.test(h)) return 0;
+    return Number(((await this.decrypt([h], CUSDT_ADDRESS))[h] as bigint) / CUSDT_UNIT);
+  }
+
+  /** Test cUSDT: mint Zama's test USDT and wrap it into an encrypted balance. Resolves to the new balance. */
+  claimCusdt(amount: number, label = "Test cUSDT") {
+    return this.enqueue(async () => {
+      const units = BigInt(amount) * CUSDT_UNIT;
+      const note = "Zama's cUSDTMock: test USDT wrapped into an encrypted ERC-7984 balance";
+      const t = track(`${label} · +${amount}`, `wrap(${amount} USDT)`, note);
+      await this.#send("mint(test USDT)", note, (o) => this.usdt.mint(this.address, units, o), t);
+      await this.#send("approve(cUSDT)", note, (o) => this.usdt.approve(CUSDT_ADDRESS, units, o), t);
+      const { receipt } = await this.#send(`wrap(${amount} USDT)`, note, (o) => this.cusdt.wrap(this.address, units, o), t);
+      t({ state: "decrypting" });
+      const balance = await this.cusdtBalance(receipt.blockNumber);
+      t({ state: "done" });
+      return balance;
+    });
+  }
+
+  /**
+   * Pay the shop with a confidential transfer: the amount is encrypted in the browser. Resolves to the new
+   * balance; a payment the balance can't cover moves nothing, as with any ERC-7984 transfer.
+   */
+  payCusdt(amount: number, label: string) {
+    return this.enqueue(async () => {
+      if (!TILL) throw new Error("This deployment has no shop address");
+      const note = "the amount is encrypted: only you and the shop can read it";
+      const t = track(label, "confidentialTransfer(shop, encAmount)", note);
+      const fhe = await loadFhevm();
+      const e = await retry(() => fhe.createEncryptedInput(CUSDT_ADDRESS, this.address).add64(BigInt(amount) * CUSDT_UNIT).encrypt(), 10);
+      const { receipt } = await this.#send("confidentialTransfer(shop, encAmount)", note, (o) => this.cusdt.confidentialTransfer(TILL, e.handles[0], e.inputProof, o), t);
+      t({ state: "decrypting" });
+      const balance = await this.cusdtBalance(receipt.blockNumber);
+      t({ state: "done" });
+      return balance;
+    });
   }
 
   startSeason() {

@@ -19,7 +19,7 @@ import { create } from "zustand";
 import { runtime } from "@/three/shared";
 import { farmChain, farmerName, NEIGHBOUR_INDEX, onchain, RIVAL_FARM, useChain } from "@/web3/chain";
 import { sfx } from "./audio";
-import { lifeOvernight, useLife } from "./life";
+import { lifeOvernight, syncCusdt, useLife } from "./life";
 import { cropPrice, EGG_PRICE, EGGS_PER_DAY, goalText, hasUpgrade, minuteMs, progressNewSeason, progressOvernight, useProgress, XP } from "./progress";
 import { FARMS, type FarmId, HOME_DOOR, HOME_WELL, parcelBeds, parcelOf, PARCELS, PLAYER_BEDS, PLOT_COUNT, plotLabel, plotPosition, SHIPPING_BIN } from "./world";
 
@@ -883,6 +883,8 @@ function newSeason() {
   });
   progressNewSeason(s.gold, rank >= 0 ? { season: s.season, rank: rank + 1 } : null);
   if (onchain()) chainMove("new season", () => farmChain()!.startSeason());
+  // onchain the prize is real test cUSDT: minted from Zama's test USDT and wrapped into your confidential balance
+  if (onchain() && s.festival?.winner.id === "player") syncCusdt("festival prize", () => farmChain()!.claimCusdt(PRIZE_CUSDT, "Festival prize"));
   const goals = useProgress.getState().goals.map(goalText).join(" · ");
   useGame.setState((st) => ({ gazette: st.gazette && { ...st.gazette, lines: [...st.gazette.lines, `📋 New season goals: **${goals}**.`] } }));
 }

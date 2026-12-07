@@ -5,7 +5,8 @@
  * confidential cUSDT transfer; nothing here changes who wins the festival.
  */
 import { useEffect, useState } from "react";
-import { FAUCET, OUTFITS, PAINTS, PARENTS, RIDES, type RideId, RING_PRICE, SUITORS, useLife } from "@/game/life";
+import { FAUCET, OUTFITS, PAINTS, PARENTS, revealCusdt, RIDES, type RideId, RING_PRICE, SUITORS, useLife } from "@/game/life";
+import { useChain } from "@/web3/chain";
 import { useGame } from "@/game/store";
 import { previewUrl, type AssetName } from "@/three/assets";
 import { ICONS, PixelIcon } from "./PixelIcon";
@@ -27,6 +28,7 @@ export function LifeShop() {
   const [tab, setTab] = useState<Tab>("look");
   const cusdt = useGame((s) => s.cusdt);
   const [shown, setShown] = useState(false);
+  const real = useChain((s) => s.mode === "onchain");
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && useLife.getState().openShop(false);
@@ -40,10 +42,10 @@ export function LifeShop() {
       <div className="panel life" onClick={(e) => e.stopPropagation()}>
         <div className="life__head">
           <h2 className="panel__title">cUSDT Shop</h2>
-          <button className="life__balance" onClick={() => setShown((v) => !v)} title="Your balance is encrypted: click to decrypt it for yourself">
+          <button className="life__balance" onClick={() => { if (!shown) revealCusdt(); setShown(!shown); }} title="Your balance is encrypted: click to decrypt it for yourself">
             {shown ? `${cusdt.toLocaleString("en-US")} cUSDT` : "🔒 ••• cUSDT"}
           </button>
-          <button className="mini-btn mini-btn--sleep" onClick={() => useLife.getState().claimFaucet()} title="Sepolia testnet only">+{FAUCET} test faucet</button>
+          <button className="mini-btn mini-btn--sleep" onClick={() => useLife.getState().claimFaucet()} title={real ? "Mints Zama's test USDT and wraps it into confidential cUSDT (3 transactions)" : "Sepolia testnet only"}>+{FAUCET} test faucet</button>
           <button className="mini-btn" onClick={close} title="Close (Esc)">✕</button>
         </div>
         <div className="life__tabs">
@@ -60,7 +62,12 @@ export function LifeShop() {
           {tab === "love" && <LoveTab />}
           {tab === "family" && <FamilyTab />}
         </div>
-        <p className="life__note">🔒 Paid with confidential cUSDT transfers (ERC-7984): amounts stay encrypted. Just for fun: none of this affects the festival.</p>
+        <p className="life__note">
+          {real
+            ? "🔒 Paid with Zama's own confidential USDT on Sepolia (cUSDTMock, ERC-7984): each purchase is a confidentialTransfer with an encrypted amount."
+            : "🔒 Paid with confidential cUSDT transfers (ERC-7984): amounts stay encrypted."}{" "}
+          Just for fun: none of this affects the festival.
+        </p>
       </div>
     </div>
   );
