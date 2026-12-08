@@ -54,7 +54,7 @@ async function main() {
     );
     await attempt(
       "anyone, by public decryption",
-      async () => (await fhevm.publicDecrypt([handle])).clearValues[handle],
+      async () => (await fhevm.publicDecrypt([handle])).clearValues[handle as `0x${string}`],
     );
     return;
   }
