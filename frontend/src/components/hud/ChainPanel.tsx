@@ -9,7 +9,7 @@ import { revealCusdt } from "@/game/life";
 import { applySave, autosave, readSave } from "@/game/save";
 import { Crop, Defense, useGame } from "@/game/store";
 import { plotLabel } from "@/game/world";
-import { farmChain, farmerName, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, VERSUS_READY, useChain, type TxState, type VerifiedSeason } from "@/web3/chain";
+import { farmChain, farmerName, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, VERSUS_READY, useChain, verifyFromLink, type TxState, type VerifiedSeason } from "@/web3/chain";
 import { addressUrl, existingBurner, txUrl } from "@/web3/wallet";
 import { ICONS, PixelIcon } from "./PixelIcon";
 
@@ -30,10 +30,14 @@ const CONNECT_STEPS = [
   { stage: "Opening your farm", label: "Opening your farm on Sepolia" },
 ];
 
+/** A full season played on Sepolia (the one in the README): its Verify panel opens from the title screen. */
+const SAMPLE_FINALIZE = "0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2";
+
 /** Title screen: start onchain (burner wallet + sponsor), restoring the farm if a season is already running. */
 export function PlayOnchainButton() {
   const stage = useChain((s) => s.stage);
   const error = useChain((s) => s.error);
+  const verifying = useChain((s) => s.verifying);
   const [busy, setBusy] = useState(false);
   const play = async () => {
     setBusy(true);
@@ -108,6 +112,18 @@ export function PlayOnchainButton() {
       ) : (
         <small className="onchain-entry__note">
           {error ?? (ONCHAIN_READY ? "No extension, no faucet: a wallet is made in your browser and topped up with test ETH." : "Onchain play opens once the contract is deployed.")}
+          {ONCHAIN_READY && (
+            <>
+              <br />
+              {verifying ? (
+                "⏳ Reading a finished season from Sepolia and decrypting it…"
+              ) : (
+                <button className="link-btn" onClick={() => verifyFromLink(SAMPLE_FINALIZE).catch((e) => useChain.setState({ error: `Couldn't verify that season: ${(e as Error).message ?? e}` }))}>
+                  Or check a finished season first: no wallet, about a minute
+                </button>
+              )}
+            </>
+          )}
         </small>
       )}
     </div>
@@ -182,14 +198,20 @@ const nightMatches = (v: VerifiedSeason, n: VerifiedSeason["nights"][number]) =>
  */
 export function VerifyPanel() {
   const v = useChain((s) => s.verified);
+  const me = useChain((s) => s.address);
   const cutscene = useGame((s) => s.cutscene);
   if (!v || cutscene) return null;
+  // opened from a ?verify= link: someone else's season, read with no wallet
+  const theirs = v.player.toLowerCase() !== me?.toLowerCase();
   const byBed = new Map(v.beds.map((b) => [b.bed, b]));
   return (
     <div className="gazette-backdrop">
       <div className="gazette verify">
         <div className="gazette__mast">The Hushfarm Gazette</div>
-        <div className="gazette__date">Festival edition · Season {v.season} · verified onchain</div>
+        <div className="gazette__date">
+          Festival edition · Season {v.season}
+          {theirs && ` of ${farmerName(v.player)} (${v.player.slice(0, 6)}…${v.player.slice(-4)})`} · verified onchain
+        </div>
         <div className="verify__result">
           <span>
             Earned <b className="hl-gold">{v.earnings.toLocaleString("en-US")} gold</b>
@@ -198,13 +220,13 @@ export function VerifyPanel() {
         </div>
         {v.replayFailed ? (
           <p className="verify__lead">
-            The season is verified, but the testnet relayer is busy and the replay of your field didn&apos;t load.{" "}
+            The season is verified, but the testnet relayer is busy and the replay of the field didn&apos;t load.{" "}
             <button className="link-btn" onClick={() => farmChain()?.verifySeason(v.finalizeTx).catch(() => {})}>
               Load the replay again
             </button>
           </p>
         ) : (
-          <p className="verify__lead">Your field was secret all season. Now anyone can decrypt it:</p>
+          <p className="verify__lead">{theirs ? "This field was secret all season. Now anyone can decrypt it, and you just did:" : "Your field was secret all season. Now anyone can decrypt it:"}</p>
         )}
         <div className="verify__grid">
           {Array.from({ length: 16 }, (_, i) => {
@@ -275,10 +297,10 @@ export function VerifyPanel() {
               HushfarmGame ↗
             </a>
           </li>
-          <li>Anyone can repeat it: public-decrypt <code>seasonHandles(you)</code> and call <code>finalize</code>, which accepts only KMS-signed values, once.</li>
+          <li>Anyone can repeat it: public-decrypt <code>seasonHandles(player)</code> and call <code>finalize</code>, which accepts only KMS-signed values, once. Every ✓ above was recomputed in your browser from the decrypted inputs and the game&apos;s rules.</li>
         </ul>
         <button className="big-btn" onClick={() => useChain.setState({ verified: null })}>
-          Back to the farm
+          {theirs ? "Close" : "Back to the farm"}
         </button>
       </div>
     </div>

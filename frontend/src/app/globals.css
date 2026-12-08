@@ -299,6 +299,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .shop__item b { font-family: var(--font-display); color: var(--gold-300); }
 
 .gazette-backdrop { position: absolute; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(15, 9, 4, 0.55); pointer-events: auto; animation: fade-in 0.4s ease; }
+/* a season opened from a ?verify= link sits over the title screen */
+.title-screen ~ .gazette-backdrop { z-index: 95; }
 .gazette { width: min(520px, 92vw); padding: 22px 26px 20px; color: #2b1d10; background: #f4e7c8; border: 3px solid #2b1d10; box-shadow: 0 0 0 6px #b98a45, 0 18px 40px rgba(0, 0, 0, 0.5); }
 .gazette__mast { font-family: var(--font-display); font-size: 34px; text-align: center; border-bottom: 3px double #2b1d10; padding-bottom: 6px; }
 .gazette__date { margin: 6px 0 10px; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }

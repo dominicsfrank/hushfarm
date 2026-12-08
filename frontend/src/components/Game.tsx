@@ -5,9 +5,10 @@ import { useLife } from "@/game/life";
 import { useProgress } from "@/game/progress";
 import { useGame } from "@/game/store";
 import { plotPosition } from "@/game/world";
-import { farmChain, useChain } from "@/web3/chain";
+import { farmChain, useChain, verifyFromLink } from "@/web3/chain";
 import { AudioDirector, MuteButton } from "./hud/AudioDirector";
 import { CutsceneOverlay } from "./hud/CutsceneOverlay";
+import { VerifyPanel } from "./hud/ChainPanel";
 import { Hud } from "./hud/Hud";
 import { LoadingScreen, StartScreen } from "./hud/StartScreen";
 
@@ -19,6 +20,9 @@ export default function Game() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") Object.assign(window, { __game: useGame, __life: useLife, __progress: useProgress, __chain: useChain, __farmChain: farmChain, __plotPosition: plotPosition });
     const id = setInterval(() => useGame.getState().tick(Date.now()), 250);
+    // ?verify=<finalize tx>: open that season's Verify panel on the title screen, no wallet needed
+    const tx = new URLSearchParams(location.search).get("verify");
+    if (tx && /^0x[0-9a-fA-F]{64}$/.test(tx)) verifyFromLink(tx).catch((e) => useChain.setState({ error: `Couldn't verify that season: ${(e as Error).message ?? e}` }));
     return () => clearInterval(id);
   }, []);
   return (
@@ -32,7 +36,10 @@ export default function Game() {
           <CutsceneOverlay />
         </>
       ) : (
-        <StartScreen />
+        <>
+          <StartScreen />
+          <VerifyPanel />
+        </>
       )}
     </main>
   );

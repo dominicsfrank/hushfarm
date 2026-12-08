@@ -14,7 +14,7 @@ import type { FhevmInstance } from "@zama-fhe/relayer-sdk/web";
 import { create } from "zustand";
 import { FARMS, plotLabel } from "@/game/world";
 import deployment from "./deployment.json";
-import { burner, fund, nextRpc, type Player, pickRpc, provider, RPC_URL } from "./wallet";
+import { archiveProvider, burner, fund, nextRpc, type Player, pickRpc, provider, RPC_URL } from "./wallet";
 
 export const GAME_ADDRESS = (deployment as { address: string | null }).address;
 /** The players' purses: Hushfarm Gold (cGOLD), an ERC-7984 confidential token the game mints and burns. */
@@ -64,6 +64,8 @@ export type TxState = "encrypting" | "sending" | "confirmed" | "decrypting" | "d
 export interface ChainTx { id: number; label: string; fn: string; note: string; hash?: string; state: TxState }
 /** A finished season as anyone can check it: KMS-signed results, the revealed board and the finalize transaction. */
 export interface VerifiedSeason {
+  /** whose season this is: the player, or anyone's when opened from a ?verify= link */
+  player: string;
   season: number;
   earnings: number;
   golden: boolean;
@@ -102,8 +104,10 @@ interface ChainState {
   rival: Rival | null;
   /** Versus: how many visits to your farm this season you have already been told about. */
   visitsSeen: number;
+  /** A season's replay is being loaded (after a festival, or from a ?verify= link). */
+  verifying: boolean;
 }
-export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false, verified: null, play: "solo", rivals: [], rival: null, visitsSeen: 0 }));
+export const useChain = create<ChainState>(() => ({ mode: "practice", stage: null, error: null, address: null, kind: null, txs: [], purse: null, busy: false, verified: null, play: "solo", rivals: [], rival: null, visitsSeen: 0, verifying: false }));
 export const onchain = () => useChain.getState().mode === "onchain";
 
 let txId = 0;
@@ -192,6 +196,8 @@ const PLAIN: Record<string, string> = {
 export class FarmChain {
   readonly game: Contract;
   readonly reader: Contract;
+  /** The same contract through an archive node, for reading past seasons. */
+  private readonly past: Contract;
   readonly cusdt: Contract;
   readonly address: string;
   private readonly usdt: Contract;
@@ -206,6 +212,7 @@ export class FarmChain {
     this.address = player.address;
     this.game = new Contract(GAME_ADDRESS!, deployment.abi, this.signer);
     this.reader = new Contract(GAME_ADDRESS!, deployment.abi, provider());
+    this.past = new Contract(GAME_ADDRESS!, deployment.abi, archiveProvider());
     this.cusdt = new Contract(CUSDT_ADDRESS, CUSDT_ABI, this.signer);
     this.usdt = new Contract(USDT_ADDRESS, USDT_ABI, this.signer);
     this.cusdtReader = new Contract(CUSDT_ADDRESS, CUSDT_ABI, provider());
@@ -271,6 +278,11 @@ export class FarmChain {
   /** Read at (or after) the block of our last transaction, so a lagging RPC node never answers from the past. */
   #read<T>(fn: string, args: unknown[], block?: number): Promise<T> {
     return retry(() => this.reader[fn](...args, block ? { blockTag: block } : {}) as Promise<T>);
+  }
+
+  /** Read at a past block: the archive node first, the live RPC if that fails (fine for recent blocks). */
+  #readAt<T>(fn: string, args: unknown[], block: number): Promise<T> {
+    return retry(() => (this.past[fn](...args, { blockTag: block }) as Promise<T>).catch(() => this.reader[fn](...args, { blockTag: block }) as Promise<T>));
   }
 
   async #encrypt8(v: number) {
@@ -446,20 +458,30 @@ export class FarmChain {
     });
   }
 
-  /** Load the replay of a finished season again, from its finalize transaction (any player's, `who`). */
-  async verifySeason(finalizeTx: string, who = this.address) {
-    const receipt = await retry(async () => {
-      const r = await provider().getTransactionReceipt(finalizeTx);
-      if (!r) throw new Error("finalize transaction not found yet");
-      return r;
-    });
-    await this.#showVerified(receipt.blockNumber, finalizeTx, who);
+  /** Load the replay of a finished season again, from its finalize transaction (the player is read from it). */
+  async verifySeason(finalizeTx: string) {
+    useChain.setState({ verifying: true });
+    try {
+      // the live RPC may not serve an older transaction by hash: the archive node can
+      const [tx, receipt] = await retry(async () => {
+        for (const p of [provider(), archiveProvider()]) {
+          const [t, r] = await Promise.all([p.getTransaction(finalizeTx).catch(() => null), p.getTransactionReceipt(finalizeTx).catch(() => null)]);
+          if (t && r) return [t, r] as const;
+        }
+        throw new Error("finalize transaction not found yet");
+      }, 8);
+      const call = this.game.interface.parseTransaction(tx);
+      if (call?.name !== "finalize" || receipt.status !== 1) throw new Error("not a successful finalize transaction");
+      await this.#showVerified(receipt.blockNumber, finalizeTx, call.args[0] as string);
+    } finally {
+      useChain.setState({ verifying: false });
+    }
   }
 
   /** The board was secret all season; now anyone can decrypt it, and so do we, to show what was hidden. */
   async #showVerified(block: number, finalizeTx: string, who: string) {
-    const [season, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [who], block);
-    const result = { season: Number(season), earnings: Number(earnings), golden, finalizeTx };
+    const [season, earnings, golden] = await this.#readAt<[bigint, bigint, boolean]>("finalResult", [who], block);
+    const result = { player: who, season: Number(season), earnings: Number(earnings), golden, finalizeTx };
     // a busy relayer can outlast one round of retries: give it a few, then let the player ask again
     for (let attempt = 1; ; attempt++) {
       try {
@@ -482,7 +504,7 @@ export class FarmChain {
     const zero = /^0x0+$/;
     const slots: { bed: number; crop?: string; defense?: string }[] = [];
     for (let bed = 0; bed < 16; bed++) {
-      const [crop, defense] = await Promise.all([this.#read<string>("cropHandle", [who, bed], block), this.#read<string>("defenseHandle", [who, bed], block)]);
+      const [crop, defense] = await Promise.all([this.#readAt<string>("cropHandle", [who, bed], block), this.#readAt<string>("defenseHandle", [who, bed], block)]);
       if (!zero.test(crop) || !zero.test(defense)) slots.push({ bed, crop: zero.test(crop) ? undefined : crop, defense: zero.test(defense) ? undefined : defense });
     }
     type RaidRow = { rival?: string; farm: bigint; bed: bigint; outcome: string; sealedTrap: string };
@@ -493,9 +515,9 @@ export class FarmChain {
     // ethers returns Result objects: copy them into plain arrays, since flatMap on an empty Result yields [0]
     const [raidRows, nightRows, visitRows] = (
       await Promise.all([
-        this.#read<RaidRow[]>("raidReplay", [who], block),
-        this.#read<NightRow[]>("nightReplay", [who], block),
-        versus ? this.#read<VisitRow[]>("visitReplay", [who], block) : Promise.resolve([] as VisitRow[]),
+        this.#readAt<RaidRow[]>("raidReplay", [who], block),
+        this.#readAt<NightRow[]>("nightReplay", [who], block),
+        versus ? this.#readAt<VisitRow[]>("visitReplay", [who], block) : Promise.resolve([] as VisitRow[]),
       ])
     ).map((rows: unknown[]) => Array.from(rows)) as [RaidRow[], NightRow[], VisitRow[]];
     const handles = [
@@ -621,6 +643,19 @@ export class FarmChain {
 
 let chain: FarmChain | null = null;
 export const farmChain = () => chain;
+
+/**
+ * Open a finished season's Verify panel from a link (?verify=<finalize tx>), with no wallet and no ETH: reading the
+ * chain and public decryption need neither, so a throwaway key that never signs anything is enough.
+ */
+export async function verifyFromLink(finalizeTx: string) {
+  if (!ONCHAIN_READY) return;
+  if (!chain) {
+    const reader = Wallet.createRandom();
+    chain = new FarmChain({ signer: reader.connect(provider()), address: reader.address, kind: "burner" });
+  }
+  await chain.verifySeason(finalizeTx);
+}
 
 /**
  * Switch to onchain play: keys, burner wallet, test ETH from the sponsor, then

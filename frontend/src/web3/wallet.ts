@@ -46,6 +46,11 @@ export function pickRpc(): Promise<string> {
   return picked;
 }
 
+/** Reading a finished season as it stood at finalize needs an archive node: publicnode prunes history after days. */
+const ARCHIVE_RPC = process.env.NEXT_PUBLIC_SEPOLIA_ARCHIVE_RPC ?? "https://sepolia.gateway.tenderly.co";
+let archived: JsonRpcProvider | null = null;
+export const archiveProvider = () => (archived ??= new JsonRpcProvider(ARCHIVE_RPC, 11155111, { staticNetwork: true }));
+
 /** Move on to the next RPC after one failed us. */
 export function nextRpc() {
   RPC_URL = RPCS[(RPCS.indexOf(RPC_URL) + 1) % RPCS.length];
