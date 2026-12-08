@@ -50,7 +50,7 @@ privately), operators. Only the game that deployed it can `mint` and `burn`.
 
 ```bash
 npm ci
-npm test            # 43 tests on the FHEVM mock, prints and asserts the HCU per transaction
+npm test            # 44 tests on the FHEVM mock, prints and asserts the HCU per transaction
 npm run coverage    # 100% statements, lines and functions
 npm run lint        # solhint, ESLint, Prettier
 ```

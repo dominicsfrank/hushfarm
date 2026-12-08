@@ -603,6 +603,22 @@ describe("HushfarmGame", function () {
       const forged = ethers.AbiCoder.defaultAbiCoder().encode(["uint64", "bool"], [99999, true]);
       await expect(game.finalize(alice.address, forged, res.decryptionProof)).to.be.reverted;
     });
+
+    it("refuses another player's signed season, and a season twice", async function () {
+      await game.connect(alice).startSeason();
+      await game.connect(bob).startSeason();
+      // two different seasons: alice harvests a carrot, bob earns nothing
+      await plant(alice, 0, CARROT);
+      await nights(alice, 3);
+      await game.connect(alice).harvest(0);
+      await nights(alice, 4);
+      await nights(bob, 7);
+      // bob's cleartexts and KMS proof are genuine, but they sign bob's handles, not alice's
+      const bobs = await fhevm.publicDecrypt([...(await game.seasonHandles(bob.address))]);
+      await expect(game.finalize(alice.address, bobs.abiEncodedClearValues, bobs.decryptionProof)).to.be.reverted;
+      await game.finalize(bob.address, bobs.abiEncodedClearValues, bobs.decryptionProof);
+      await expect(game.finalize(bob.address, bobs.abiEncodedClearValues, bobs.decryptionProof)).to.be.reverted;
+    });
   });
 
   describe("land", function () {

@@ -11,7 +11,7 @@ The crops and traps on your field, every raid's outcome and every coin in your p
 ![Network](https://img.shields.io/badge/network-Sepolia-6b5bd6)
 ![Zama FHEVM](https://img.shields.io/badge/Zama-FHEVM-ffd208)
 ![ERC-7984](https://img.shields.io/badge/purse-ERC--7984%20cGOLD-d9a441)
-![Tests](https://img.shields.io/badge/contract%20tests-43%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/contract%20tests-44%20passing-2ea44f)
 ![Coverage](https://img.shields.io/badge/line%20coverage-100%25-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -41,7 +41,7 @@ The crops and traps on your field, every raid's outcome and every coin in your p
 | **1 minute** | Open [a finished season's Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), or press *Or check a finished season first* on the title screen | A real Sepolia season, read as it stood at `finalize` and publicly decrypted **in your browser**: the field that was secret all season, each raid next to the trap that decided it with a ✓ recomputed from the rules, the `finalize` transaction. No wallet, no ETH; about 30 seconds to load. |
 | **10 minutes** | **⚡ Fast Season** → **Play onchain** → **Solo**, then the [five steps below](#judge-a-full-season-in-about-ten-minutes) | Your own season: secret seeds, a hidden trap, a raid on a bed sealed by `FHE.randEuint8`, seven nights, and your festival verified with the Zama KMS signatures. |
 | **5 more minutes** | Title screen → **Versus** | A raid on another player's bed (or a labelled resident farm): you learn your outcome, they get a report, neither sees the other's field. |
-| **A terminal** | `cd contracts && npm ci && npm test` (43 tests, ~4 s) · `FINALIZE_TX=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2 npx hardhat run scripts/verify-season.ts --network sepolia` | Every rule on the FHEVM mock, with HCU per transaction; then the same season re-checked from the chain alone, with no key ([output](docs/FAIRNESS.md#check-a-season-yourself)). |
+| **A terminal** | `cd contracts && npm ci && npm test` (44 tests, ~4 s) · `FINALIZE_TX=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2 npx hardhat run scripts/verify-season.ts --network sepolia` | Every rule on the FHEVM mock, with HCU per transaction; then the same season re-checked from the chain alone, with no key ([output](docs/FAIRNESS.md#check-a-season-yourself)). |
 
 ## Judge a full season in about ten minutes
 
@@ -279,7 +279,7 @@ testnet relayer is busy.
 
 | Path | What |
 | --- | --- |
-| [contracts/](contracts) | `HushfarmGame.sol` and `HushfarmGold.sol` (cGOLD), 43 tests on the FHEVM mock, a Sepolia end-to-end test, the keeper, the resident farms and two read-only checks, `verify-season.ts` and `peek.ts` ([details](contracts/README.md)) |
+| [contracts/](contracts) | `HushfarmGame.sol` and `HushfarmGold.sol` (cGOLD), 44 tests on the FHEVM mock, a Sepolia end-to-end test, the keeper, the resident farms and two read-only checks, `verify-season.ts` and `peek.ts` ([details](contracts/README.md)) |
 | [frontend/](frontend) | the game: Next.js 15, three.js through React Three Fiber, zustand |
 | [frontend/src/game/](frontend/src/game) | the rules, the season clock, levels and upgrades, with tests that keep them equal to the contract's |
 | [frontend/src/web3/](frontend/src/web3) | `FarmChain` (Sepolia + Zama relayer), the burner wallet |
@@ -292,7 +292,7 @@ testnet relayer is busy.
 ```bash
 cd contracts
 npm ci
-npm test                                                       # 43 tests, prints the HCU per transaction
+npm test                                                       # 44 tests, prints the HCU per transaction
 npm run coverage                                               # 100% lines and functions
 npx hardhat test --network sepolia test/HushfarmGameSepolia.ts # one real season on Sepolia
 
@@ -316,10 +316,10 @@ still works.
 | raids | 5 | sealed beds drawn by onchain randomness, in range, once; only the raider learns the outcome |
 | versus | 7 | two-sided secrets, the dog's fine to its owner, the visit replayed at the owner's festival, the same gas for every outcome |
 | night thieves | 1 | each report matches the hidden trap |
-| festival | 6 | KMS-signed `finalize`, once; forged cleartexts rejected; the replay matches the traps; sealed beds secret until then |
+| festival | 7 | KMS-signed `finalize`, once; forged cleartexts and another player's signed season rejected; the replay matches the traps; sealed beds secret until then |
 | land and sealed auction | 6 | a failed purchase looks like a successful one; only the winning bid is revealed |
 | Sepolia end to end | 1 | the season above, on the real network |
-| frontend (Vitest) | 10 | Practice rules equal to the contract's (8); saves come back intact (2) |
+| frontend (Vitest) | 15 | Practice rules equal to the contract's (8); the Verify panel's checks equal the contract's rules for every crop and trap (5); saves come back intact (2) |
 
 Controls: **WASD** move · **Shift** run · **click** a bed to walk there and act · **V** or the buttons switch camera ·
 **Q/E** or right-drag to rotate · **scroll** to zoom.

@@ -24,14 +24,13 @@ const config: HardhatUserConfig = {
   namedAccounts: {
     deployer: 0,
   },
+  // one Etherscan API v2 key covers every chain, Sepolia included
   etherscan: {
-    apiKey: {
-      sepolia: vars.get("ETHERSCAN_API_KEY", ""),
-    },
+    apiKey: vars.get("ETHERSCAN_API_KEY", ""),
   },
-  // Sourcify needs no API key; Etherscan verification also runs when ETHERSCAN_API_KEY is set
+  // this plugin version still calls Sourcify's removed v1 API
   sourcify: {
-    enabled: true,
+    enabled: false,
   },
   gasReporter: {
     currency: "USD",

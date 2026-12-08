@@ -4,6 +4,7 @@
  * the live list of transactions (encrypt → send → confirm → decrypt) with
  * Etherscan links, plus the encrypted purse the player can decrypt.
  */
+import { nightMatches, raidMatches } from "@/game/verify";
 import { useEffect, useState } from "react";
 import { revealCusdt } from "@/game/life";
 import { applySave, autosave, readSave } from "@/game/save";
@@ -184,13 +185,6 @@ const CROP_NAME = ["empty", "carrot", "pumpkin", "Golden Crop"];
 const RAID_RESULT: Record<number, string> = { 0: "empty bed", 1: "stole a carrot", 2: "stole a pumpkin", 3: "stole the Golden Crop", 4: "caught by the dog", 5: "scared off", 6: "dug up a decoy" };
 const NIGHT_RESULT = (r: number) => (r === 1 ? "thief scared off" : r === 2 ? "thief fooled" : r >= 10 ? `${CROP_NAME[r - 10] ?? "crop"} taken` : "nothing taken");
 const trapAt = (v: VerifiedSeason, bed: number) => v.beds.find((b) => b.bed === bed)?.defense ?? 0;
-/** The same rules as HushfarmGame.raid(): a dog catches you, a scarecrow scares you, a decoy fools you. */
-const raidMatches = (r: { trap: number; outcome: number }) => (r.trap === 2 ? r.outcome === 4 : r.trap === 1 ? r.outcome === 5 : r.trap === 3 ? r.outcome === 6 : r.outcome <= 3);
-/** The same rules as HushfarmGame.endDay(): your scarecrow or dog scares the thief off, a decoy fools them. */
-const nightMatches = (v: VerifiedSeason, n: VerifiedSeason["nights"][number]) => {
-  const t = trapAt(v, n.bed);
-  return t === 1 || t === 2 ? n.report === 1 : t === 3 ? n.report === 2 : n.report === 0 || n.report >= 10;
-};
 
 /**
  * After the festival: the season as anyone can check it. The results were decrypted by the Zama KMS and their
@@ -256,7 +250,7 @@ export function VerifyPanel() {
                 ) : (
                   <tr key={`r${i}`}>
                     <td>Raid · {neighbourName(r.farm)} {plotLabel(r.bed)}</td>
-                    <td>{TRAP_NAME[r.trap]} was hidden there</td>
+                    <td>{r.trap ? `${TRAP_NAME[r.trap]} was hidden there` : `no trap, ${CROP_NAME[r.crop] ?? "nothing"} grew there`}</td>
                     <td>{RAID_RESULT[r.outcome] ?? "?"}</td>
                     <td className="verify__ok">{raidMatches(r) ? "✓" : "✗"}</td>
                   </tr>
@@ -269,7 +263,7 @@ export function VerifyPanel() {
                   </td>
                   <td>{x.trap ? `your ${TRAP_NAME[x.trap]}` : "no trap"}</td>
                   <td>{RAID_RESULT[x.outcome] ?? "?"}</td>
-                  <td className="verify__ok">{raidMatches({ trap: x.trap, outcome: x.outcome }) ? "✓" : "✗"}</td>
+                  <td className="verify__ok">{raidMatches(x) ? "✓" : "✗"}</td>
                 </tr>
               ))}
               {v.nights.map((n, i) =>
@@ -278,7 +272,7 @@ export function VerifyPanel() {
                     <td>Night {i + 1} · thief at {plotLabel(n.bed)}</td>
                     <td>{trapAt(v, n.bed) ? `your ${TRAP_NAME[trapAt(v, n.bed)]}` : "no trap"}</td>
                     <td>{NIGHT_RESULT(n.report)}</td>
-                    <td className="verify__ok">{nightMatches(v, n) ? "✓" : "✗"}</td>
+                    <td className="verify__ok">{nightMatches(trapAt(v, n.bed), n.report) ? "✓" : "✗"}</td>
                   </tr>
                 ),
               )}

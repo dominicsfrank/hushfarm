@@ -73,7 +73,7 @@ export interface VerifiedSeason {
   beds: { bed: number; crop: number; defense: number }[];
   /** the season replayed: each raid's outcome with the trap that was really sealed on that bed (a rival's trap
    *  stays theirs until their own festival: `trap` is -1) */
-  raids: { rival: string | null; farm: number; bed: number; outcome: number; trap: number }[];
+  raids: { rival: string | null; farm: number; bed: number; outcome: number; crop: number; trap: number }[];
   /** versus: rivals' raids on your farm, with your crop and trap that night */
   visits: { raider: string; bed: number; outcome: number; crop: number; trap: number }[];
   /** each night: the bed a thief tried (255: nobody) and the report */
@@ -507,7 +507,7 @@ export class FarmChain {
       const [crop, defense] = await Promise.all([this.#readAt<string>("cropHandle", [who, bed], block), this.#readAt<string>("defenseHandle", [who, bed], block)]);
       if (!zero.test(crop) || !zero.test(defense)) slots.push({ bed, crop: zero.test(crop) ? undefined : crop, defense: zero.test(defense) ? undefined : defense });
     }
-    type RaidRow = { rival?: string; farm: bigint; bed: bigint; outcome: string; sealedTrap: string };
+    type RaidRow = { rival?: string; farm: bigint; bed: bigint; outcome: string; sealedCrop: string; sealedTrap: string };
     type VisitRow = { raider: string; bed: bigint; outcome: string; crop: string; defense: string };
     const versus = VERSUS_READY;
     const isRival = (r: RaidRow) => !!r.rival && !/^0x0+$/.test(r.rival);
@@ -522,7 +522,7 @@ export class FarmChain {
     ).map((rows: unknown[]) => Array.from(rows)) as [RaidRow[], NightRow[], VisitRow[]];
     const handles = [
       ...slots.flatMap((x) => [x.crop, x.defense].filter((h): h is string => !!h)),
-      ...raidRows.flatMap((r) => (isRival(r) ? [r.outcome] : [r.outcome, r.sealedTrap])),
+      ...raidRows.flatMap((r) => (isRival(r) ? [r.outcome] : [r.outcome, r.sealedCrop, r.sealedTrap])),
       ...visitRows.flatMap((v) => [v.outcome, v.crop, v.defense]),
       ...nightRows.filter((n) => Number(n.thiefBed) !== 255).map((n) => n.report),
     ];
@@ -530,7 +530,7 @@ export class FarmChain {
     const value = (h?: string) => (h ? Number((clearValues as Record<string, bigint>)[h] ?? 0) : 0);
     return {
       beds: slots.map((x) => ({ bed: x.bed, crop: value(x.crop), defense: value(x.defense) })).filter((x) => x.crop || x.defense),
-      raids: raidRows.map((r) => ({ rival: isRival(r) ? r.rival! : null, farm: Number(r.farm), bed: Number(r.bed), outcome: value(r.outcome), trap: isRival(r) ? -1 : value(r.sealedTrap) })),
+      raids: raidRows.map((r) => ({ rival: isRival(r) ? r.rival! : null, farm: Number(r.farm), bed: Number(r.bed), outcome: value(r.outcome), crop: isRival(r) ? -1 : value(r.sealedCrop), trap: isRival(r) ? -1 : value(r.sealedTrap) })),
       visits: visitRows.map((v) => ({ raider: v.raider, bed: Number(v.bed), outcome: value(v.outcome), crop: value(v.crop), trap: value(v.defense) })),
       nights: nightRows.map((n) => ({ bed: Number(n.thiefBed), report: Number(n.thiefBed) === 255 ? 0 : value(n.report) })),
     };
