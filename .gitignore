@@ -24,3 +24,7 @@ frontend/public/kms_lib_bg.wasm
 video/*
 !video/VIDEO_SCRIPT.md
 !video/*.srt
+
+# raw screen and webcam recordings (large, and they show a face)
+*.mov
+.scratch-docs-review/
