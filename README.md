@@ -3,7 +3,7 @@
 **Everyone sees the sprouts. Nobody knows what grows.**
 
 A cozy voxel farming and bluffing game for the **Zama Developer Program, Mainnet Season 5: Confidential Gaming**.
-Every crop, every hidden trap, every raid and every coin in your purse is an FHE ciphertext on Sepolia.
+The crops and traps on your field, every raid's outcome and every coin in your purse are FHE ciphertexts on Sepolia.
 
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
@@ -11,7 +11,7 @@ Every crop, every hidden trap, every raid and every coin in your purse is an FHE
 ![Network](https://img.shields.io/badge/network-Sepolia-6b5bd6)
 ![Zama FHEVM](https://img.shields.io/badge/Zama-FHEVM-ffd208)
 ![ERC-7984](https://img.shields.io/badge/purse-ERC--7984%20cGOLD-d9a441)
-![Tests](https://img.shields.io/badge/contract%20tests-42%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/contract%20tests-43%20passing-2ea44f)
 ![Coverage](https://img.shields.io/badge/line%20coverage-100%25-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -19,19 +19,29 @@ Every crop, every hidden trap, every raid and every coin in your purse is an FHE
 
 ![A night raid on a sealed neighbour's bed, then the festival Gazette replaying the season with a check per result](docs/media/hushfarm.gif)
 
+- **Play:** [hushfarm.vercel.app](https://hushfarm.vercel.app), in any desktop browser, no wallet needed.
 - **Contracts on Sepolia:** `HushfarmGame`
   [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A)
   and its purse token `HushfarmGold` (cGOLD, ERC-7984)
   [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f)
-- **Play:** open the game and choose **Play onchain**. A wallet is made in your browser and topped up with test ETH,
+- **How to play:** choose **Play onchain**. A wallet is made in your browser and topped up with test ETH,
   so you need no extension and no faucet. Pick **Solo** (raid neighbours sealed by onchain randomness) or **Versus**
   (raid real players, who can raid you). **Practice offline** plays the same rules without transactions. Your farm is
   saved in the browser, so **Continue** picks up where you left off. **⚡ Fast Season** squeezes a day into two
   minutes; going to bed early ends a day at once, so a whole season and its festival fit in about ten minutes
   ([the judge's path](#judge-a-full-season-in-about-ten-minutes)).
 - **For judges:** [docs/RUBRIC.md](docs/RUBRIC.md) maps every criterion to code, tests and transactions;
-  [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md) lists every secret; [docs/FAIRNESS.md](docs/FAIRNESS.md) shows how
-  to verify a season yourself.
+  [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md) lists every secret and shows a stranger being refused;
+  [docs/FAIRNESS.md](docs/FAIRNESS.md) shows how to verify a season yourself.
+
+## Judges start here
+
+| You have | Do this | You will see |
+| --- | --- | --- |
+| **1 minute** | Open [a finished season's Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), or press *Or check a finished season first* on the title screen | A real Sepolia season, read as it stood at `finalize` and publicly decrypted **in your browser**: the field that was secret all season, each raid next to the trap that decided it with a ✓ recomputed from the rules, the `finalize` transaction. No wallet, no ETH; about 30 seconds to load. |
+| **10 minutes** | **⚡ Fast Season** → **Play onchain** → **Solo**, then the [five steps below](#judge-a-full-season-in-about-ten-minutes) | Your own season: secret seeds, a hidden trap, a raid on a bed sealed by `FHE.randEuint8`, seven nights, and your festival verified with the Zama KMS signatures. |
+| **5 more minutes** | Title screen → **Versus** | A raid on another player's bed (or a labelled resident farm): you learn your outcome, they get a report, neither sees the other's field. |
+| **A terminal** | `cd contracts && npm ci && npm test` (43 tests, ~4 s) · `FINALIZE_TX=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2 npx hardhat run scripts/verify-season.ts --network sepolia` | Every rule on the FHEVM mock, with HCU per transaction; then the same season re-checked from the chain alone, with no key ([output](docs/FAIRNESS.md#check-a-season-yourself)). |
 
 ## Judge a full season in about ten minutes
 
@@ -61,7 +71,7 @@ Optional: **Versus** (step 1) raids a real farmer's beds instead (three labelled
 the **Shop** pays in Zama's confidential cUSDT (+200 from the test faucet, then buy an outfit). If the testnet relayer
 is slow, the game says so and keeps playing; **Practice offline** runs the same rules without transactions.
 
-## Why this game cannot exist on a public chain
+## A farm of secrets needs FHE
 
 A farming game with thieves only works if your field is a secret. On a transparent chain anyone can read your beds
 and your traps: every raid would hit the unguarded pumpkin, nobody would ever dig up a decoy, and the one Golden Seed
@@ -70,7 +80,7 @@ you hid would be the first thing stolen. The bluff is dead before the first nigh
 Hushfarm keeps the field encrypted. Your neighbours see **that** you planted, never **what**. A thief sees **which**
 bed they dug up, never what was guarding it until it is too late. The sharpest consequence: **a guard dog, a
 scarecrow, a decoy and an empty bed all look exactly the same onchain**, so every night is a real gamble for both
-sides.
+sides (once a bed has had a `hideTrap` call, see [Public on purpose](#public-on-purpose-and-why)).
 
 | | Public chain | Commit-reveal | Hushfarm (FHE) |
 | --- | --- | --- | --- |
@@ -111,12 +121,17 @@ morning ("Basil dug up your B2: your scarecrow sent them running"); a guard dog'
 owner, and a crop with no trap moves from their field to your purse. Three resident test farms, labelled as such,
 are always growing, so a judge playing alone can try Versus too.
 
-Between seasons you level up (5 levels), buy land, plough with a tractor, hire farmhands and upgrade the barn, hen
-house and kitchen, in three camera modes. The **cUSDT shop** sells outfits, house paint, a bike or a scooter, a ring
-and a wedding, and sends money home to your parents. Onchain it pays with **Zama's own confidential USDT** on Sepolia
-([cUSDTMock](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia)): each purchase is a
-`confidentialTransfer` whose amount nobody else can read. In Solo, the neighbours are sealed by onchain randomness, so a judge can
-play a full season alone.
+## What runs onchain, and what runs in the browser
+
+| Feature | Where | Notes |
+| --- | --- | --- |
+| The season: plant, hide a trap, raid (Solo and Versus), nights, harvest, festival, `finalize` | **onchain**, `HushfarmGame` | every secret is a ciphertext; the tables below list them |
+| Your purse | **onchain**, cGOLD (ERC-7984) | minted and burned by the game only; players can `confidentialTransfer` gold |
+| The shop's payments, its test faucet and the festival prize | **onchain**, Zama's own [cUSDTMock](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia) | each purchase is a `confidentialTransfer` whose amount nobody else can read |
+| What the shop sells (outfits, house paint, a bike or a scooter, a ring, a wedding), 5 levels, the tractor, farmhands, barn and kitchen upgrades, three camera modes | browser | the life between seasons; saved per wallet |
+| Extra land parcels' beds and the Lv5 auction screen | browser | the contract already has `buyParcel` and a sealed-bid auction, with tests, not wired into the game yet |
+| Market prices | browser | simulated |
+| **Practice offline** | browser | the same rules, kept equal to the contract's by 8 tests |
 
 ## What stays secret, and from whom
 
@@ -131,8 +146,8 @@ play a full season alone.
 | A raid's outcome, a night's report, a harvest's value, your earnings | computed on ciphertext | you |
 | Your purse and every gold transfer | cGOLD balance (ERC-7984, `euint64`) | you (and the receiver, for a transfer) |
 | Your cUSDT and every shop payment | Zama's own cUSDT on Sepolia (ERC-7984, `euint64`) | you (and the shop, for a payment) |
-| Whether a land purchase went through | `ebool` | you |
-| Sealed auction bids and the leader | `euint64`, `eaddress` | nobody, until only the winner is revealed |
+| Whether a land purchase went through (contract only, not in the game yet) | `ebool` | you |
+| Sealed auction bids and the leader (contract only, not in the game yet) | `euint64`, `eaddress` | nobody, until only the winner is revealed |
 
 The contracts have no owner, no admin function and no decryption right for the deployer; only the game can mint and
 burn cGOLD. The full list, with what opens at the festival and a threat model, is in
@@ -146,6 +161,8 @@ burn cGOLD. The full list, with what opens at the festival and a threat model, i
 | **Which** bed you harvest | The value is computed on ciphertext and an unripe or robbed bed pays 0, so the timing reveals nothing. |
 | **Which** neighbour and bed you raid | The outcome stays encrypted. A watcher learns you went out at night, not what you found. |
 | **Which** of your beds a thief visited | Like boot prints in the mud. Whether your trap fired stays encrypted. |
+| **That** you called `hideTrap` on a bed | A transaction is public. Lifting a trap sends the same encrypted call, so after it a guard dog, a scarecrow, a decoy and no trap look alike; a bed that never had the call has no trap. |
+| The gas of a raid | The same whatever the outcome (tested), so a receipt says nothing about what was dug up. |
 | **That** you paid for a parcel or a bid | A cGOLD burn your purse can't cover moves nothing instead of reverting, so success and failure look the same. |
 | Your season, **after** the festival | So anyone can check it. That is the point of the reveal. Your purse stays private. |
 
@@ -186,13 +203,15 @@ sequenceDiagram
   season (phase guard) and can be called by anyone; a [keeper](contracts/scripts/keeper.ts) finalizes festivals left
   open. The public **replay** lets anyone recheck every raid and night against the trap that decided it
   ([docs/FAIRNESS.md](docs/FAIRNESS.md)).
+- **Nothing leaks through gas.** A raid costs the same gas whether it is caught by a dog, scared off, fooled or
+  steals a pumpkin (test "costs the same gas whatever the outcome…").
 - **The night thief** is drawn from `block.prevrandao`. It only picks which bed is visited, which is public anyway;
   what happens there is decided by your encrypted trap.
 
 ## A real season on Sepolia
 
 Played by [`test/HushfarmGameSepolia.ts`](contracts/test/HushfarmGameSepolia.ts) against the deployed contracts from
-a fresh wallet: real input proofs, user decryption through the relayer (the crop, both raids, the harvest, the cGOLD
+the project's own test wallet (the deployer, which has no special rights: no owner, no admin): real input proofs, user decryption through the relayer (the crop, both raids, the harvest, the cGOLD
 purse), a versus raid on a resident farm, public decryption by the KMS, `finalize` checking its signatures, and the
 public replay of the neighbour raid. The whole season, 14 transactions, takes under five minutes.
 
@@ -214,8 +233,39 @@ public replay of the neighbour raid. The whole season, 14 transactions, takes un
 | `finalize(player, cleartexts, proof)`: KMS signatures checked, season 1 recorded as 280 gold | [`0x4a47b60d…c2e5d1a2`](https://sepolia.etherscan.io/tx/0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2) | 0.48M |
 
 After the festival the raided neighbour bed is public: it held a **guard dog**, and the outcome was **caught**,
-exactly as the rules say. The rival farmer's bed stays theirs until their own festival. Anyone can check with
-`raidReplay` and `visitReplay` (see [docs/FAIRNESS.md](docs/FAIRNESS.md)).
+exactly as the rules say. The rival farmer's bed stays theirs until their own festival. Anyone can check it: in the
+browser with the [Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2),
+or from a terminal with [`scripts/verify-season.ts`](contracts/scripts/verify-season.ts), which reads the contract at
+the `finalize` block, decrypts the replay and recomputes each result (see [docs/FAIRNESS.md](docs/FAIRNESS.md)).
+
+## Cost and speed
+
+| Move | HCU (FHEVM mock, worst seen) | Gas on Sepolia (the season above) | What the player waits |
+| --- | --- | --- | --- |
+| `startSeason` | 0.22M | 2.35M (the first one opens the cGOLD purse) | about 15 s, once |
+| `plant` | 0.35M | 0.98M | nothing: it lands in the background |
+| `hideTrap` | 0.11M | 0.64M | nothing |
+| `raid` (Solo) | 2.40M | 3.89M | about 15 s for the outcome; the bed reads *DIGGING…* |
+| `raidPlayer` (Versus) | 3.10M | 5.10M | about 15 s |
+| `endDay` | 0.57M | 0.47–0.76M (2.36M on the 7th night, which opens the festival) | nothing |
+| `harvest` | 1.49M | 1.92M | nothing |
+| `finalize` | 0 | 0.48M | the Verify panel, about 30 s |
+
+HCU is not gas: it counts the FHE work the Zama coprocessor does for a transaction, capped at 20M per transaction and
+5M in depth. The heaviest move uses 3.1M. The tests print these numbers and fail if a move goes over a limit.
+
+## The hard parts
+
+| Problem | How Hushfarm solves it |
+| --- | --- |
+| Solo raids need neighbours whose beds nobody knows, not even the deployer | Each neighbour bed is drawn by `FHE.randEuint8(4)` the first time it is raided, encrypted from birth |
+| A rule on a secret must never revert, or the revert leaks the secret | `FHE.select` everywhere, and cGOLD burns that move 0 when the purse is short (the Golden Seed limit, ripeness, fines, land, bids) |
+| Versus has two players' secrets in one move | The raid runs on the rival's own ciphertexts; the ACL gives the raider the outcome and the rival the report, and `visitReplay` keeps that night's crop and trap for the rival's festival |
+| "Trust me" is not a result | The festival makes the season and a replay publicly decryptable; `finalize` accepts only KMS-signed cleartexts (`FHE.checkSignatures`), once, from anyone |
+| FHE is asynchronous; a game must not freeze | One ordered queue sends moves while you play; the only wait (a raid's outcome) is a game moment |
+| A wallet extension and a faucet lose most players | A burner wallet in the browser, topped up by a sponsor with per-address, per-IP and global limits |
+| A public RPC can stall for minutes | Probe several RPCs and keep the first that answers in 4 s: Play onchain → playing went from 148 s to ~28 s |
+| Public RPCs prune history, so old seasons become unreadable | Past seasons are read at their `finalize` block through an archive node |
 
 ## The waiting
 
@@ -229,7 +279,7 @@ testnet relayer is busy.
 
 | Path | What |
 | --- | --- |
-| [contracts/](contracts) | `HushfarmGame.sol` and `HushfarmGold.sol` (cGOLD), 42 tests on the FHEVM mock, a Sepolia end-to-end test, the keeper and the resident farms ([details](contracts/README.md)) |
+| [contracts/](contracts) | `HushfarmGame.sol` and `HushfarmGold.sol` (cGOLD), 43 tests on the FHEVM mock, a Sepolia end-to-end test, the keeper, the resident farms and two read-only checks, `verify-season.ts` and `peek.ts` ([details](contracts/README.md)) |
 | [frontend/](frontend) | the game: Next.js 15, three.js through React Three Fiber, zustand |
 | [frontend/src/game/](frontend/src/game) | the rules, the season clock, levels and upgrades, with tests that keep them equal to the contract's |
 | [frontend/src/web3/](frontend/src/web3) | `FarmChain` (Sepolia + Zama relayer), the burner wallet |
@@ -242,7 +292,7 @@ testnet relayer is busy.
 ```bash
 cd contracts
 npm ci
-npm test                                                       # 42 tests, prints the HCU per transaction
+npm test                                                       # 43 tests, prints the HCU per transaction
 npm run coverage                                               # 100% lines and functions
 npx hardhat test --network sepolia test/HushfarmGameSepolia.ts # one real season on Sepolia
 
@@ -257,21 +307,37 @@ To let the dev server top up burner wallets, copy [`frontend/.env.example`](fron
 `UPSTASH_REDIS_REST_TOKEN` to share the limits). Without it, Play onchain needs a funded wallet, and Practice offline
 still works.
 
+| Tests | Count | What they prove |
+| --- | --- | --- |
+| season | 5 | 300 private cGOLD to start, earnings only you can read, one season at a time, no move before it starts |
+| cGOLD, the ERC-7984 purse | 4 | minted by the game only, private transfers, an encrypted total supply, a transfer larger than the purse moves 0 |
+| planting | 6 | crops and traps readable by their owner only; one Golden Seed a season; invalid values become safe ones |
+| harvest | 3 | ripeness checked on ciphertext; an unripe bed pays 0 |
+| raids | 5 | sealed beds drawn by onchain randomness, in range, once; only the raider learns the outcome |
+| versus | 7 | two-sided secrets, the dog's fine to its owner, the visit replayed at the owner's festival, the same gas for every outcome |
+| night thieves | 1 | each report matches the hidden trap |
+| festival | 6 | KMS-signed `finalize`, once; forged cleartexts rejected; the replay matches the traps; sealed beds secret until then |
+| land and sealed auction | 6 | a failed purchase looks like a successful one; only the winning bid is revealed |
+| Sepolia end to end | 1 | the season above, on the real network |
+| frontend (Vitest) | 10 | Practice rules equal to the contract's (8); saves come back intact (2) |
+
 Controls: **WASD** move · **Shift** run · **click** a bed to walk there and act · **V** or the buttons switch camera ·
 **Q/E** or right-drag to rotate · **scroll** to zoom.
 
-## Known limitations
-
-Written down so nobody has to find them:
+## What isn't onchain yet, and other honest notes
 
 - **Versus needs other farmers growing a season.** Three resident test farms (clearly labelled) keep it playable alone;
   they don't move on their own, so their beds only change when someone raids them or the resident script refreshes them.
+  They are ours, so we can read their beds: a raid on one shows Versus working, not a contest of secrets.
 - **Only the home field is onchain.** Beds on the extra land parcels, farmhand assignments and the Lv5 auction screen
   run in the browser for now. The contract already has land purchases and the sealed auction, with tests.
 - **Market prices are simulated** in the browser, not computed from an encrypted total supply.
 - **The cUSDT shop's goods** (outfits, house paint, rides, the ring and the wedding) live in the browser. The payments
   are real: onchain, each one is a `confidentialTransfer` of Zama's test cUSDT, and the faucet and the festival prize
   mint Zama's test USDT and wrap it, so a prize is not escrowed from a pool.
+- **Whether a bed ever had a `hideTrap` call is public.** After the first call, set or lifted, every trap looks the
+  same; a bed never touched has none. Sealing an encrypted "no trap" at planting would close this, in the next
+  deployment.
 - **The night thief** uses `block.prevrandao`, which a block proposer could influence. It only chooses which bed is
   visited, never the outcome.
 - **Burner wallets** live in the browser's localStorage and hold only test ETH.
@@ -279,8 +345,9 @@ Written down so nobody has to find them:
 
 ## Credits and license
 
-Code: [MIT](LICENSE). The contracts folder started from
-[zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template) (BSD-3-Clause-Clear) and uses
+Our code is [MIT](LICENSE), as the SPDX headers of both contracts say. The contracts folder started from
+[zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template), whose BSD-3-Clause-Clear notice is
+kept in [contracts/LICENSE](contracts/LICENSE), and uses
 [OpenZeppelin Confidential Contracts](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts) (MIT) for
 ERC-7984. 3D models, music, sound effects and fonts keep their own licenses, listed next to each pack in
 [frontend/public/models/](frontend/public/models), [frontend/public/audio/CREDITS.txt](frontend/public/audio/CREDITS.txt)

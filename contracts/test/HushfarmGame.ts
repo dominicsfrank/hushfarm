@@ -413,6 +413,24 @@ describe("HushfarmGame", function () {
       await expect(game.connect(bob).raidPlayer(alice.address, 4)).to.be.revertedWithCustomError(game, "AlreadyRaided");
     });
 
+    it("costs the same gas whatever the outcome, so a watcher can't read it from the receipt", async function () {
+      // four owners, four raiders, each on their first raid and first visit: only the hidden trap differs (an
+      // encrypted "no trap" too; whether hideTrap was ever called on a bed is public, like every transaction)
+      const s = await ethers.getSigners();
+      const gas: number[] = [];
+      for (const [i, defense] of [0, DOG, SCARECROW, DECOY].entries()) {
+        const [owner, raider] = [s[3 + i], s[7 + i]];
+        await game.connect(owner).startSeason();
+        await game.connect(raider).startSeason();
+        await plant(owner, 2, PUMPKIN);
+        await trap(owner, 2, defense);
+        const receipt = await (await game.connect(raider).raidPlayer(owner.address, 2)).wait();
+        expect(await mine8((await game.raidReplay(raider.address))[0].outcome, raider)).to.eq([PUMPKIN, 4, 5, 6][i]);
+        gas.push(Number(receipt!.gasUsed));
+      }
+      expect(new Set(gas).size, `gas per outcome: ${gas}`).to.eq(1);
+    });
+
     it("keeps the rival's bed secret at the raider's festival and replays the visit at the owner's", async function () {
       await plant(alice, 6, PUMPKIN);
       await trap(alice, 6, DECOY);

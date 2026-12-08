@@ -45,6 +45,33 @@ the board and the replay like any observer would, shows each raid and night next
 
 ## Check a season yourself
 
+**In the browser, no wallet:** open `https://hushfarm.vercel.app/?verify=<finalize tx>`, for example
+[the season in the README](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2).
+The game reads the player from the transaction, reads the contract as it stood at that block through an archive node,
+public-decrypts the board and the replay, and opens the Verify panel.
+
+**From a terminal, no key:** [`scripts/verify-season.ts`](../contracts/scripts/verify-season.ts) does the same and
+recomputes each result with the rules above.
+
+```text
+$ FINALIZE_TX=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2 npx hardhat run scripts/verify-season.ts --network sepolia
+Season 1 of 0x8742135D2D14190fE1801FD2245c1b9A60a824b8
+finalize 0x4a47b60d…c2e5d1a2: status success in block 12276042
+  the contract accepted it only with valid Zama KMS signatures (FHE.checkSignatures), once
+  recorded: 280 gold earned, Golden Crop not grown
+Your field, secret all season, decrypted by anyone after the festival:
+  A1: pumpkin, guard dog
+Raids:
+  neighbour 0, bed B2: sealed golden crop + guard dog → rule says "caught", recorded "caught" ✓
+  versus, 0x491Bc1Ce… bed A1: stole a pumpkin 🔒 (their bed is checked at their own festival, in visitReplay)
+Nights:
+  night 1: nobody came
+  … (nights 2 to 7: nobody came)
+1/1 results reproduce from the public inputs and the rules.
+```
+
+**In your own code:**
+
 ```ts
 // any address, any season that reached its festival
 const handles = [...(await game.seasonHandles(player))];

@@ -19,7 +19,7 @@ Everything below is enforced by [`HushfarmGame.sol`](../contracts/contracts/Hush
 | Versus: a real rival's crop and trap on the bed you dig | their own `euint8`s | the contract, the rival, never you | at **their** festival, never at yours |
 | Versus: a rival's raid on your bed (who, which bed, the outcome, your crop and trap that night) | `euint8` × 3 | the contract, you (the outcome also to the raider) | at your festival |
 | A night's report (what the thief found on your bed) | `euint8` | the contract, you | at your festival |
-| A harvest's value | `euint64` | the contract, you | never needed: your earnings are revealed |
+| A harvest's value | `euint64` | the contract, you | not on its own: it is counted in your earnings |
 | This season's earnings | `euint64` | the contract, you | at your festival |
 | Your purse: a **cGOLD** balance (ERC-7984) | `euint64` | the cGOLD token, you | never |
 | cGOLD transfers between players | `euint64` | the token, sender and receiver | never |
@@ -37,7 +37,7 @@ FHEVM, not from the deployer. The cGOLD token can be minted and burned by the ga
 | Anyone can see | Why it is public | What stays hidden |
 | --- | --- | --- |
 | **That** a bed was planted and on which day (`plantedDays`) | A sprout is visible in any village, and it gives a thief a target. | What it is. |
-| **That** you hid or lifted a trap on a bed | Transactions are public. | Whether it is a scarecrow, a guard dog, a decoy or nothing (an invalid value becomes "nothing"). |
+| **That** you hid or lifted a trap on a bed | Transactions are public. | Whether it is a scarecrow, a guard dog, a decoy or nothing (an invalid value becomes "nothing"). Lifting sends the same call, so after the first one every case looks alike; a bed that never had the call has no trap. |
 | **Which** bed you harvest | The value is computed on ciphertext; an unripe or robbed bed pays 0. | Whether it paid, and how much. |
 | **Which** neighbour and bed you raid | They are the raid's calldata. | What was there and what happened. |
 | Versus: **who** you raided and **which** of their beds | `raidPlayer` calldata; a sprout is what you aim at. | Their crop and trap, and what happened (only the two of you can decrypt it). |
@@ -45,6 +45,22 @@ FHEVM, not from the deployer. The cGOLD token can be minted and burned by the ga
 | **Which** of your beds a thief visited (`nightReport` bed) | Like boot prints in the mud: it makes the night visible and the trap matter. | Whether your trap stopped them. |
 | **That** you tried to buy a parcel or placed a bid | Transactions are public. | Whether you could afford it, and how much you bid. A failed payment burns 0 gold instead of reverting, so success and failure look the same onchain. |
 | Your whole season, **after** the festival | So anyone can check the result: see [FAIRNESS.md](FAIRNESS.md). | Your purse and your cGOLD transfers stay private. |
+
+## Try to peek
+
+[`scripts/peek.ts`](../contracts/scripts/peek.ts) takes a live farm on Sepolia, finds a bed with a crop and asks the
+Zama relayer to decrypt it three ways. Read-only, no transaction. Output of 8 December 2026:
+
+```text
+Resident 0x491Bc1Ce62bf6b1800411e7F4F7E8190a861FFa1, bed 5: planted on day 1 (public), crop handle 0x4150b27c3c362ed4…
+  its owner, with the owner's permit: ✓ carrot
+  a stranger (0x14433403…), with their own permit: ✗ refused (User address 0x14433403Aa01f9d80404a91441F46520E8e7fB11 is not authorized to user decrypt handle 0x4150b27c…)
+  anyone, by public decryption: ✗ refused (Handle 0x4150b27c…cff0000000000aa36a70200 is not allowed for public decryption)
+```
+
+The refusals come from the Zama network's ACL, not from our code: the stranger had a valid permit of their own, and
+the handle had not been made publicly decryptable (that happens at the owner's festival). The same checks run on the
+FHEVM mock in the tests ("keeps the crop secret: the owner reads it, a neighbour and the deployer cannot").
 
 ## Design rules that keep secrets secret
 
@@ -81,13 +97,15 @@ FHEVM, not from the deployer. The cGOLD token can be minted and burned by the ga
 ## Limits, written down
 
 - **Timing and gas are public.** Anyone sees when you act and which function you call. The game is designed around
-  that (see the table above); amounts and outcomes never change the code path.
+  that (see the table above); amounts and outcomes never change the code path, and a test checks that a raid costs
+  the same gas whatever its outcome.
 - **The night thief's bed** comes from `block.prevrandao`, which a block proposer could bias. It only chooses which
   of your beds is visited, which is public anyway; the outcome is decided by your encrypted trap.
 - **An outcome says something about the bed.** In Versus, the raider learns what their dig produced (a dog, a scarecrow,
   a decoy, a crop): that is the game. They never learn the rest of the field.
-- **Resident test farms** are ours (keys derived from the deployer's), clearly labelled in the game, so Versus is
-  playable alone. They hold only test ETH.
+- **Resident test farms** are ours (their keys come from [`residents.ts`](../contracts/scripts/residents.ts)), clearly
+  labelled in the game, so Versus is playable alone. We can read their beds, so a raid on one shows Versus working,
+  not a contest of secrets. They hold only test ETH.
 - **Only the home field is onchain.** Extra parcels' beds, farmhand assignments, market prices and the goods of the
   cUSDT shop run in the browser (its payments are real cUSDT transfers). The contract already has land purchases and the sealed auction, with tests.
 - **Trust in Zama.** Confidentiality relies on the Zama coprocessor and the KMS threshold network, as with any FHEVM

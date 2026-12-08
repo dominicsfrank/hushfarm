@@ -50,12 +50,22 @@ privately), operators. Only the game that deployed it can `mint` and `burn`.
 
 ```bash
 npm ci
-npm test            # 42 tests on the FHEVM mock, prints and asserts the HCU per transaction
+npm test            # 43 tests on the FHEVM mock, prints and asserts the HCU per transaction
 npm run coverage    # 100% statements, lines and functions
 npm run lint        # solhint, ESLint, Prettier
 ```
 
 The heaviest transaction (`raidPlayer`, with two cGOLD mints and a burn) uses about 3.1M HCU of the 20M allowed.
+
+Two read-only checks against Sepolia, no transaction sent:
+
+```bash
+FINALIZE_TX=0x… npx hardhat run scripts/verify-season.ts --network sepolia  # re-check a finished season, no key needed
+npx hardhat run scripts/peek.ts --network sepolia                          # a stranger and public decryption refused on a live crop
+```
+
+`peek.ts` plays the owner of a resident farm, so it needs `HUSHFARM_PRIVATE_KEY`; its output is in
+[docs/CONFIDENTIALITY.md](../docs/CONFIDENTIALITY.md#try-to-peek).
 
 ## Deploy to Sepolia (a fresh wallet)
 
@@ -64,7 +74,7 @@ config, never in the repo). The same key, as `SPONSOR_KEY` in `frontend/.env.loc
 with test ETH.
 
 ```bash
-npx hardhat vars get HUSHFARM_PRIVATE_KEY > /dev/null && echo "key set"   # already created for this project
+npx hardhat vars set HUSHFARM_PRIVATE_KEY     # a funded Sepolia test key, stored outside the repo
 npx hardhat deploy --network sepolia          # deploys HushfarmGame, which deploys HushfarmGold
 node scripts/export-frontend.cjs              # writes both addresses and ABIs to frontend/src/web3/deployment.json
 npx hardhat test --network sepolia test/HushfarmGameSepolia.ts   # one real season end to end
@@ -74,5 +84,6 @@ npx hardhat run scripts/residents.ts --network sepolia           # three residen
 
 ## License
 
-Code: MIT. Scaffolded from [zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template)
-(BSD-3-Clause-Clear, see `LICENSE`).
+Our code is MIT (the SPDX headers of both contracts). The folder was scaffolded from
+[zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template), whose BSD-3-Clause-Clear notice is
+kept in `LICENSE`.

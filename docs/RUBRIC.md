@@ -7,6 +7,17 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
+## At a glance
+
+| Criterion | Status | Fastest proof | Limit, written down |
+| --- | --- | --- | --- |
+| Gameplay and UX | met | [hushfarm.vercel.app](https://hushfarm.vercel.app): Play onchain → playing in ~28 s, no wallet | the life between seasons runs in the browser |
+| Confidentiality design | met | [a stranger and public decryption refused on a live crop](CONFIDENTIALITY.md#try-to-peek); a raid's gas is the same for every outcome | whether a bed ever had a `hideTrap` call is public |
+| Fairness | met | [a finished season verified in your browser](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), every ✓ recomputed from the rules | the night thief's bed uses `block.prevrandao` (the outcome doesn't) |
+| Functionality | met | [14 transactions of one season on Sepolia](../README.md#a-real-season-on-sepolia), from `startSeason` to a KMS-checked `finalize` | land and the sealed auction are contract-only |
+| Demo quality | met | the 3-minute video, real Sepolia footage, the builder's voice and face | waiting time is cut, never sped up |
+| Code quality | met | 43 contract tests in ~4 s, 100% line coverage, CI on every push | not audited |
+
 ## Gameplay and UX: is it fun and intuitive, does encrypted state feel simple?
 
 | What | Where | Evidence |
@@ -37,7 +48,9 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | Sealed-bid land auction: only the winner is revealed | `openAuction` … `refund` | "lets the highest sealed bid win, reveals only the winner and refunds the loser" |
 | Public on purpose, and why | [CONFIDENTIALITY.md § Public on purpose](CONFIDENTIALITY.md#public-on-purpose-and-why) | — |
 | Two-sided hidden information in Versus: the raider never sees the rival's crop or trap, the rival never sees the raider's field; each decrypts only their side | `raidPlayer`, `_settleRivalRaid` | "steals an unguarded crop: the raider learns the outcome, the owner learns what happened, nobody else", "keeps the rival's bed secret at the raider's festival and replays the visit at the owner's" |
-| Would it break if public? Yes: raids would always hit the unguarded crop, decoys would fool nobody, the Golden Seed would be stolen first. | README "Why this game cannot exist on a public chain" | — |
+| Would it break if public? Yes: raids would always hit the unguarded crop, decoys would fool nobody, the Golden Seed would be stolen first. | README "A farm of secrets needs FHE" | — |
+| Nothing leaks through gas: a raid costs the same whether it is caught, scared off, fooled or steals a crop | `raidPlayer`, `_settleRivalRaid` | "costs the same gas whatever the outcome, so a watcher can't read it from the receipt" |
+| A stranger with a valid permit, and public decryption, are refused on a live farm's crop on Sepolia | [`scripts/peek.ts`](../contracts/scripts/peek.ts) | output in [CONFIDENTIALITY.md § Try to peek](CONFIDENTIALITY.md#try-to-peek) |
 
 ## Fairness: is randomness onchain, can players verify the outcome?
 
@@ -48,17 +61,19 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | `finalize` accepts only KMS-signed cleartexts, once, from anyone | `finalize` | "opens after the 7th night, reveals the season and finalizes once with KMS signatures", "rejects forged cleartexts", "refuses to finalize a season that is still growing" |
 | Versus raids are verifiable at the owner's festival: the visit replay keeps the crop and trap of that night | `visitReplay`, `_openFestival` | "keeps the rival's bed secret at the raider's festival and replays the visit at the owner's" |
 | A **Verify** panel in the game: the revealed board, the replay with ✓ per result (🔒 for a rival's bed until their festival), the `finalize` transaction | `VerifyPanel` in `ChainPanel.tsx` | — |
-| The replay survives a busy relayer: retried, then "Load the replay again"; any finished season can be reloaded from its `finalize` transaction | `#showVerified`, `verifySeason` in `chain.ts` | — |
+| The replay survives a busy relayer: retried, then "Load the replay again" | `#showVerified`, `verifySeason` in `chain.ts` | — |
+| Any finished season can be verified **with no wallet**: `?verify=<finalize tx>` or a title-screen button; the player is read from the transaction and the contract is read at that block through an archive node | `verifyFromLink`, `#readAt` in `chain.ts` | [the README season](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2) opens in ~30 s in a clean browser |
+| The same check from a terminal, with no key, recomputing each result with the rules | [`scripts/verify-season.ts`](../contracts/scripts/verify-season.ts) | output in [FAIRNESS.md](FAIRNESS.md#check-a-season-yourself): "1/1 results reproduce" |
 | How to check a season yourself | [FAIRNESS.md](FAIRNESS.md) | — |
 
 ## Functionality: does it work end to end on Sepolia, can a full round be played and verified?
 
 | What | Where | Evidence |
 | --- | --- | --- |
-| Deployed: `HushfarmGame` and `HushfarmGold` (cGOLD) on Sepolia | `contracts/deployments/sepolia/` | README "Sepolia" |
-| A full season played on Sepolia from a fresh wallet: plant, trap, raid, 7 nights, harvest, cGOLD purse, festival, `finalize`, public raid replay | `HushfarmGameSepolia.ts` | README "A real season on Sepolia" (every transaction linked) |
+| Deployed: `HushfarmGame` and `HushfarmGold` (cGOLD) on Sepolia | `contracts/deployments/sepolia/` | README links to both on Etherscan |
+| A full season played on Sepolia by the project's test wallet: plant, trap, raid, 7 nights, harvest, cGOLD purse, festival, `finalize`, public raid replay | `HushfarmGameSepolia.ts` | README "A real season on Sepolia" (every transaction linked) |
 | Robust against a lagging RPC and a busy relayer: reads pinned to the transaction's block, retries, fixed gas for `endDay` | `chain.ts`, `HushfarmGameSepolia.ts` | — |
-| A stalled public RPC can't hold the game: it uses the first RPC that answers within 4 s (configured, publicnode, Tenderly), gives each key fetch a 40 s deadline and moves on; the sponsor does the same | `pickRpc`, `nextRpc` in `wallet.ts`; `api/fund/route.ts` | before the fix a stalled RPC made key loading take 148 s; after it, ~1 s from the title preload |
+| A stalled public RPC can't hold the game: it uses the first RPC that answers within 4 s (configured, publicnode, Tenderly), gives each key fetch a 40 s deadline and moves on; the sponsor does the same | `pickRpc`, `nextRpc` in `wallet.ts`; `api/fund/route.ts` | key loading ~1 s from the title preload (148 s when a stalled RPC was waited on) |
 | No season stays stuck: a keeper finalizes festivals players left open | [`keeper.ts`](../contracts/scripts/keeper.ts), `.github/workflows/keeper.yml` | — |
 | The sponsor can't be drained: per address, per IP and global limits, shared through Upstash when configured | `frontend/src/app/api/fund/route.ts` | — |
 
@@ -73,9 +88,9 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 
 | What | Where |
 | --- | --- |
-| 42 contract tests on the FHEVM mock, **100% statement, line and function coverage** (86% branches); HCU per transaction printed and asserted under the limits | `contracts/test/HushfarmGame.ts`, `npm run coverage` |
+| 43 contract tests on the FHEVM mock, **100% statement, line and function coverage** (87% branches); HCU per transaction printed and asserted under the limits ([costs](../README.md#cost-and-speed), [tests per suite](../README.md#run-it)) | `contracts/test/HushfarmGame.ts`, `npm run coverage` |
 | A Sepolia end-to-end test | `contracts/test/HushfarmGameSepolia.ts` |
 | 10 frontend tests: the Practice rules stay identical to the contract, and saves come back intact | `frontend/src/game/__tests__/` |
 | CI on every push: solhint, ESLint, Prettier, contract tests and coverage; frontend lint, types, tests and production build | `.github/workflows/ci.yml` |
 | NatSpec on the contracts, custom errors, mapped to plain messages in the game | `HushfarmGame.sol`, `chain.ts` (`#named`) |
-| Honest limits | [CONFIDENTIALITY.md § Limits](CONFIDENTIALITY.md#limits-written-down), README "Known limitations" |
+| Honest limits | [CONFIDENTIALITY.md § Limits](CONFIDENTIALITY.md#limits-written-down), README "What isn't onchain yet, and other honest notes" |
