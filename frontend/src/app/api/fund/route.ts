@@ -33,8 +33,8 @@ const json = (status: number, body: Record<string, string>) => Response.json(bod
 /** Count one hit on `key` within a `window`-second window; returns the count including this hit. */
 async function hit(key: string, window: number): Promise<number> {
   // the Upstash integration on the Vercel Marketplace names them KV_REST_API_URL / KV_REST_API_TOKEN
-  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   if (url && token) {
     const res = await fetch(`${url}/pipeline`, {
       method: "POST",

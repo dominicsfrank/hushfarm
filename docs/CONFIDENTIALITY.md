@@ -52,10 +52,10 @@ FHEVM, not from the deployer. The cGOLD token can be minted and burned by the ga
 Zama relayer to decrypt it three ways. Read-only, no transaction. Output of 8 December 2026:
 
 ```text
-Resident 0x491Bc1Ce62bf6b1800411e7F4F7E8190a861FFa1, bed 5: planted on day 1 (public), crop handle 0x4150b27c3c362ed4…
+Resident 0xc236765f681F611e150Aad059612dc4649900410, bed 2: planted on day 1 (public), crop handle 0xba4b942365971ce5…
   its owner, with the owner's permit: ✓ carrot
-  a stranger (0x14433403…), with their own permit: ✗ refused (User address 0x14433403Aa01f9d80404a91441F46520E8e7fB11 is not authorized to user decrypt handle 0x4150b27c…)
-  anyone, by public decryption: ✗ refused (Handle 0x4150b27c…cff0000000000aa36a70200 is not allowed for public decryption)
+  a stranger (0x5de678Ea…), with their own permit: ✗ refused (User address 0x5de678Ea9BCD6030E08684E0ec38Cb862300b5DA is not authorized to user decrypt handle 0xba4b9423…)
+  anyone, by public decryption: ✗ refused (Handle 0xba4b9423…abff0000000000aa36a70200 is not allowed for public decryption)
 ```
 
 The refusals come from the Zama network's ACL, not from our code: the stranger had a valid permit of their own, and
@@ -103,7 +103,8 @@ FHEVM mock in the tests ("keeps the crop secret: the owner reads it, a neighbour
   of your beds is visited, which is public anyway; the outcome is decided by your encrypted trap.
 - **An outcome says something about the bed.** In Versus, the raider learns what their dig produced (a dog, a scarecrow,
   a decoy, a crop): that is the game. They never learn the rest of the field.
-- **Resident test farms** are ours (their keys come from [`residents.ts`](../contracts/scripts/residents.ts)), clearly
+- **Resident test farms** are ours (their keys come from a signature only the deployer can make,
+  [`resident-keys.ts`](../contracts/scripts/resident-keys.ts)), clearly
   labelled in the game, so Versus is playable alone. We can read their beds, so a raid on one shows Versus working,
   not a contest of secrets. They hold only test ETH.
 - **Only the home field is onchain.** Extra parcels' beds, farmhand assignments, market prices and the goods of the

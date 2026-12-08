@@ -263,7 +263,7 @@ HCU is not gas: it counts the FHE work the Zama coprocessor does for a transacti
 | Versus has two players' secrets in one move | The raid runs on the rival's own ciphertexts; the ACL gives the raider the outcome and the rival the report, and `visitReplay` keeps that night's crop and trap for the rival's festival |
 | "Trust me" is not a result | The festival makes the season and a replay publicly decryptable; `finalize` accepts only KMS-signed cleartexts (`FHE.checkSignatures`), once, from anyone |
 | FHE is asynchronous; a game must not freeze | One ordered queue sends moves while you play; the only wait (a raid's outcome) is a game moment |
-| A wallet extension and a faucet lose most players | A burner wallet in the browser, topped up by a sponsor with per-address, per-IP and global limits |
+| A wallet extension and a faucet lose most players | A burner wallet in the browser, topped up by a sponsor with per-address, per-IP and global limits and a reserve, each covered by a test |
 | A public RPC can stall for minutes | Probe several RPCs and keep the first that answers in 4 s: Play onchain → playing went from 148 s to ~28 s |
 | Public RPCs prune history, so old seasons become unreadable | Past seasons are read at their `finalize` block through an archive node |
 
@@ -319,7 +319,7 @@ still works.
 | festival | 7 | KMS-signed `finalize`, once; forged cleartexts and another player's signed season rejected; the replay matches the traps; sealed beds secret until then |
 | land and sealed auction | 6 | a failed purchase looks like a successful one; only the winning bid is revealed |
 | Sepolia end to end | 1 | the season above, on the real network |
-| frontend (Vitest) | 15 | Practice rules equal to the contract's (8); the Verify panel's checks equal the contract's rules for every crop and trap (5); saves come back intact (2) |
+| frontend (Vitest) | 25 | Practice rules equal to the contract's (8); the Verify panel's checks equal the contract's rules for every crop and trap (5); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
 
 Controls: **WASD** move · **Shift** run · **click** a bed to walk there and act · **V** or the buttons switch camera ·
 **Q/E** or right-drag to rotate · **scroll** to zoom.
@@ -328,7 +328,8 @@ Controls: **WASD** move · **Shift** run · **click** a bed to walk there and ac
 
 - **Versus needs other farmers growing a season.** Three resident test farms (clearly labelled) keep it playable alone;
   they don't move on their own, so their beds only change when someone raids them or the resident script refreshes them.
-  They are ours, so we can read their beds: a raid on one shows Versus working, not a contest of secrets.
+  They are ours (their keys come from a signature only the deployer can make), so we can read their beds: a raid on
+  one shows Versus working, not a contest of secrets.
 - **Only the home field is onchain.** Beds on the extra land parcels, farmhand assignments and the Lv5 auction screen
   run in the browser for now. The contract already has land purchases and the sealed auction, with tests.
 - **Market prices are simulated** in the browser, not computed from an encrypted total supply.

@@ -1,11 +1,12 @@
 // Try to read a farmer's secret field from outside, and watch it fail.
-// Picks a resident test farm (keys derived from the deployer's, see residents.ts) with a planted bed, then asks the
+// Picks a resident test farm (keys from a signature by the deployer, see resident-keys.ts) with a planted bed, then asks the
 // Zama relayer to decrypt that bed's crop three ways: as its owner, as a stranger with their own permit, and in
 // public. Only the owner gets an answer. Read-only: no transaction is sent.
 //   npx hardhat run scripts/peek.ts --network sepolia
 import { FhevmType } from "@fhevm/hardhat-plugin";
 import { ethers, fhevm, deployments } from "hardhat";
 import { HushfarmGame } from "../types";
+import { residentWallets } from "./resident-keys";
 
 const CROP = ["empty", "carrot", "pumpkin", "golden crop"];
 
@@ -26,10 +27,7 @@ async function main() {
   const d = await deployments.get("HushfarmGame");
   const game = (await ethers.getContractAt("HushfarmGame", d.address)) as unknown as HushfarmGame;
   await fhevm.initializeCLIApi();
-  const seed = ethers.keccak256(ethers.toUtf8Bytes(`hushfarm-residents:${d.address}:${await deployer.getAddress()}`));
-
-  for (let i = 0; i < 3; i++) {
-    const owner = new ethers.Wallet(ethers.keccak256(ethers.concat([seed, ethers.toBeHex(i, 32)])), ethers.provider);
+  for (const owner of await residentWallets(deployer, d.address)) {
     const planted = (await game.plantedDays(owner.address)).map(Number);
     if (Number(await game.phaseOf(owner.address)) !== 1) continue;
     // a bed that still holds a crop (raiders may have emptied some)

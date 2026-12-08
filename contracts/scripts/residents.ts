@@ -1,14 +1,14 @@
 // Resident farms for versus play: three test farmers with real encrypted crops and traps whose seasons stay open,
-// so a player alone always has a real rival to raid. Their keys are derived from the deployer's, so the script can
-// find them again; they hold only a little test ETH.
+// so a player alone always has a real rival to raid. Their keys come from a signature by the deployer
+// (resident-keys.ts), so only this project can play them; they hold only a little test ETH.
 //   npx hardhat run scripts/residents.ts --network sepolia            # make sure every resident is growing
 //   REFRESH=1 npx hardhat run scripts/residents.ts --network sepolia  # close their seasons and plant afresh
 import fs from "node:fs";
 import path from "node:path";
 import { ethers, fhevm, deployments } from "hardhat";
 import { HushfarmGame } from "../types";
+import { residentWallets } from "./resident-keys";
 
-const RESIDENTS = 3;
 const FUND = ethers.parseEther("0.004");
 const GAS = { gasPrice: 50_000_000n };
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -19,12 +19,10 @@ async function main() {
   const game = (await ethers.getContractAt("HushfarmGame", d.address)) as unknown as HushfarmGame;
   await fhevm.initializeCLIApi();
   const refresh = process.env.REFRESH === "1";
-  const seed = ethers.keccak256(ethers.toUtf8Bytes(`hushfarm-residents:${d.address}:${await deployer.getAddress()}`));
-  const addresses: string[] = [];
+  const residents = await residentWallets(deployer, d.address);
+  const addresses = residents.map((w) => w.address);
 
-  for (let i = 0; i < RESIDENTS; i++) {
-    const w = new ethers.Wallet(ethers.keccak256(ethers.concat([seed, ethers.toBeHex(i, 32)])), ethers.provider);
-    addresses.push(w.address);
+  for (const [i, w] of residents.entries()) {
     if ((await ethers.provider.getBalance(w.address)) < FUND / 2n) {
       await (await deployer.sendTransaction({ to: w.address, value: FUND, ...GAS })).wait();
     }
@@ -40,11 +38,14 @@ async function main() {
       await (await g.finalize(w.address, res.abiEncodedClearValues, res.decryptionProof, GAS)).wait();
       phase = 3;
     }
-    if (phase === 1) {
+    // a season that started but planted nothing (a run cut short) still gets its beds
+    if (phase === 1 && (await game.plantedDays(w.address)).some((d) => d > 0n)) {
       console.log(`resident ${i} ${w.address}: growing`);
       continue;
     }
-    await (await g.startSeason(GAS)).wait();
+    // a public RPC can lag a block behind the funding transfer
+    while ((await ethers.provider.getBalance(w.address)) === 0n) await new Promise((r) => setTimeout(r, 3000));
+    if (phase !== 1) await (await g.startSeason(GAS)).wait();
     // six beds: carrots and pumpkins, and one in three with no trap at all, so a raid is a real gamble
     const beds = [...Array(16).keys()].sort(() => Math.random() - 0.5).slice(0, 6);
     for (const bed of beds) {

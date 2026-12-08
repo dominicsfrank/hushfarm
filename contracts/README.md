@@ -80,6 +80,7 @@ node scripts/export-frontend.cjs              # writes both addresses and ABIs t
 npx hardhat test --network sepolia test/HushfarmGameSepolia.ts   # one real season end to end
 npx hardhat run scripts/keeper.ts --network sepolia              # finalize festivals players left open
 npx hardhat run scripts/residents.ts --network sepolia           # three resident test farms for versus play
+npx hardhat run scripts/retire-residents.ts --network sepolia    # close the first residents (keys from public data)
 ```
 
 ## License

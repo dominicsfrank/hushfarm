@@ -75,7 +75,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | Robust against a lagging RPC and a busy relayer: reads pinned to the transaction's block, retries, fixed gas for `endDay` | `chain.ts`, `HushfarmGameSepolia.ts` | — |
 | A stalled public RPC can't hold the game: it uses the first RPC that answers within 4 s (configured, publicnode, Tenderly), gives each key fetch a 40 s deadline and moves on; the sponsor does the same | `pickRpc`, `nextRpc` in `wallet.ts`; `api/fund/route.ts` | key loading ~1 s from the title preload (148 s when a stalled RPC was waited on) |
 | No season stays stuck: a keeper finalizes festivals players left open | [`keeper.ts`](../contracts/scripts/keeper.ts), `.github/workflows/keeper.yml` | — |
-| The sponsor can't be drained: per address, per IP and global limits, shared through Upstash when configured | `frontend/src/app/api/fund/route.ts` | — |
+| The sponsor can't be drained: per address, per IP and global limits and a reserve, shared through Upstash when configured | `frontend/src/app/api/fund/route.ts` | 10 Vitest tests in `api/fund/__tests__/route.test.ts`, against a fake Sepolia |
 
 ## Demo quality: how well does the 3-minute video communicate the game?
 
@@ -90,7 +90,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | --- | --- |
 | 44 contract tests on the FHEVM mock, **100% statement, line and function coverage** (87% branches); HCU per transaction printed and asserted under the limits ([costs](../README.md#cost-and-speed), [tests per suite](../README.md#run-it)) | `contracts/test/HushfarmGame.ts`, `npm run coverage` |
 | A Sepolia end-to-end test | `contracts/test/HushfarmGameSepolia.ts` |
-| 15 frontend tests: the Practice rules and the Verify panel's checks stay identical to the contract's, and saves come back intact | `frontend/src/game/__tests__/` |
+| 25 frontend tests: the Practice rules and the Verify panel's checks stay identical to the contract's, the sponsor's limits hold, and saves come back intact | `frontend/src/game/__tests__/` |
 | CI on every push: solhint, ESLint, Prettier, contract tests and coverage; frontend lint, types, tests and production build | `.github/workflows/ci.yml` |
 | NatSpec on the contracts, custom errors, mapped to plain messages in the game | `HushfarmGame.sol`, `chain.ts` (`#named`) |
 | Honest limits | [CONFIDENTIALITY.md § Limits](CONFIDENTIALITY.md#limits-written-down), README "What isn't onchain yet, and other honest notes" |
