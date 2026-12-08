@@ -16,11 +16,13 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | One click to play onchain: a burner wallet topped up by a sponsor, no extension, no faucet | `frontend/src/web3/wallet.ts`, `frontend/src/app/api/fund/route.ts` | title screen → **Play onchain** |
 | Encryption as game moments: "ENCRYPTING…" over the bed, padlocks on sprouts, game-language transaction panel ("Secret seed · B2 🔐 encrypting"), a "village is busy" notice instead of a stuck screen | `frontend/src/components/hud/ChainPanel.tsx`, `frontend/src/web3/chain.ts` | the video |
 | Moves never wait for the chain: one ordered queue sends them while you keep playing | `FarmChain.enqueue` in `chain.ts` | — |
+| The one real wait is a game moment: while a raid is resolved on ciphertext and decrypted for you, the bed reads *DIGGING… WHAT'S HIDDEN HERE?* | `raidWaiting` in `store.ts`, `Plot.tsx` | the video (raid and versus scenes) |
 | Practice mode with the same rules, offline; ⚡ Fast Season (2-minute days) for a quick look | `frontend/src/game/`, rule tests in `frontend/src/game/__tests__/rules.test.ts` | 8 Vitest tests keep the browser rules equal to the contract's |
 | **Versus**: raid real players, who can raid you back; a Real farmers panel, the mill farm becomes the rival's for the night, a morning report of visitors | `raidPlayer`, `visitReplay`; `RivalList` in `Hud.tsx`, `chain.ts` | tests "steals an unguarded crop: the raider learns the outcome, the owner learns what happened, nobody else", "pays the guard dog's fine to the dog's owner", "is scared off by a scarecrow and fooled by a decoy…" |
 | Solo stays one click away, and resident test farms keep Versus playable alone | `contracts/scripts/residents.ts` | — |
 | Your farm is saved: **Continue** after a reload, per mode and per wallet; onchain, the chain still decides the season | `frontend/src/game/save.ts` | Vitest "brings back the season, the field, the levels and the life you bought" |
 | Play onchain is the main button; a step checklist while it connects | `StartScreen.tsx`, `ChainPanel.tsx` | — |
+| A fast first minute: the Zama SDK and keys load while the title is up, so **Play onchain → playing took ~28 s on the live site** (burner top-up 13 s, `startSeason` 14 s; measured 7 Dec in a clean browser) | `StartScreen.tsx`, `loadFhevm` in `chain.ts` | live test on https://hushfarm.vercel.app |
 | Depth for replayability: 5 levels, land, a tractor, farmhands, upgrades, three camera modes | `frontend/src/game/progress.ts` | the video |
 
 ## Confidentiality design: what stays encrypted, and would the game break if it were public?
@@ -46,6 +48,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | `finalize` accepts only KMS-signed cleartexts, once, from anyone | `finalize` | "opens after the 7th night, reveals the season and finalizes once with KMS signatures", "rejects forged cleartexts", "refuses to finalize a season that is still growing" |
 | Versus raids are verifiable at the owner's festival: the visit replay keeps the crop and trap of that night | `visitReplay`, `_openFestival` | "keeps the rival's bed secret at the raider's festival and replays the visit at the owner's" |
 | A **Verify** panel in the game: the revealed board, the replay with ✓ per result (🔒 for a rival's bed until their festival), the `finalize` transaction | `VerifyPanel` in `ChainPanel.tsx` | — |
+| The replay survives a busy relayer: retried, then "Load the replay again"; any finished season can be reloaded from its `finalize` transaction | `#showVerified`, `verifySeason` in `chain.ts` | — |
 | How to check a season yourself | [FAIRNESS.md](FAIRNESS.md) | — |
 
 ## Functionality: does it work end to end on Sepolia, can a full round be played and verified?
@@ -55,6 +58,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | Deployed: `HushfarmGame` and `HushfarmGold` (cGOLD) on Sepolia | `contracts/deployments/sepolia/` | README "Sepolia" |
 | A full season played on Sepolia from a fresh wallet: plant, trap, raid, 7 nights, harvest, cGOLD purse, festival, `finalize`, public raid replay | `HushfarmGameSepolia.ts` | README "A real season on Sepolia" (every transaction linked) |
 | Robust against a lagging RPC and a busy relayer: reads pinned to the transaction's block, retries, fixed gas for `endDay` | `chain.ts`, `HushfarmGameSepolia.ts` | — |
+| A stalled public RPC can't hold the game: it uses the first RPC that answers within 4 s (configured, publicnode, Tenderly), gives each key fetch a 40 s deadline and moves on; the sponsor does the same | `pickRpc`, `nextRpc` in `wallet.ts`; `api/fund/route.ts` | before the fix a stalled RPC made key loading take 148 s; after it, ~1 s from the title preload |
 | No season stays stuck: a keeper finalizes festivals players left open | [`keeper.ts`](../contracts/scripts/keeper.ts), `.github/workflows/keeper.yml` | — |
 | The sponsor can't be drained: per address, per IP and global limits, shared through Upstash when configured | `frontend/src/app/api/fund/route.ts` | — |
 
@@ -62,8 +66,8 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 
 | What | Where |
 | --- | --- |
-| A 2:58 cut at 1080p and 60 fps from real Sepolia seasons (Solo and Versus): the problem, the one sharp mechanic, proof it works (the Verify panel and the cGOLD purse included) | `video/` (renders are not committed), script in [`video/VIDEO_SCRIPT.md`](../video/VIDEO_SCRIPT.md) |
-| Real-person voice over, subtitles in [`video/hushfarm-demo.srt`](../video/hushfarm-demo.srt) | — |
+| A 2:58 cut at 1080p and 60 fps from real Sepolia seasons (Solo and Versus): the problem, the one sharp mechanic, proof it works (a guard dog catching a raid, a versus dig, the cUSDT shop, the Verify panel and the cGOLD purse) | `video/` (renders are not committed), script in [`video/VIDEO_SCRIPT.md`](../video/VIDEO_SCRIPT.md) |
+| The builder's own voice and face (a webcam bubble in the intro), subtitles in [`video/hushfarm-demo.srt`](../video/hushfarm-demo.srt) | — |
 
 ## Code quality: clean, well tested, documented?
 
