@@ -8,10 +8,11 @@ import { useProgress } from "@react-three/drei";
 import { useProgress as useFarm } from "@/game/progress";
 import { OnchainStatus, useOnchainPlay, verifySample } from "./ChainPanel";
 import { loadFhevm, ONCHAIN_READY, useChain, VERSUS_READY } from "@/web3/chain";
-import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
+import { useGame } from "@/game/store";
 import { ICONS, PixelIcon } from "./PixelIcon";
 import { applySave, autosave, clearSave, readSave, type Save } from "@/game/save";
 import { sfx, type Sfx, unlockAudio } from "@/game/audio";
+import { HowToPlay } from "./HowToPlay";
 
 /**
  * Voxel "HUSHFARM" wordmark (grass-topped honey blocks, a padlock in the U, a
@@ -121,11 +122,6 @@ function Decrypt({ text, delay = 0 }: { text: string; delay?: number }) {
 }
 type Dialog = { who: string; pages: string[]; page: number };
 
-const HOW_TO: string[] = [
-  "Welcome to the valley, dear. Here everyone sees the sprouts, and nobody knows what grows.",
-  ...PHASES.map((p: Phase) => `${PHASE_INFO[p].title}: ${PHASE_INFO[p].hint}`),
-  "Your crops, your traps and every raid are encrypted onchain. At the Harvest Festival the season opens, and anyone can check it.",
-];
 
 /**
  * A console-style title screen (A Short Hike, A Hat in Time): the live village fills the screen, the logo bobs,
@@ -148,6 +144,7 @@ function TitleScreen() {
   };
   const [sel, setSel] = useState(0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [howto, setHowto] = useState(false);
   const [practice, setPractice] = useState<Save | null>(null);
   useEffect(() => setPractice(readSave("practice")), []);
   const onchain = useOnchainPlay();
@@ -176,14 +173,14 @@ function TitleScreen() {
     { label: practice ? "Continue practice" : "Practice", sub: practice ? `offline · ${when(pg)}` : "offline · the same rules, no transactions", disabled: busy, act: () => playPractice(true) },
     ...(practice ? [{ label: "New practice farm", sub: "offline · start a fresh season", disabled: busy, act: () => playPractice(false) }] : []),
     { label: verifying ? "Verifying…" : "Verify a season", sub: "a finished season from Sepolia, no wallet · about 30 s", disabled: !ONCHAIN_READY || verifying || busy, act: () => void verifySample() },
-    { label: "How to play", sub: "Oma Hilde explains the valley", sound: "menu-open", act: () => setDialog({ who: "OMA HILDE", pages: HOW_TO, page: 0 }) },
+    { label: "How to play", sub: "six short animated cards: what you do, and who sees what", sound: "menu-open", act: () => setHowto(true) },
     { label: "Fast season", toggle: fast, sub: "a day lasts 2 minutes instead of 7 · for a quick look", sound: "ui-click", act: () => useFarm.getState().setFastSeason(!fast) },
     { label: "Credits", sub: "the models, the music and the fonts", sound: "menu-open", act: () => setDialog({ who: "CREDITS", pages: [CREDITS.join(" · ")], page: 0 }) },
   ];
 
   // the key handler reads the latest menu and cursor through refs, so it is installed once per screen
-  const latest = useRef({ items, sel, dialog });
-  latest.current = { items, sel, dialog };
+  const latest = useRef({ items, sel, dialog, howto });
+  latest.current = { items, sel, dialog, howto };
   const point = (i: number) => {
     if (i === latest.current.sel) return;
     setSel(i);
@@ -213,7 +210,7 @@ function TitleScreen() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (verified) return; // the Verify panel is open over the title
+      if (verified || latest.current.howto) return; // the Verify panel or How to play has the keyboard
       const { sel: at, dialog: open } = latest.current;
       if (phase === "press") {
         if (e.code === "Enter" || e.code === "Space") {
@@ -254,7 +251,7 @@ function TitleScreen() {
           <PixelIcon sprite={unlocking ? ICONS.lockOpen : ICONS.lock} size={30} className="title-press__lock" />
           <span>{touch ? "TAP TO UNLOCK" : "PRESS ENTER TO UNLOCK"}</span>
         </div>
-      ) : dialog ? null : (
+      ) : dialog || howto ? null : (
         <div className="title-menu">
           <nav className="title-menu__list" aria-label="Main menu">
             {items.map((it, i) => (
@@ -284,6 +281,15 @@ function TitleScreen() {
           </nav>
           <OnchainStatus busy={busy} quiet />
         </div>
+      )}
+
+      {howto && (
+        <HowToPlay
+          onClose={() => {
+            sfx("menu-close", { volume: 0.7 });
+            setHowto(false);
+          }}
+        />
       )}
 
       {dialog && (
