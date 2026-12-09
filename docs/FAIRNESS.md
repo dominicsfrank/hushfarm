@@ -34,6 +34,11 @@ the guard dog's fine, land and bids.
 | Harvest | carrot 3 nights / 80, pumpkin 4 / 140, Golden Crop 5 / 600; unripe or robbed → 0 |
 | Golden Seed | the second one sown in a season is a carrot |
 
+`nightReplay` keeps each night's report but not the trap that met the thief, so a night is checked against the trap
+on that bed at the festival. If that trap was set again after the night (a `TrapHidden` event for that bed between
+the night's `NightPassed` event and the festival), the festival board shows the later trap: the Verify panel and
+`verify-season.ts` mark that night ↺ ("the trap changed later") instead of a false ✗.
+
 **Versus raids** are checked at the **owner's** festival, when `visitReplay(owner)` becomes public: who raided which
 bed, the outcome, and the crop and trap that were on that bed **at that moment** (a later trap change doesn't hide it).
 The raider's own festival reveals their outcome but never the rival's bed, which stays secret until the rival's

@@ -252,9 +252,13 @@ export function VerifyPanel() {
                 n.bed === 255 ? null : (
                   <tr key={`n${i}`}>
                     <td>Night {i + 1} · thief at {plotLabel(n.bed)}</td>
-                    <td>{trapAt(v, n.bed) ? `your ${TRAP_NAME[trapAt(v, n.bed)]}` : "no trap"}</td>
+                    <td>{n.trapChanged ? "trap changed later" : trapAt(v, n.bed) ? `your ${TRAP_NAME[trapAt(v, n.bed)]}` : "no trap"}</td>
                     <td>{NIGHT_RESULT(n.report)}</td>
-                    <td className="verify__ok">{nightMatches(trapAt(v, n.bed), n.report) ? "✓" : "✗"}</td>
+                    {n.trapChanged ? (
+                      <td className="verify__ok" title="You set this bed's trap again after that night, so the festival board shows the later trap, not the one that met the thief">↺</td>
+                    ) : (
+                      <td className="verify__ok">{nightMatches(trapAt(v, n.bed), n.report) ? "✓" : "✗"}</td>
+                    )}
                   </tr>
                 ),
               )}

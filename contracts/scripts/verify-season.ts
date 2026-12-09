@@ -103,18 +103,46 @@ async function main() {
       `  neighbour ${r.farm}, bed ${label(Number(r.bed))}: ${why}, recorded "${OUTCOME(out)}" ${good ? "✓" : "✗"}`,
     );
   }
+  // nightReplay doesn't keep that night's trap: find the nights whose bed got a trap again before the festival (the
+  // NightPassed and TrapHidden events), since the festival board shows the later trap for those
+  const nightEv = game.interface.getEvent("NightPassed");
+  const trapEv = game.interface.getEvent("TrapHidden");
+  const logs = await archive.getLogs({
+    address: d.address,
+    topics: [[nightEv.topicHash, trapEv.topicHash], ethers.zeroPadValue(player, 32)],
+    fromBlock: d.receipt?.blockNumber ?? 0,
+    toBlock: receipt.blockNumber,
+  });
+  const after = (a: { block: number; i: number }, b: { block: number; i: number }) =>
+    a.block > b.block || (a.block === b.block && a.i > b.i);
+  const evNights = logs.filter((l) => l.topics[0] === nightEv.topicHash).slice(-nights.length);
+  const evTraps = logs.filter((l) => l.topics[0] === trapEv.topicHash);
+  const changedLater = evNights.map((l) => {
+    const bed = Number(game.interface.parseLog(l)!.args.thiefBed);
+    const pos = { block: l.blockNumber, i: l.index };
+    return (
+      bed !== 255 &&
+      evTraps.some(
+        (t) => Number(game.interface.parseLog(t)!.args.bed) === bed && after({ block: t.blockNumber, i: t.index }, pos),
+      )
+    );
+  });
+
   console.log("\nNights:");
   nights.forEach((n, i) => {
     const bed = Number(n.thiefBed);
     if (bed === 255) return console.log(`  night ${i + 1}: nobody came`);
     const report = v(n.report);
+    if (changedLater[i])
+      return console.log(
+        `  night ${i + 1}: a thief at ${label(bed)} → "${NIGHT(report)}" ↺ (the trap was set again later: not checkable against the festival board)`,
+      );
     const at = board.get(bed) ?? { crop: 0, trap: 0 };
-    // the board is the festival's; a trap moved after that night would show here as a mismatch
     const expected = nightRule(report >= 10 ? report - 10 : at.crop, at.trap);
     checked++;
     if (expected === report) ok++;
     console.log(
-      `  night ${i + 1}: a thief at ${label(bed)} (${TRAP[at.trap]}) → "${NIGHT(report)}" ${expected === report ? "✓" : "✗ (or the trap changed after that night)"}`,
+      `  night ${i + 1}: a thief at ${label(bed)} (${TRAP[at.trap]}) → "${NIGHT(report)}" ${expected === report ? "✓" : "✗"}`,
     );
   });
   console.log(`\n${ok}/${checked} results reproduce from the public inputs and the rules.`);

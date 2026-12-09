@@ -9,7 +9,8 @@
  * answer is decrypted for this player alone. Moves go through one queue, so they
  * land onchain in the order you made them while the game itself never waits.
  */
-import { Contract, NonceManager, type Signer, type TransactionReceipt, Wallet } from "ethers";
+import { Contract, NonceManager, type Signer, type TransactionReceipt, Wallet, zeroPadValue } from "ethers";
+import { trapChangedAfter } from "@/game/verify";
 import type { FheChain } from "@zama-fhe/sdk/chains";
 import type { ClearValue, ZamaSDK } from "@zama-fhe/sdk";
 import { create } from "zustand";
@@ -18,6 +19,8 @@ import deployment from "./deployment.json";
 import { archiveProvider, burner, fund, nextRpc, type Player, pickRpc, provider, RPC_URL } from "./wallet";
 
 export const GAME_ADDRESS = (deployment as { address: string | null }).address;
+/** The block the game was deployed in: event queries start there. */
+const DEPLOY_BLOCK = (deployment as { deployBlock?: number }).deployBlock ?? 0;
 /** The players' purses: Hushfarm Gold (cGOLD), an ERC-7984 confidential token the game mints and burns. */
 export const GOLD_ADDRESS = (deployment as { gold?: { address: string } }).gold?.address ?? null;
 /** Onchain play is offered only once the contract is deployed (see contracts/scripts/export-frontend.cjs). */
@@ -78,7 +81,7 @@ export interface VerifiedSeason {
   /** versus: rivals' raids on your farm, with your crop and trap that night */
   visits: { raider: string; bed: number; outcome: number; crop: number; trap: number }[];
   /** each night: the bed a thief tried (255: nobody) and the report */
-  nights: { bed: number; report: number }[];
+  nights: { bed: number; report: number; trapChanged?: boolean }[];
   finalizeTx: string;
   /** The replay could not be decrypted yet (the testnet relayer was busy): the panel offers to try again. */
   replayFailed?: boolean;
@@ -558,12 +561,28 @@ export class FarmChain {
     ];
     const { clearValues } = handles.length ? await retry(() => base.decryption.decryptPublicValues(handles as `0x${string}`[]), 20) : { clearValues: {} };
     const value = (h?: string) => (h ? Number(clear(clearValues as Record<string, ClearValue>, h) ?? 0) : 0);
+    const changed = nightRows.some((n) => Number(n.thiefBed) !== 255) ? await this.#trapsChanged(who, block, nightRows.length).catch(() => null) : null;
     return {
       beds: slots.map((x) => ({ bed: x.bed, crop: value(x.crop), defense: value(x.defense) })).filter((x) => x.crop || x.defense),
       raids: raidRows.map((r) => ({ rival: isRival(r) ? r.rival! : null, farm: Number(r.farm), bed: Number(r.bed), outcome: value(r.outcome), crop: isRival(r) ? -1 : value(r.sealedCrop), trap: isRival(r) ? -1 : value(r.sealedTrap) })),
       visits: visitRows.map((v) => ({ raider: v.raider, bed: Number(v.bed), outcome: value(v.outcome), crop: value(v.crop), trap: value(v.defense) })),
-      nights: nightRows.map((n) => ({ bed: Number(n.thiefBed), report: Number(n.thiefBed) === 255 ? 0 : value(n.report) })),
+      nights: nightRows.map((n, i) => ({ bed: Number(n.thiefBed), report: Number(n.thiefBed) === 255 ? 0 : value(n.report), trapChanged: changed?.[i] ?? false })),
     };
+  }
+
+  /**
+   * Which of this season's nights had their bed's trap set again before the festival: from the NightPassed and
+   * TrapHidden events, through the archive node (it serves the whole range since the deployment in one query).
+   */
+  async #trapsChanged(who: string, block: number, nightsThisSeason: number): Promise<boolean[]> {
+    const iface = this.game.interface;
+    const [night, trap] = [iface.getEvent("NightPassed")!, iface.getEvent("TrapHidden")!];
+    const logs = await retry(() => archiveProvider().getLogs({ address: GAME_ADDRESS!, topics: [[night.topicHash, trap.topicHash], zeroPadValue(who, 32)], fromBlock: DEPLOY_BLOCK, toBlock: block }), 4);
+    const pos = (l: (typeof logs)[number]) => ({ block: l.blockNumber, logIndex: l.index });
+    const nights = logs.filter((l) => l.topics[0] === night.topicHash).map((l) => ({ ...pos(l), bed: Number(iface.parseLog(l)!.args.thiefBed) }));
+    const traps = logs.filter((l) => l.topics[0] === trap.topicHash).map((l) => ({ ...pos(l), bed: Number(iface.parseLog(l)!.args.bed) }));
+    // the replay holds this season's nights: the last ones before the festival, in order
+    return trapChangedAfter(nights.slice(-nightsThisSeason), traps, { block, logIndex: Number.MAX_SAFE_INTEGER });
   }
 
   // ------------------------------------------------------------ versus

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NIGHT_DECOY, NIGHT_SCARED, NIGHT_STOLEN, nightMatches, nightReport, RAID_CAUGHT, RAID_DECOY, RAID_SCARED, raidMatches, raidOutcome, sealedRaidMatches } from "../verify";
+import { NIGHT_DECOY, NIGHT_SCARED, NIGHT_STOLEN, nightMatches, nightReport, RAID_CAUGHT, RAID_DECOY, RAID_SCARED, raidMatches, raidOutcome, sealedRaidMatches, trapChangedAfter } from "../verify";
 
 const sol = readFileSync(join(__dirname, "../../../../contracts/contracts/HushfarmGame.sol"), "utf8");
 const constant = (name: string) => Number(sol.match(new RegExp(`constant ${name} = (\\d+);`))![1]);
@@ -65,5 +65,24 @@ describe("the Verify panel's rules match HushfarmGame.sol", () => {
     expect(nightMatches(DOG, NIGHT_STOLEN + CARROT)).toBe(false); // a dog that let the thief through
     expect(nightMatches(NONE, NIGHT_SCARED)).toBe(false); // scared off by a trap that wasn't there
     expect(nightMatches(NONE, NIGHT_STOLEN + 7)).toBe(false); // not a crop
+  });
+
+  it("tells which nights' traps were set again before the festival, so they are not checked against the later trap", () => {
+    const at = (block: number, logIndex = 0) => ({ block, logIndex });
+    const nights = [
+      { ...at(10), bed: 255 }, // nobody came
+      { ...at(20), bed: 4 }, // a thief at B2...
+      { ...at(30), bed: 6 }, // ...and at C2
+    ];
+    const traps = [
+      { ...at(5), bed: 4 }, // set before the night: still the trap that met the thief
+      { ...at(25, 1), bed: 6 }, // C2's trap set before its night
+      { ...at(40), bed: 4 }, // B2's trap changed after its night
+      { ...at(60), bed: 6 }, // after the festival: not counted
+    ];
+    expect(trapChangedAfter(nights, traps, at(50))).toEqual([false, true, false]);
+    // the same block: a trap set later in that block, after the night's event, counts as after
+    expect(trapChangedAfter([{ ...at(20, 2), bed: 4 }], [{ ...at(20, 5), bed: 4 }], at(50))).toEqual([true]);
+    expect(trapChangedAfter([{ ...at(20, 5), bed: 4 }], [{ ...at(20, 2), bed: 4 }], at(50))).toEqual([false]);
   });
 });

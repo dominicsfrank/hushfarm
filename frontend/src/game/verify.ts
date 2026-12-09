@@ -35,7 +35,21 @@ export const nightReport = (crop: number, trap: number) =>
 
 /**
  * A night checks out against the trap on that bed at the festival. The crop that night isn't kept (it may have been
- * harvested since), so with no trap any "nothing" or "crop taken" report agrees; a trap moved after that night shows ✗.
+ * harvested since), so with no trap any "nothing" or "crop taken" report agrees. nightReplay doesn't keep that night's
+ * trap either: when the trap was changed afterwards, `trapChangedAfter` says so and the night can't be checked here.
  */
 export const nightMatches = (trap: number, report: number) =>
   trap ? report === nightReport(0, trap) : report === 0 || (report > NIGHT_STOLEN && report <= NIGHT_STOLEN + 3);
+
+/** Where an event sits on the chain, to order events by. */
+export type ChainPos = { block: number; logIndex: number };
+const after = (a: ChainPos, b: ChainPos) => a.block > b.block || (a.block === b.block && a.logIndex > b.logIndex);
+
+/**
+ * For each night of the season (its NightPassed event, thiefBed 255 when nobody came): was the trap on that bed set
+ * again (a TrapHidden event) after that night and before the festival? If so, the festival board shows the later
+ * trap, and comparing that night's report with it would show a false ✗.
+ */
+export function trapChangedAfter(nights: (ChainPos & { bed: number })[], traps: (ChainPos & { bed: number })[], festival: ChainPos): boolean[] {
+  return nights.map((n) => n.bed !== 255 && traps.some((t) => t.bed === n.bed && after(t, n) && !after(t, festival)));
+}
