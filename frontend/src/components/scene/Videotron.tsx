@@ -1,22 +1,24 @@
 "use client";
 /**
  * The village's "videotron": a screen set into a traditional wooden notice
- * board, in the familiar Zama look (black on brand yellow #FFD207). Cycles the official brand-kit wordmark, a Powered-by
- * slide, live encrypted-state stats and the Harvest Festival countdown.
+ * board, in Hushfarm's own colours (honey letters on dark wood, like the logo). Cycles the title, a Powered-by slide,
+ * the valley's encrypted state (real counts, nothing secret: sprouts are public, traps stay "???") and the Harvest
+ * Festival countdown.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DAYS_PER_SEASON, useGame } from "@/game/store";
+import { onchain, useChain } from "@/web3/chain";
 import { PAL } from "@/three/models";
 import { glowMaterial, voxelMaterial } from "@/three/shared";
 import { hash3, VoxelGrid } from "@/three/voxel";
 
 const W = 640, H = 360;
-const ZAMA_YELLOW = "#FFD207";
-const INK = "#000";
+const BOARD = "#2a170b";
+const HONEY = "#ffc93d";
+const CREAM = "#fbefd6";
 const SLIDE_SECONDS = 4.5;
-const LOGOS = { z: "/brand/zama/zama-z-black.svg", word: "/brand/zama/zama-logo.svg" };
 
 /**
  * A traditional village notice board around the screen: stone footings, two
@@ -95,24 +97,13 @@ export function Videotron({ position, rotationY }: { position: [number, number, 
     return t;
   }, [canvas]);
   const frameGeo = useMemo(frame, []);
-  const images = useRef<Record<string, HTMLImageElement>>({});
   const slide = useRef(0);
-
-  useEffect(() => {
-    for (const [k, src] of Object.entries(LOGOS)) {
-      const img = new Image();
-      img.src = src;
-      images.current[k] = img;
-    }
-  }, []);
 
   const draw = (t: number) => {
     const ctx = canvas.getContext("2d")!;
     const font = getComputedStyle(document.body).getPropertyValue("--font-display") || "sans-serif";
     const body = getComputedStyle(document.body).getPropertyValue("--font-body") || "sans-serif";
     const s = useGame.getState();
-    const img = images.current;
-    const ready = (i?: HTMLImageElement) => i && i.complete && i.naturalWidth > 0;
     const center = (txt: string, y: number, size: number, color: string, family = font) => {
       ctx.font = `${size}px ${family}`;
       ctx.fillStyle = color;
@@ -120,45 +111,45 @@ export function Videotron({ position, rotationY }: { position: [number, number, 
       ctx.fillText(txt, W / 2, y);
     };
     const which = slide.current % 4;
-    // every slide uses the Zama look: brand yellow, black type, black logo
-    ctx.fillStyle = ZAMA_YELLOW;
+    ctx.fillStyle = BOARD;
     ctx.fillRect(0, 0, W, H);
     if (which === 0) {
-      // the classic lock-up: big black wordmark centred on yellow
-      if (ready(img.word)) ctx.drawImage(img.word, W / 2 - 250, H / 2 - 49, 500, 98);
+      center("HUSHFARM", 170, 92, HONEY);
+      center("A VALLEY OF SECRETS", 232, 32, CREAM);
     } else if (which === 1) {
-      center("POWERED BY", 92, 30, INK);
-      if (ready(img.word)) ctx.drawImage(img.word, W / 2 - 180, 122, 360, 71);
-      center("Fully Homomorphic Encryption", 255, 34, INK);
-      center("Every crop, trap & raid is an encrypted euint8", 305, 22, INK, body);
+      center("POWERED BY", 110, 30, CREAM);
+      center("ZAMA FHEVM", 180, 64, HONEY);
+      center("Fully Homomorphic Encryption", 240, 30, CREAM);
+      center("Every crop, trap and raid is an encrypted euint8", 296, 22, CREAM, body);
     } else if (which === 2) {
-      const planted = s.plots.filter((p) => p.crop || p.defense).length + Object.values(s.neighbourSprouts).flat().filter(Boolean).length;
+      // real counts only: how many sprouts the valley shows (public, like any field), your raids, your onchain moves
+      const sprouts = s.plots.filter((p) => p.crop).length + Object.values(s.neighbourSprouts).flat().filter(Boolean).length;
       const raids = s.whispers.filter((w) => w.kind === "raid").length;
-      if (ready(img.z)) ctx.drawImage(img.z, 60, 38, 46, 46);
       ctx.font = `32px ${font}`;
-      ctx.fillStyle = INK;
+      ctx.fillStyle = HONEY;
       ctx.textAlign = "left";
-      ctx.fillText("LIVE ENCRYPTED STATE", 122, 74);
+      ctx.fillText("THE VALLEY, ENCRYPTED", 60, 74);
       ctx.fillRect(60, 100, W - 120, 4);
       const row = (label: string, value: string, y: number) => {
         ctx.font = `30px ${font}`;
+        ctx.fillStyle = CREAM;
         ctx.textAlign = "left";
         ctx.fillText(label, 60, y);
+        ctx.fillStyle = HONEY;
         ctx.textAlign = "right";
         ctx.fillText(value, W - 60, y);
       };
-      row("Encrypted plots", String(planted), 160);
-      row("Hidden traps", "???", 210);
-      row("Raid messages", String(raids), 260);
-      row("Plaintext leaks", "0", 310);
+      row("Sprouts in sight", String(sprouts), 160);
+      row("What grows there", "???", 210);
+      row("Your raids", String(raids), 260);
+      row("Your onchain moves", onchain() ? String(useChain.getState().txs.length) : "practice", 310);
     } else {
-      center("HUSHFARM", 118, 64, INK);
-      center("HARVEST FESTIVAL", 172, 38, INK);
-      center(`Season ${s.season} · Day ${s.day} / ${DAYS_PER_SEASON}`, 230, 30, INK);
-      center("Grand reveal: who stole from whom?", 290, 24, INK, body);
+      center("HARVEST FESTIVAL", 130, 52, HONEY);
+      center(`Season ${s.season} · Day ${s.day} / ${DAYS_PER_SEASON}`, 200, 32, CREAM);
+      center("Grand reveal: who stole from whom?", 262, 24, CREAM, body);
     }
     // LED dot-matrix + a slow scanline
-    ctx.fillStyle = "rgba(0,0,0,0.12)"; // light on yellow so the brand colour stays true
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
     for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
     for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 1, H);
     const scan = ((t * 60) % (H + 40)) - 20;

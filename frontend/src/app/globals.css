@@ -251,20 +251,24 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 /* the title menu, after Stardew Valley's: a row of wooden buttons, each a pixel icon over its name */
 .title-menu { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 40px; pointer-events: auto; }
 .title-menu__row { display: flex; gap: 16px; }
+/* each plank is a honey block with a grass top, the same material as the HUSHFARM letters (as Stardew's buttons share its logo's wood) */
 .menu-btn {
-  position: relative; width: 150px; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  padding: 2px 6px; color: #fff4d6; cursor: pointer; image-rendering: pixelated;
-  background: linear-gradient(180deg, #8a5d35, #5e3a1c); background-clip: padding-box;
-  border: 10px solid transparent; border-image: var(--frame-card) 5 / 10px / 0 stretch;
-  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55)); transition: transform 0.12s, filter 0.12s;
+  position: relative; width: 150px; height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 12px 6px 6px; color: #3b1d08; cursor: pointer; border: 0;
+  background: linear-gradient(180deg, #ffd257 0%, #f7b02a 55%, #d98a14 100%);
+  box-shadow: 0 0 0 4px #2a1406, 0 8px 0 4px #2a1406, inset 0 -8px 0 #b96f0c, inset 6px 0 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
 }
-.menu-btn b { font-family: var(--font-display); font-weight: 400; font-size: 27px; line-height: 1; letter-spacing: 0.02em; text-shadow: 0 2px 0 #2a160a; }
-.menu-btn--primary { border-image-source: var(--frame-card-on); filter: drop-shadow(0 0 12px rgba(255, 207, 90, 0.45)) drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55)); }
-.menu-btn:hover:not(:disabled), .menu-btn:focus-visible, .menu-btn--busy {
-  transform: translateY(-4px); border-image-source: var(--frame-card-on);
-  filter: drop-shadow(0 0 14px rgba(255, 207, 90, 0.6)) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.55));
+.menu-btn::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 16px;
+  background: linear-gradient(90deg, #4f9e2f 0 12%, #6cc04f 12% 30%, #4f9e2f 30% 44%, #6cc04f 44% 70%, #4f9e2f 70% 82%, #6cc04f 82%);
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 94% 60%, 94% 100%, 86% 100%, 86% 60%, 62% 60%, 62% 100%, 54% 100%, 54% 60%, 30% 60%, 30% 100%, 22% 100%, 22% 60%, 0 60%);
 }
-.menu-btn:disabled:not(.menu-btn--busy) { opacity: 0.5; cursor: not-allowed; }
+.menu-btn b { font-family: var(--font-display); font-weight: 400; font-size: 27px; line-height: 1; text-shadow: 0 2px 0 #ffe8a3; }
+.menu-btn--primary { box-shadow: 0 0 0 4px #2a1406, 0 8px 0 4px #2a1406, 0 0 26px 8px rgba(255, 214, 90, 0.7), inset 0 -8px 0 #b96f0c, inset 6px 0 0 rgba(255, 255, 255, 0.25); }
+.menu-btn:hover:not(:disabled), .menu-btn:focus-visible, .menu-btn--busy { transform: translateY(-4px); filter: brightness(1.08); }
+.menu-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 4px #2a1406, 0 3px 0 4px #2a1406, inset 0 -8px 0 #b96f0c; }
+.menu-btn:disabled:not(.menu-btn--busy) { filter: grayscale(0.7) brightness(0.8); cursor: not-allowed; }
 .menu-btn__badge { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 1px 8px; font-size: 10.5px; font-weight: 800; color: var(--wood-900); background: var(--gold-400); border: 2px solid var(--wood-900); }
 .title-corner { position: absolute; right: 16px; bottom: 58px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
 .corner-btn { padding: 1px 6px; font-family: var(--font-body); font-size: 13px; font-weight: 800; color: #fff4d6; text-shadow: 0 1px 0 #2a160a; cursor: pointer; background: linear-gradient(180deg, #8a5d35, #5e3a1c); background-clip: padding-box; border: 6px solid transparent; border-image: var(--frame-card) 5 / 6px / 0 stretch; image-rendering: pixelated; }

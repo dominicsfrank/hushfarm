@@ -195,7 +195,7 @@ function Smoke() {
 
 /* ------------------------------------------------------------ banner plane */
 
-/** A biplane circling the valley, towing a "Powered by Zama FHEVM" banner (official brand-kit logo). */
+/** A biplane circling the valley, towing a "Hushfarm · Powered by Zama FHEVM" banner. */
 function BannerPlane() {
   const { body, prop } = biplane();
   const plane = useRef<THREE.Group>(null);
@@ -207,21 +207,22 @@ function BannerPlane() {
     const ctx = c.getContext("2d")!;
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const paint = (logo?: HTMLImageElement) => {
-      ctx.fillStyle = "#FFD207";
+    // Hushfarm's own colours, and "powered by" rather than a "×" that would read as a partnership
+    const paint = () => {
+      ctx.fillStyle = "#ffc93d";
       ctx.fillRect(0, 0, 512, 128);
-      ctx.fillStyle = "#111";
+      ctx.fillStyle = "#2a1406";
       ctx.fillRect(0, 0, 512, 6);
       ctx.fillRect(0, 122, 512, 6);
-      if (logo) ctx.drawImage(logo, 24, 34, 240, 47);
-      ctx.font = `44px ${getComputedStyle(document.body).getPropertyValue("--font-display") || "sans-serif"}`;
-      ctx.fillText("× HUSHFARM", 282, 78);
+      ctx.textAlign = "center";
+      ctx.font = `46px ${getComputedStyle(document.body).getPropertyValue("--font-display") || "sans-serif"}`;
+      ctx.fillText("HUSHFARM", 256, 62);
+      ctx.font = `24px ${getComputedStyle(document.body).getPropertyValue("--font-display") || "sans-serif"}`;
+      ctx.fillText("POWERED BY ZAMA FHEVM", 256, 100);
       tex.needsUpdate = true;
     };
     paint();
-    const img = new Image();
-    img.onload = () => paint(img);
-    img.src = "/brand/zama/zama-logo.svg";
+    document.fonts?.ready.then(paint); // again once the pixel font has loaded
     return tex;
   }, []);
   const RADIUS = 72, HEIGHT = 26;
