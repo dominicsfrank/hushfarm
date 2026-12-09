@@ -23,7 +23,8 @@ export function provider() {
   return cached.provider;
 }
 
-async function answers(url: string, ms = 4000) {
+// generous: while the page streams its models in, a healthy RPC can take a few seconds to answer
+async function answers(url: string, ms = 8000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
@@ -51,9 +52,9 @@ const ARCHIVE_RPC = process.env.NEXT_PUBLIC_SEPOLIA_ARCHIVE_RPC ?? "https://sepo
 let archived: JsonRpcProvider | null = null;
 export const archiveProvider = () => (archived ??= new JsonRpcProvider(ARCHIVE_RPC, 11155111, { staticNetwork: true }));
 
-/** Move on to the next RPC after one failed us. */
-export function nextRpc() {
-  RPC_URL = RPCS[(RPCS.indexOf(RPC_URL) + 1) % RPCS.length];
+/** Move on to the next RPC, but only if the one in use stopped answering (a relayer hiccup is not the RPC's fault). */
+export async function nextRpc() {
+  if (!(await answers(RPC_URL))) RPC_URL = RPCS[(RPCS.indexOf(RPC_URL) + 1) % RPCS.length];
   return RPC_URL;
 }
 

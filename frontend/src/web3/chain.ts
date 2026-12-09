@@ -150,11 +150,11 @@ export function loadFhevm(): Promise<Fhe> {
         const base = new ZamaSDK(createConfig({ chains: [chain], provider: new EthersProvider({ provider: provider() }), relayers: { [chain.id]: web({ timeout: RELAYER_TIMEOUT }) } }));
         const key = await Promise.race([
           base.relayer.fetchFheEncryptionKeyBytes(),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("the Sepolia RPC is not answering")), 40000)),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Zama's relayer is not answering")), 40000)),
         ]);
         return { base, chain, key };
       } catch (e) {
-        nextRpc();
+        await nextRpc();
         throw e;
       }
     }, 6);
