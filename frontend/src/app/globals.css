@@ -258,7 +258,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   border: 10px solid transparent; border-image: var(--frame-card) 5 / 10px / 0 stretch;
   filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55)); transition: transform 0.12s, filter 0.12s;
 }
-.menu-btn b { font-family: var(--font-display); font-weight: 400; font-size: 31px; line-height: 1; letter-spacing: 0.02em; text-shadow: 0 2px 0 #2a160a; }
+.menu-btn b { font-family: var(--font-display); font-weight: 400; font-size: 27px; line-height: 1; letter-spacing: 0.02em; text-shadow: 0 2px 0 #2a160a; }
 .menu-btn--primary { border-image-source: var(--frame-card-on); filter: drop-shadow(0 0 12px rgba(255, 207, 90, 0.45)) drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55)); }
 .menu-btn:hover:not(:disabled), .menu-btn:focus-visible, .menu-btn--busy {
   transform: translateY(-4px); border-image-source: var(--frame-card-on);

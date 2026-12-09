@@ -3,7 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 
 // self-hosted (SIL Open Font License, see fonts/OFL.txt) so a build never depends on reaching Google Fonts
-const display = localFont({ src: "./fonts/LilitaOne-Regular.woff2", weight: "400", variable: "--font-display", display: "swap" });
+const display = localFont({ src: "./fonts/PixelifySans-latin.woff2", weight: "700", variable: "--font-display", display: "swap" });
 const body = localFont({ src: "./fonts/Nunito-latin.woff2", weight: "600 800", variable: "--font-body", display: "swap" });
 
 const title = "Hushfarm: everyone sees the sprouts, nobody knows what grows";

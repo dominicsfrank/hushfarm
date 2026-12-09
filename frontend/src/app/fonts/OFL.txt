@@ -1,7 +1,7 @@
-Lilita One: Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Name "Lilita One".
 Nunito: Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito).
+Pixelify Sans: Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans).
 
-Both fonts are licensed under the SIL Open Font License, Version 1.1, reproduced below
+These fonts are licensed under the SIL Open Font License, Version 1.1, reproduced below
 (also available with a FAQ at https://openfontlicense.org).
 
 -----------------------------------------------------------
