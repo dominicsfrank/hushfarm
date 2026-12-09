@@ -247,6 +247,37 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 }
 .title-screen__top { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .title-screen__menu { display: flex; flex-direction: column; align-items: center; gap: 9px; margin-bottom: 26px; }
+/* the title menu, after Stardew Valley's: a row of wooden buttons, each a pixel icon over its name */
+.title-menu { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 40px; pointer-events: auto; }
+.title-menu__row { display: flex; gap: 16px; }
+.menu-btn {
+  position: relative; width: 150px; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px; color: #fff4d6; cursor: pointer; image-rendering: pixelated;
+  background: linear-gradient(180deg, #7a5230, #553419); background-clip: padding-box;
+  border: 12px solid transparent; border-image: var(--frame-card) 5 / 12px / 0 stretch;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); transition: transform 0.12s, filter 0.12s;
+}
+.menu-btn b { font-family: var(--font-display); font-weight: 400; font-size: 26px; line-height: 1; text-shadow: 0 2px 0 #2a160a; }
+.menu-btn small { font-size: 11px; font-weight: 800; line-height: 1.2; color: var(--muted); text-align: center; }
+.menu-btn:hover:not(:disabled), .menu-btn:focus-visible, .menu-btn--busy {
+  transform: translateY(-4px) scale(1.04); border-image-source: var(--frame-card-on);
+  filter: drop-shadow(0 0 14px rgba(255, 207, 90, 0.55)) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.55));
+}
+.menu-btn:disabled:not(.menu-btn--busy) { opacity: 0.5; cursor: not-allowed; }
+.menu-btn__badge { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 1px 8px; font-size: 10.5px; font-weight: 800; color: var(--wood-900); background: var(--gold-400); border: 2px solid var(--wood-900); }
+.title-corner { position: absolute; right: 16px; bottom: 58px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; }
+.corner-btn { padding: 5px 10px; font-family: var(--font-body); font-size: 13px; font-weight: 800; color: var(--cream); background: rgba(35, 20, 11, 0.88); border: 2px solid #7a5130; border-radius: 8px; cursor: pointer; }
+.corner-btn small { color: var(--muted); font-size: 11px; }
+.corner-btn:hover, .corner-btn--on { border-color: var(--gold-400); box-shadow: 0 0 0 2px rgba(246, 207, 106, 0.3); }
+.credits-pop { position: absolute; right: 16px; bottom: 170px; display: flex; flex-direction: column; gap: 3px; max-width: 300px; padding: 10px 14px; font-size: 12px; font-weight: 700; color: var(--cream); background: rgba(20, 11, 5, 0.92); border: 2px solid var(--gold-500); border-radius: 8px; pointer-events: auto; cursor: pointer; }
+@media (max-width: 760px) {
+  .title-menu__row { display: grid; grid-template-columns: repeat(2, 140px); gap: 22px 12px; }
+  .menu-btn { width: 140px; height: 130px; }
+  .title-corner { left: 8px; right: 8px; bottom: 96px; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .title-menu { margin-bottom: 140px; }
+  .title-menu .onchain-entry__note { max-width: calc(100vw - 32px); }
+  .credits-pop { left: 16px; bottom: 120px; }
+}
 .big-btn {
   min-width: 280px; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
   padding: 6px 22px; font-family: var(--font-display); font-size: 30px; color: #fff4d6; text-shadow: 0 2px 0 #2a160a;

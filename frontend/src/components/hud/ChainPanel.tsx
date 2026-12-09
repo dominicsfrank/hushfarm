@@ -10,7 +10,7 @@ import { revealCusdt } from "@/game/life";
 import { applySave, autosave, readSave } from "@/game/save";
 import { Crop, Defense, useGame } from "@/game/store";
 import { plotLabel } from "@/game/world";
-import { farmChain, farmerName, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, VERSUS_READY, useChain, verifyFromLink, type TxState, type VerifiedSeason } from "@/web3/chain";
+import { farmChain, farmerName, GAME_ADDRESS, goOnchain, neighbourName, ONCHAIN_READY, useChain, verifyFromLink, type TxState, type VerifiedSeason } from "@/web3/chain";
 import { addressUrl, existingBurner, txUrl } from "@/web3/wallet";
 import { ICONS, PixelIcon } from "./PixelIcon";
 
@@ -33,15 +33,20 @@ const CONNECT_STEPS = [
 
 /** A full season played on Sepolia (the one in the README): its Verify panel opens from the title screen. */
 const SAMPLE_FINALIZE = "0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2";
+export const verifySample = () =>
+  verifyFromLink(SAMPLE_FINALIZE).catch((e) => useChain.setState({ error: `Couldn't verify that season: ${(e as Error).message ?? e}` }));
 
-/** Title screen: start onchain (burner wallet + sponsor), restoring the farm if a season is already running. */
-export function PlayOnchainButton() {
-  const stage = useChain((s) => s.stage);
-  const error = useChain((s) => s.error);
-  const verifying = useChain((s) => s.verifying);
-  const [busy, setBusy] = useState(false);
-  const play = async () => {
-    setBusy(true);
+/** Title screen: start onchain (burner wallet + sponsor) in a mode, restoring the farm if a season is already running. */
+export function useOnchainPlay() {
+  const [busy, setBusy] = useState<"solo" | "versus" | null>(null);
+  const [saved, setSaved] = useState<{ season?: number; day?: number } | null>(null);
+  useEffect(() => {
+    const who = existingBurner();
+    setSaved(who ? ((readSave(`onchain:${who}`)?.game as { season?: number; day?: number }) ?? null) : null);
+  }, []);
+  const play = async (mode: "solo" | "versus") => {
+    useChain.setState({ play: mode });
+    setBusy(mode);
     try {
       const farm = await goOnchain();
       // this wallet's saved farm first (levels, land, upgrades, your bag...), then the season as the chain knows it
@@ -66,68 +71,42 @@ export function PlayOnchainButton() {
       revealCusdt(); // the shop spends what the chain holds, not what the save remembered
       autosave(slot);
     } catch {
-      /* the error is shown below; practice mode is still one click away */
+      /* the error is shown under the menu; practice mode is still one click away */
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
-  const play_ = useChain((s) => s.play);
-  const [saved, setSaved] = useState<{ season?: number; day?: number } | null>(null);
-  useEffect(() => {
-    const who = existingBurner();
-    setSaved(who ? ((readSave(`onchain:${who}`)?.game as { season?: number; day?: number }) ?? null) : null);
-  }, []);
+  return { play, busy, saved };
+}
+
+/** Under the title menu: the connect checklist while it runs, otherwise one line (an error, a check in progress, or how onchain play works). */
+export function OnchainStatus({ busy }: { busy: boolean }) {
+  const stage = useChain((s) => s.stage);
+  const error = useChain((s) => s.error);
+  const verifying = useChain((s) => s.verifying);
+  if (busy)
+    return (
+      <ol className="connect-steps">
+        {CONNECT_STEPS.map((step, i) => {
+          const now = CONNECT_STEPS.findIndex((x) => stage?.startsWith(x.stage));
+          const state = now < 0 ? (i === 0 ? "now" : "todo") : i < now ? "done" : i === now ? "now" : "todo";
+          return (
+            <li key={step.label} className={`connect-steps__${state}`}>
+              <span>{state === "done" ? "✓" : state === "now" ? "⏳" : "·"}</span> {step.label}
+            </li>
+          );
+        })}
+      </ol>
+    );
   return (
-    <div className="onchain-entry">
-      <button className="big-btn big-btn--chain" disabled={!ONCHAIN_READY || busy} onClick={play}>
-        ⛓ {busy ? "Connecting…" : saved ? "Continue onchain" : "Play onchain"}
-        <small className="big-btn__sub">{saved ? `Season ${saved.season} · Day ${saved.day} on Sepolia` : "Sepolia · every secret encrypted with Zama FHEVM"}</small>
-      </button>
-      <div className="mode-pick" role="radiogroup" aria-label="Onchain mode">
-        <button role="radio" aria-checked={play_ === "solo"} className={play_ === "solo" ? "on" : ""} onClick={() => useChain.setState({ play: "solo" })}>
-          Solo <small>raid sealed neighbours</small>
-        </button>
-        <button
-          role="radio"
-          aria-checked={play_ === "versus"}
-          className={play_ === "versus" ? "on" : ""}
-          disabled={!VERSUS_READY}
-          title={VERSUS_READY ? "Raid real players; they can raid you" : "Versus opens with the next deployment"}
-          onClick={() => useChain.setState({ play: "versus" })}
-        >
-          Versus <small>{VERSUS_READY ? "raid real players" : "coming soon"}</small>
-        </button>
-      </div>
-      {busy ? (
-        <ol className="connect-steps">
-          {CONNECT_STEPS.map((step, i) => {
-            const now = CONNECT_STEPS.findIndex((x) => stage?.startsWith(x.stage));
-            const state = now < 0 ? (i === 0 ? "now" : "todo") : i < now ? "done" : i === now ? "now" : "todo";
-            return (
-              <li key={step.label} className={`connect-steps__${state}`}>
-                <span>{state === "done" ? "✓" : state === "now" ? "⏳" : "·"}</span> {step.label}
-              </li>
-            );
-          })}
-        </ol>
-      ) : (
-        <small className="onchain-entry__note">
-          {error ?? (ONCHAIN_READY ? "No extension, no faucet: a wallet is made in your browser and topped up with test ETH." : "Onchain play opens once the contract is deployed.")}
-          {ONCHAIN_READY && (
-            <>
-              <br />
-              {verifying ? (
-                "⏳ Reading a finished season from Sepolia and decrypting it…"
-              ) : (
-                <button className="link-btn" onClick={() => verifyFromLink(SAMPLE_FINALIZE).catch((e) => useChain.setState({ error: `Couldn't verify that season: ${(e as Error).message ?? e}` }))}>
-                  Or check a finished season first: no wallet, about a minute
-                </button>
-              )}
-            </>
-          )}
-        </small>
-      )}
-    </div>
+    <small className="onchain-entry__note">
+      {error ??
+        (verifying
+          ? "⏳ Reading a finished season from Sepolia and decrypting it…"
+          : ONCHAIN_READY
+            ? "Onchain: no extension, no faucet. A wallet is made in your browser and topped up with test ETH."
+            : "Onchain play opens once the contract is deployed.")}
+    </small>
   );
 }
 

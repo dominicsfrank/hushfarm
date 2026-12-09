@@ -24,9 +24,9 @@ The crops and traps on your field, every raid's outcome and every coin in your p
   [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A)
   and its purse token `HushfarmGold` (cGOLD, ERC-7984)
   [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f)
-- **How to play:** choose **Play onchain**. A wallet is made in your browser and topped up with test ETH,
-  so you need no extension and no faucet. Pick **Solo** (raid neighbours sealed by onchain randomness) or **Versus**
-  (raid real players, who can raid you). **Practice offline** plays the same rules without transactions. Your farm is
+- **How to play:** on the title screen pick **Solo** (raid neighbours sealed by onchain randomness) or **Versus**
+  (raid real players, who can raid you). Both play onchain: a wallet is made in your browser and topped up with test
+  ETH, so you need no extension and no faucet. **Practice** plays the same rules offline, without transactions. Your farm is
   saved in the browser, so **Continue** picks up where you left off. **⚡ Fast Season** squeezes a day into two
   minutes; going to bed early ends a day at once, so a whole season and its festival fit in about ten minutes
   ([the judge's path](#judge-a-full-season-in-about-ten-minutes)).
@@ -38,8 +38,8 @@ The crops and traps on your field, every raid's outcome and every coin in your p
 
 | You have | Do this | You will see |
 | --- | --- | --- |
-| **1 minute** | Open [a finished season's Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), or press *Or check a finished season first* on the title screen | A real Sepolia season, read as it stood at `finalize` and publicly decrypted **in your browser**: the field that was secret all season, each raid next to the trap that decided it with a ✓ recomputed from the rules, the `finalize` transaction. No wallet, no ETH; about 30 seconds to load. |
-| **10 minutes** | **⚡ Fast Season** → **Play onchain** → **Solo**, then the [five steps below](#judge-a-full-season-in-about-ten-minutes) | Your own season: secret seeds, a hidden trap, a raid on a bed sealed by `FHE.randEuint8`, seven nights, and your festival verified with the Zama KMS signatures. |
+| **1 minute** | Open [a finished season's Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), or press **Verify** on the title screen | A real Sepolia season, read as it stood at `finalize` and publicly decrypted **in your browser**: the field that was secret all season, each raid next to the trap that decided it with a ✓ recomputed from the rules, the `finalize` transaction. No wallet, no ETH; about 30 seconds to load. |
+| **10 minutes** | **⚡ Fast Season** (bottom right) → **Solo**, then the [five steps below](#judge-a-full-season-in-about-ten-minutes) | Your own season: secret seeds, a hidden trap, a raid on a bed sealed by `FHE.randEuint8`, seven nights, and your festival verified with the Zama KMS signatures. |
 | **5 more minutes** | Title screen → **Versus** | A raid on another player's bed (or a labelled resident farm): you learn your outcome, they get a report, neither sees the other's field. |
 | **A terminal** | `cd contracts && npm ci && npm test` (44 tests, ~4 s) · `FINALIZE_TX=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2 npx hardhat run scripts/verify-season.ts --network sepolia` | Every rule on the FHEVM mock, with HCU per transaction; then the same season re-checked from the chain alone, with no key ([output](docs/FAIRNESS.md#check-a-season-yourself)). |
 
@@ -51,7 +51,7 @@ chain:** planting, watering and traps show at once while their transactions land
 outcome takes a moment (about 15 seconds on Sepolia), because it is computed on ciphertext and then decrypted for you
 alone: the bed reads *DIGGING… WHAT'S HIDDEN HERE?* until it does.
 
-1. **Title screen:** switch on **⚡ Fast Season**, then **Play onchain** → **Solo**. A burner wallet is created and
+1. **Title screen:** switch on **⚡ Fast Season** (bottom right), then press **Solo**. A burner wallet is created and
    topped up (20 to 30 seconds; a checklist shows each step, and the Zama keys load while you read the title).
 2. **Day 1, on your field:** with **Farm Work**, click an empty bed twice: the first click plants a secret seed
    (`plant`, encrypted in your browser), the second waters it. Pick **Hide a Trap** and click the same bed
@@ -264,7 +264,7 @@ HCU is not gas: it counts the FHE work the Zama coprocessor does for a transacti
 | "Trust me" is not a result | The festival makes the season and a replay publicly decryptable; `finalize` accepts only KMS-signed cleartexts (`FHE.checkSignatures`), once, from anyone |
 | FHE is asynchronous; a game must not freeze | One ordered queue sends moves while you play; the only wait (a raid's outcome) is a game moment |
 | A wallet extension and a faucet lose most players | A burner wallet in the browser, topped up by a sponsor with per-address, per-IP and global limits and a reserve, each covered by a test |
-| A public RPC can stall for minutes | Probe several RPCs and keep the first that answers in 4 s: Play onchain → playing went from 148 s to ~28 s |
+| A public RPC can stall for minutes | Probe several RPCs and keep the first that answers in 4 s: Solo → playing went from 148 s to ~28 s |
 | Public RPCs prune history, so old seasons become unreadable | Past seasons are read at their `finalize` block through an archive node |
 
 ## The waiting
@@ -304,7 +304,7 @@ pnpm dev                                                       # http://localhos
 
 To let the dev server top up burner wallets, copy [`frontend/.env.example`](frontend/.env.example) to
 `frontend/.env.local` and set `SPONSOR_KEY=<a funded Sepolia test key>` (on Vercel, also `UPSTASH_REDIS_REST_URL` and
-`UPSTASH_REDIS_REST_TOKEN` to share the limits). Without it, Play onchain needs a funded wallet, and Practice offline
+`UPSTASH_REDIS_REST_TOKEN` to share the limits). Without it, onchain play needs a funded wallet, and Practice
 still works.
 
 | Tests | Count | What they prove |

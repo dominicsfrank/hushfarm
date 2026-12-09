@@ -11,7 +11,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 
 | Criterion | Status | Fastest proof | Limit, written down |
 | --- | --- | --- | --- |
-| Gameplay and UX | met | [hushfarm.vercel.app](https://hushfarm.vercel.app): Play onchain → playing in ~28 s, no wallet | the life between seasons runs in the browser |
+| Gameplay and UX | met | [hushfarm.vercel.app](https://hushfarm.vercel.app): Solo → playing in ~28 s, no wallet | the life between seasons runs in the browser |
 | Confidentiality design | met | [a stranger and public decryption refused on a live crop](CONFIDENTIALITY.md#try-to-peek); a raid's gas is the same for every outcome | whether a bed ever had a `hideTrap` call is public |
 | Fairness | met | [a finished season verified in your browser](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), every ✓ recomputed from the rules | the night thief's bed uses `block.prevrandao` (the outcome doesn't) |
 | Functionality | met | [14 transactions of one season on Sepolia](../README.md#a-real-season-on-sepolia), from `startSeason` to a KMS-checked `finalize` | land and the sealed auction are contract-only |
@@ -24,7 +24,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | --- | --- | --- |
 | A 3D voxel village with a full farming loop: sow, water, trap, raid, harvest, festival | `frontend/src/components/scene/`, `frontend/src/game/store.ts` | the video; Practice mode |
 | Bluffing that only works with hidden state: decoys, hidden traps, one Golden Seed | `plant`, `hideTrap`, `raid`, `endDay` | tests "allows one Golden Seed a season…", "reports a stolen crop, a scared thief or a decoy…" |
-| One click to play onchain: a burner wallet topped up by a sponsor, no extension, no faucet | `frontend/src/web3/wallet.ts`, `frontend/src/app/api/fund/route.ts` | title screen → **Play onchain** |
+| One click to play onchain: a burner wallet topped up by a sponsor, no extension, no faucet | `frontend/src/web3/wallet.ts`, `frontend/src/app/api/fund/route.ts` | title screen → **Solo** or **Versus** |
 | Encryption as game moments: "ENCRYPTING…" over the bed, padlocks on sprouts, game-language transaction panel ("Secret seed · B2 🔐 encrypting"), a "village is busy" notice instead of a stuck screen | `frontend/src/components/hud/ChainPanel.tsx`, `frontend/src/web3/chain.ts` | the video |
 | Moves never wait for the chain: one ordered queue sends them while you keep playing | `FarmChain.enqueue` in `chain.ts` | — |
 | The one real wait is a game moment: while a raid is resolved on ciphertext and decrypted for you, the bed reads *DIGGING… WHAT'S HIDDEN HERE?* | `raidWaiting` in `store.ts`, `Plot.tsx` | the video (raid and versus scenes) |
@@ -32,8 +32,8 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | **Versus**: raid real players, who can raid you back; a Real farmers panel, the mill farm becomes the rival's for the night, a morning report of visitors | `raidPlayer`, `visitReplay`; `RivalList` in `Hud.tsx`, `chain.ts` | tests "steals an unguarded crop: the raider learns the outcome, the owner learns what happened, nobody else", "pays the guard dog's fine to the dog's owner", "is scared off by a scarecrow and fooled by a decoy…" |
 | Solo stays one click away, and resident test farms keep Versus playable alone | `contracts/scripts/residents.ts` | — |
 | Your farm is saved: **Continue** after a reload, per mode and per wallet; onchain, the chain still decides the season | `frontend/src/game/save.ts` | Vitest "brings back the season, the field, the levels and the life you bought" |
-| Play onchain is the main button; a step checklist while it connects | `StartScreen.tsx`, `ChainPanel.tsx` | — |
-| A fast first minute: the Zama SDK and keys load while the title is up, so **Play onchain → playing took ~28 s on the live site** (burner top-up 13 s, `startSeason` 14 s; measured 7 Dec in a clean browser) | `StartScreen.tsx`, `loadFhevm` in `chain.ts` | live test on https://hushfarm.vercel.app |
+| A title screen in the style of Stardew Valley: four wooden buttons (Solo, Versus, Practice, Verify), Fast Season and the rules one click away, a step checklist while it connects | `StartScreen.tsx`, `ChainPanel.tsx` | — |
+| A fast first minute: the Zama SDK and keys load while the title is up, so **Solo → playing took ~28 s on the live site** (burner top-up 13 s, `startSeason` 14 s; measured 7 Dec in a clean browser) | `StartScreen.tsx`, `loadFhevm` in `chain.ts` | live test on https://hushfarm.vercel.app |
 | Depth for replayability: 5 levels, land, a tractor, farmhands, upgrades, three camera modes | `frontend/src/game/progress.ts` | the video |
 
 ## Confidentiality design: what stays encrypted, and would the game break if it were public?
