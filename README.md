@@ -350,6 +350,6 @@ Our code is [MIT](LICENSE), as the SPDX headers of both contracts say. The contr
 [zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template), whose BSD-3-Clause-Clear notice is
 kept in [contracts/LICENSE](contracts/LICENSE), and uses
 [OpenZeppelin Confidential Contracts](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts) (MIT) for
-ERC-7984. 3D models, music, sound effects and fonts keep their own licenses, listed next to each pack in
+ERC-7984. 3D models, music, sound effects and fonts (Pixelify Sans and Nunito, OFL) keep their own licenses, listed next to each pack in
 [frontend/public/models/](frontend/public/models), [frontend/public/audio/CREDITS.txt](frontend/public/audio/CREDITS.txt)
 and [frontend/src/app/fonts/OFL.txt](frontend/src/app/fonts/OFL.txt).
