@@ -71,7 +71,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 
 | What | Where | Evidence |
 | --- | --- | --- |
-| Deployed: `HushfarmGame` and `HushfarmGold` (cGOLD) on Sepolia | `contracts/deployments/sepolia/` | README links to both on Etherscan |
+| Deployed and source-verified on Etherscan: `HushfarmGame` and `HushfarmGold` (cGOLD) on Sepolia, readable and callable from the explorer | `contracts/deployments/sepolia/` | [HushfarmGame](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A#code) · [cGOLD](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f#code) |
 | A full season played on Sepolia by the project's test wallet: plant, trap, raid, 7 nights, harvest, cGOLD purse, festival, `finalize`, public raid replay | `HushfarmGameSepolia.ts` | README "A real season on Sepolia" (every transaction linked) |
 | Robust against a lagging RPC and a busy relayer: reads pinned to the transaction's block, retries, fixed gas for `endDay` | `chain.ts`, `HushfarmGameSepolia.ts` | — |
 | A stalled public RPC can't hold the game: it uses the first RPC that answers within 4 s (configured, publicnode, Tenderly), gives each key fetch a 40 s deadline and moves on; the sponsor does the same | `pickRpc`, `nextRpc` in `wallet.ts`; `api/fund/route.ts` | key loading ~1 s from the title preload (148 s when a stalled RPC was waited on) |

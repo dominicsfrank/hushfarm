@@ -20,10 +20,10 @@ The crops and traps on your field, every raid's outcome and every coin in your p
 ![A night raid on a sealed neighbour's bed, then the festival Gazette replaying the season with a check per result](docs/media/hushfarm.gif)
 
 - **Play:** [hushfarm.vercel.app](https://hushfarm.vercel.app), in any desktop browser, no wallet needed.
-- **Contracts on Sepolia:** `HushfarmGame`
-  [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A)
+- **Contracts on Sepolia, both source-verified on Etherscan:** `HushfarmGame`
+  [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A#code)
   and its purse token `HushfarmGold` (cGOLD, ERC-7984)
-  [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f)
+  [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f#code)
 - **How to play:** on the title screen press **Enter** (or tap), then pick **Solo** (raid neighbours sealed by onchain randomness) or **Versus**
   (raid real players, who can raid you). Both play onchain: a wallet is made in your browser and topped up with test
   ETH, so you need no extension and no faucet. **Practice** plays the same rules offline, without transactions. Your farm is
