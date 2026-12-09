@@ -267,6 +267,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 @keyframes title-grow { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
 @keyframes title-sway { 50% { transform: rotate(-8deg); } }
 .title-item small { display: block; margin-top: 1px; font: 800 13px var(--font-body); letter-spacing: 0; color: #f3e2bd; text-shadow: 1px 1px 0 #2a1406, 0 0 6px rgba(0, 0, 0, 0.6); }
+/* a setting, not a place to go: sprout green, with a pixel ON/OFF chip */
+.title-item--toggle, .title-item--toggle.title-item--sel { color: #b8f07e; }
+.title-chip { display: inline-block; margin-left: 14px; padding: 2px 8px 1px; vertical-align: 0.15em; font-size: 0.62em; letter-spacing: 0.08em; text-shadow: none; box-shadow: 0 0 0 3px #2a1406, 0 4px 0 3px #2a1406; }
+.title-chip--on { color: #1d3a0c; background: #8fd16a; }
+.title-chip--off { color: #d8c3a0; background: #4a3020; }
 .title-item:disabled { color: rgba(255, 244, 214, 0.42); cursor: not-allowed; }
 .title-dialog { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); width: min(720px, calc(100% - 48px)); box-sizing: border-box; padding: 22px 26px 20px; cursor: pointer; pointer-events: auto;
   font: 800 19px/1.35 var(--font-body); color: #2a1406; background: #fbefd6; box-shadow: 0 0 0 4px #2a1406, 0 0 0 8px #c8902e, 0 0 0 12px #2a1406, 0 14px 0 12px rgba(0, 0, 0, 0.3); }

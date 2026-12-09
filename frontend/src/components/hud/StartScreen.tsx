@@ -92,7 +92,8 @@ export function StartScreen() {
   return ready ? <TitleScreen /> : <LoadingScreen progress={progress} />;
 }
 
-type MenuItem = { label: string; sub: string; disabled?: boolean; sound?: Sfx; act: () => void };
+/** `toggle`: a setting rather than a place to go, shown in sprout green with an ON/OFF chip. */
+type MenuItem = { label: string; sub: string; disabled?: boolean; sound?: Sfx; toggle?: boolean; act: () => void };
 
 const CIPHER = "#%&$@*+=?/<>";
 /**
@@ -176,7 +177,7 @@ function TitleScreen() {
     ...(practice ? [{ label: "New practice farm", sub: "offline · start a fresh season", disabled: busy, act: () => playPractice(false) }] : []),
     { label: verifying ? "Verifying…" : "Verify a season", sub: "a finished season from Sepolia, no wallet · about 30 s", disabled: !ONCHAIN_READY || verifying || busy, act: () => void verifySample() },
     { label: "How to play", sub: "Oma Hilde explains the valley", sound: "menu-open", act: () => setDialog({ who: "OMA HILDE", pages: HOW_TO, page: 0 }) },
-    { label: `Fast season: ${fast ? "on" : "off"}`, sub: "a day lasts 2 minutes instead of 7 · for a quick look", sound: "ui-click", act: () => useFarm.getState().setFastSeason(!fast) },
+    { label: "Fast season", toggle: fast, sub: "a day lasts 2 minutes instead of 7 · for a quick look", sound: "ui-click", act: () => useFarm.getState().setFastSeason(!fast) },
     { label: "Credits", sub: "the models, the music and the fonts", sound: "menu-open", act: () => setDialog({ who: "CREDITS", pages: [CREDITS.join(" · ")], page: 0 }) },
   ];
 
@@ -259,7 +260,8 @@ function TitleScreen() {
             {items.map((it, i) => (
               <button
                 key={it.label}
-                className={`title-item ${i === sel ? "title-item--sel" : ""}`}
+                className={`title-item ${i === sel ? "title-item--sel" : ""} ${it.toggle !== undefined ? "title-item--toggle" : ""}`}
+                aria-pressed={it.toggle}
                 disabled={it.disabled}
                 onMouseEnter={() => !it.disabled && point(i)}
                 onFocus={() => setSel(i)}
@@ -275,6 +277,7 @@ function TitleScreen() {
                   </span>
                 )}
                 <Decrypt text={it.label} delay={i * 60} />
+                {it.toggle !== undefined && <span className={`title-chip title-chip--${it.toggle ? "on" : "off"}`}>{it.toggle ? "ON" : "OFF"}</span>}
                 {i === sel && <small>{it.sub}</small>}
               </button>
             ))}
