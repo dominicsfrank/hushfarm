@@ -91,7 +91,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | --- | --- |
 | 44 contract tests on the FHEVM mock, **100% statement, line and function coverage** (87% branches); HCU per transaction printed and asserted under the limits ([costs](../README.md#cost-and-speed), [tests per suite](../README.md#run-it)) | `contracts/test/HushfarmGame.ts`, `npm run coverage` |
 | A Sepolia end-to-end test | `contracts/test/HushfarmGameSepolia.ts` |
-| 26 frontend tests: the Practice rules and the Verify panel's checks stay identical to the contract's, the sponsor's limits hold, and saves come back intact | `frontend/src/game/__tests__/` |
+| 60 frontend tests: the Practice rules and the Verify panel's checks stay identical to the contract's, a whole Practice season plays out move by move (farming, traps, raids, thieves, the bin, the festival, levels, land, the auction, the cUSDT shop), the sponsor's limits hold, and saves come back intact | `frontend/src/game/__tests__/` |
 | Built on Zama's current SDK, `@zama-fhe/sdk` 3.9 (the successor of the legacy relayer-sdk): ethers adapter, `web()` transport with the FHE WASM in a worker, one scoped EIP-712 permit; every encrypt and decrypt path tested end to end on Sepolia | `frontend/src/web3/chain.ts` |
 | CI on every push: solhint, ESLint, Prettier, contract tests and coverage; frontend lint, types, tests and production build | `.github/workflows/ci.yml` |
 | NatSpec on the contracts, custom errors, mapped to plain messages in the game | `HushfarmGame.sol`, `chain.ts` (`#named`) |

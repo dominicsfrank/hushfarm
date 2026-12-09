@@ -328,7 +328,7 @@ still works.
 | festival | 7 | KMS-signed `finalize`, once; forged cleartexts and another player's signed season rejected; the replay matches the traps; sealed beds secret until then |
 | land and sealed auction | 6 | a failed purchase looks like a successful one; only the winning bid is revealed |
 | Sepolia end to end | 1 | the season above, on the real network |
-| frontend (Vitest) | 26 | Practice rules equal to the contract's (8); the Verify panel's checks equal the contract's rules for every crop and trap, a theft leaving the sealed bed empty included (6); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
+| frontend (Vitest) | 60 | Practice rules equal to the contract's (8); a Practice season move by move: plant, water, grow, harvest, the Golden Seed, the store, traps, every raid outcome, a thief at night, the shipping bin, the festival and the new season (17); levels, goals and co-op contracts, land, Market Day, the sealed auction, the Fast season clock (11); the cUSDT faucet, shop, wedding and money sent home (5); the Verify panel's checks equal the contract's rules for every crop and trap, a theft leaving the sealed bed empty and a trap changed after its night included (7); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
 
 Controls: **WASD** move · **Shift** run · **click** a bed to walk there and act · **V** or the buttons switch camera ·
 **Q/E** or right-drag to rotate · **scroll** to zoom.
