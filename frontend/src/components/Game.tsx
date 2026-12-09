@@ -5,6 +5,7 @@ import { useLife } from "@/game/life";
 import { useProgress } from "@/game/progress";
 import { useGame } from "@/game/store";
 import { plotPosition } from "@/game/world";
+import { runtime } from "@/three/shared";
 import { farmChain, useChain, verifyFromLink } from "@/web3/chain";
 import { AudioDirector, MuteButton } from "./hud/AudioDirector";
 import { CutsceneOverlay } from "./hud/CutsceneOverlay";
@@ -18,7 +19,7 @@ const World = dynamic(() => import("./scene/World"), { ssr: false, loading: () =
 export default function Game() {
   const started = useGame((s) => s.started);
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production") Object.assign(window, { __game: useGame, __life: useLife, __progress: useProgress, __chain: useChain, __farmChain: farmChain, __plotPosition: plotPosition });
+    if (process.env.NODE_ENV !== "production") Object.assign(window, { __game: useGame, __life: useLife, __progress: useProgress, __chain: useChain, __farmChain: farmChain, __plotPosition: plotPosition, __runtime: runtime });
     const id = setInterval(() => useGame.getState().tick(Date.now()), 250);
     // ?verify=<finalize tx>: open that season's Verify panel on the title screen, no wallet needed
     const tx = new URLSearchParams(location.search).get("verify");

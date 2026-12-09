@@ -200,6 +200,7 @@ export function Player() {
 
     const down = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (!useGame.getState().started) return; // on the title screen the arrows and W/S move the menu cursor, not the farmer
       const key = e.key.toLowerCase();
       if (key === "v" && !e.repeat) useGame.getState().cycleCamera();
       if (key === "r" && !e.repeat && !useProgress.getState().driving) useLife.getState().toggleRide();
