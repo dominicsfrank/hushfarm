@@ -120,7 +120,7 @@ function CusdtBalance() {
   const [shown, setShown] = useState(false);
   return (
     <button className="wallet__net wallet__cusdt" onClick={() => { if (!shown) revealCusdt(); setShown(!shown); }} title="Confidential token: click to decrypt">
-      {shown ? `${cusdt.toLocaleString("en-US")} cUSDT` : "🔒 ••• cUSDT"} · Sepolia
+      {shown ? `${cusdt.toLocaleString("en-US")} cUSDT` : "🔒 ••• cUSDT"}
     </button>
   );
 }
@@ -136,15 +136,19 @@ function TopRight() {
     <div className="topright">
       <div className="panel wallet">
         <Portrait name={look} size={38} />
-        <div>
-          <div className="wallet__name">{me ? `${farmerName(me)} ${me.slice(0, 6)}…` : "FarmerNeo.eth"} <i className="dot" /></div>
+        <div className="wallet__id">
+          <div className="wallet__name">
+            {me ? farmerName(me) : "FarmerNeo.eth"}
+            {me && <i className="dot" title="Live on Sepolia" />}
+          </div>
+          <div className="wallet__addr" title={me ?? undefined}>{me ? `${me.slice(0, 6)}…${me.slice(-4)}` : "practice"}</div>
           <CusdtBalance />
         </div>
-        <button className={`wallet__shop ${news ? "wallet__shop--news" : ""}`} onClick={() => useLife.getState().openShop()} title="cUSDT shop: look, house paint, rides, love, family">
-          <PixelIcon sprite={ICONS.heart} size={14} />
-          Shop
-        </button>
       </div>
+      <button className={`wallet__shop ${news ? "wallet__shop--news" : ""}`} onClick={() => useLife.getState().openShop()} title="cUSDT shop: look, house paint, rides, love, family">
+        <PixelIcon sprite={ICONS.heart} size={14} />
+        Shop
+      </button>
       <div className="seg" title="Press V to switch view">
         <button className={mode === "iso" ? "on" : ""} onClick={() => setMode("iso")}>Isometric</button>
         <button className={mode === "tps" ? "on" : ""} onClick={() => setMode("tps")}>3rd-Person</button>

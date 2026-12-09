@@ -111,9 +111,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* wallet + camera */
 .topright { display: flex; flex-direction: column; gap: 6px; }
-.wallet { display: flex; align-items: center; gap: 8px; padding: 0 4px 0 0; }
+.wallet { display: flex; align-items: center; gap: 10px; padding: 2px 6px 2px 2px; }
 .wallet .portrait { width: 28px !important; height: 28px !important; }
-.wallet__name { font-family: var(--font-display); font-size: 14px; display: flex; align-items: center; gap: 5px; }
+.wallet__id { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow: hidden; }
+.wallet__name { font-family: var(--font-display); font-size: 14px; line-height: 1.1; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.wallet__addr { font: 800 10.5px var(--font-body); color: var(--muted); white-space: nowrap; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; }
 .wallet__net { font-size: 10.5px; color: var(--muted); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); display: inline-block; }
 .seg { display: flex; border-radius: 8px; overflow: hidden; border: 2px solid var(--gold-500); box-shadow: var(--panel-shadow); }
@@ -467,7 +469,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* ---------------------------------------------------------- cUSDT shop */
 .wallet__cusdt { white-space: nowrap; }
-.wallet__shop { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; padding: 3px 7px; border-radius: 6px; font-family: var(--font-display); font-size: 12px; color: var(--gold-300); background: var(--wood-600); border: 1px solid var(--gold-500); }
+.wallet__shop { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: -2px; padding: 3px 7px; border-radius: 6px; font-family: var(--font-display); font-size: 12px; color: var(--gold-300); background: var(--wood-600); border: 1px solid var(--gold-500); }
 .wallet__shop:hover { background: var(--wood-500); }
 .wallet__shop--news { animation: shop-ping 1.6s ease-in-out infinite; }
 @keyframes shop-ping { 50% { box-shadow: 0 0 0 3px rgba(226, 68, 92, 0.55); } }
