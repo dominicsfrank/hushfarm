@@ -103,15 +103,27 @@ export const eth = (wei: bigint) => Number(formatEther(wei)).toFixed(4);
 export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}`;
 export const addressUrl = (a: string) => `${EXPLORER}/address/${a}`;
 
+/** A request that dropped on the way ("Failed to fetch"), tried twice more. */
+async function again<T>(fn: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= 2) throw e;
+      await new Promise((res) => setTimeout(res, 2000));
+    }
+  }
+}
+
 /** Ask the sponsor for test ETH. Returns the new balance, or throws with a message for the player. */
 export async function fund(address: string): Promise<bigint> {
-  const before = await balance(address);
+  const before = await again(() => balance(address));
   if (before >= LOW_BALANCE) return before;
-  const r = await fetch("/api/fund", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }) });
+  const r = await again(() => fetch("/api/fund", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }) }));
   const j = (await r.json().catch(() => ({}))) as { error?: string };
   if (!r.ok) throw new Error(j.error ?? "The sponsor is out of test ETH right now.");
   for (let i = 0; i < 40; i++) {
-    const b = await balance(address);
+    const b = await balance(address).catch(() => before); // a dropped poll is just another wait
     if (b > before) return b;
     await new Promise((res) => setTimeout(res, 1500));
   }

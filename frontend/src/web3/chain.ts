@@ -9,7 +9,7 @@
  * answer is decrypted for this player alone. Moves go through one queue, so they
  * land onchain in the order you made them while the game itself never waits.
  */
-import { Contract, NonceManager, type Signer, type TransactionReceipt, Wallet, zeroPadValue } from "ethers";
+import { BaseWallet, Contract, type Signer, type TransactionReceipt, Wallet, zeroPadValue } from "ethers";
 import { trapChangedAfter } from "@/game/verify";
 import type { FheChain } from "@zama-fhe/sdk/chains";
 import type { ClearValue, ZamaSDK } from "@zama-fhe/sdk";
@@ -165,6 +165,9 @@ export function loadFhevm(): Promise<Fhe> {
   return sdk;
 }
 
+/** The RPC turned a transaction down before broadcasting it (a revert in the simulation, or no ETH seen yet). */
+const refused = (e: unknown) => ["CALL_EXCEPTION", "INSUFFICIENT_FUNDS"].includes((e as { code?: string }).code ?? "");
+
 /** Look a handle up in a decryption result, whatever case the hex came back in. */
 const clear = (values: Record<string, ClearValue>, handle: string) => values[handle] ?? values[handle.toLowerCase()];
 
@@ -229,10 +232,13 @@ export class FarmChain {
   #fhe: Promise<ZamaSDK> | null = null;
   readonly #wallet: Signer;
   #queue: Promise<unknown> = Promise.resolve();
+  /** A burner counts its own nonces, so a lagging RPC never hands out a used one (null: ask the chain). */
+  readonly #burner: boolean;
+  #nonce: number | null = null;
 
   constructor(player: Player) {
-    // a burner sends several moves back to back: hand out nonces locally so they never collide
-    this.signer = player.signer instanceof Wallet ? new NonceManager(player.signer) : player.signer;
+    this.#burner = player.signer instanceof BaseWallet;
+    this.signer = player.signer;
     this.#wallet = player.signer; // the SDK only signs the decryption permit, never a transaction
     this.address = player.address;
     this.game = new Contract(GAME_ADDRESS!, deployment.abi, this.signer);
@@ -250,15 +256,16 @@ export class FarmChain {
     return next;
   }
 
-  async #send(fn: string, note: string, call: (o: { gasPrice: bigint }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>, t = track(fn, fn, note)) {
+  async #send(fn: string, note: string, call: (o: { gasPrice: bigint; nonce?: number }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>, t = track(fn, fn, note)) {
     t({ state: "sending" });
     let tx: Awaited<ReturnType<typeof call>> | undefined;
     for (let i = 0; !tx; i++) {
       try {
-        tx = await call({ gasPrice: GAS_PRICE });
+        tx = await this.#broadcast(call);
       } catch (e) {
-        // a public RPC a block behind can refuse the simulation: nothing was sent, so try again
-        if (i >= 4 || (e as { code?: string }).code !== "CALL_EXCEPTION") {
+        // a public RPC a block behind can refuse the simulation, or not have seen the sponsor's top-up yet: nothing
+        // was sent, so try again
+        if (i >= 4 || !refused(e)) {
           t({ state: "failed" });
           throw this.#named(e);
         }
@@ -273,6 +280,23 @@ export class FarmChain {
     }
     t({ state: "confirmed" });
     return { receipt, t };
+  }
+
+  /**
+   * Moves go out one at a time (enqueue), so a burner's next nonce is the last one plus one. A send the RPC refused
+   * before broadcasting keeps its nonce for the retry; after any other error the chain is asked again.
+   */
+  async #broadcast<T>(call: (o: { gasPrice: bigint; nonce?: number }) => Promise<T>): Promise<T> {
+    if (!this.#burner) return call({ gasPrice: GAS_PRICE });
+    const nonce = (this.#nonce ??= await retry(() => this.signer.getNonce("pending"), 4));
+    try {
+      const tx = await call({ gasPrice: GAS_PRICE, nonce });
+      this.#nonce = nonce + 1;
+      return tx;
+    } catch (e) {
+      if (!refused(e)) this.#nonce = null;
+      throw e;
+    }
   }
 
   /** Give a contract revert its name (WrongPhase, BedTaken...) so the message makes sense. */
@@ -357,7 +381,7 @@ export class FarmChain {
 
   /** One EIP-712 decryption permit for the game, cGOLD and cUSDT, signed by this player once; the SDK keeps it. */
   #permit() {
-    this.#permitted ??= this.#sdk().then((fhe) => fhe.permits.grantPermit(this.#contracts));
+    this.#permitted ??= this.#sdk().then((fhe) => retry(() => fhe.permits.grantPermit(this.#contracts), 4));
     this.#permitted.catch(() => {
       this.#permitted = null;
     });
@@ -716,6 +740,8 @@ export async function goOnchain(player: Player = burner()) {
   try {
     set("Loading the Zama encryption keys…");
     await loadFhevm();
+    // the burner was made before an RPC was picked: send through the one its top-up is checked on
+    if (player.signer instanceof BaseWallet) player = { ...player, signer: player.signer.connect(provider()) };
     useChain.setState({ address: player.address, kind: player.kind });
     if (player.kind === "burner") {
       set("Topping up your burner wallet with test ETH…");
