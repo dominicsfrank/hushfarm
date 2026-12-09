@@ -80,7 +80,7 @@ export function useOnchainPlay() {
 }
 
 /** Under the title menu: the connect checklist while it runs, otherwise one line (an error, a check in progress, or how onchain play works). */
-export function OnchainStatus({ busy }: { busy: boolean }) {
+export function OnchainStatus({ busy, hint }: { busy: boolean; hint?: string | null }) {
   const stage = useChain((s) => s.stage);
   const error = useChain((s) => s.error);
   const verifying = useChain((s) => s.verifying);
@@ -101,6 +101,7 @@ export function OnchainStatus({ busy }: { busy: boolean }) {
   return (
     <small className="onchain-entry__note">
       {error ??
+        hint ??
         (verifying
           ? "⏳ Reading a finished season from Sepolia and decrypting it…"
           : ONCHAIN_READY

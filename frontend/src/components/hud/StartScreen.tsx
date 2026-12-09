@@ -42,14 +42,15 @@ const TIPS = [
   "At the Harvest Festival the season is decrypted, and anyone can check it against the KMS signatures.",
 ];
 
-/** One wooden menu button with a pixel icon, as on Stardew Valley's title screen. */
-function MenuButton(props: { icon: keyof typeof ICONS; label: string; sub: string; badge?: string; busy?: boolean; disabled?: boolean; onClick: () => void }) {
+/** One wooden plank of the title menu, as on Stardew Valley's: a big word with a small pixel icon under it. */
+function MenuButton(props: { icon: keyof typeof ICONS; label: string; sub: string; primary?: boolean; badge?: string; busy?: boolean; disabled?: boolean; onHint: (h: string | null) => void; onClick: () => void }) {
+  // the explanation shows under the menu while the button is pointed at, not inside it
+  const hint = { onMouseEnter: () => props.onHint(props.sub), onFocus: () => props.onHint(props.sub), onMouseLeave: () => props.onHint(null), onBlur: () => props.onHint(null) };
   return (
-    <button className={`menu-btn ${props.busy ? "menu-btn--busy" : ""}`} disabled={props.disabled} onClick={props.onClick}>
+    <button className={`menu-btn ${props.primary ? "menu-btn--primary" : ""} ${props.busy ? "menu-btn--busy" : ""}`} disabled={props.disabled} onClick={props.onClick} aria-label={`${props.label}: ${props.sub}`} {...hint}>
       {props.badge && <span className="menu-btn__badge">{props.badge}</span>}
-      <PixelIcon sprite={ICONS[props.icon]} size={52} />
-      <b>{props.busy ? "Connecting…" : props.label}</b>
-      <small>{props.sub}</small>
+      <b>{props.busy ? "…" : props.label}</b>
+      <PixelIcon sprite={ICONS[props.icon]} size={26} />
     </button>
   );
 }
@@ -106,6 +107,7 @@ export function StartScreen() {
   useEffect(() => setPractice(readSave("practice")), []);
   const onchain = useOnchainPlay();
   const verifying = useChain((s) => s.verifying);
+  const [hint, setHint] = useState<string | null>(null);
   useEffect(() => {
     if (progress >= 100 && !active) {
       const id = setTimeout(() => setReady(true), 600); // let the first frames settle
@@ -153,12 +155,12 @@ export function StartScreen() {
 
       <div className="title-menu">
         <div className="title-menu__row">
-          <MenuButton icon="scarecrow" label="Solo" sub="onchain · raid neighbours" badge={day(onchain.saved)} busy={onchain.busy === "solo"} disabled={!ONCHAIN_READY || !!onchain.busy} onClick={() => onchain.play("solo")} />
-          <MenuButton icon="thief" label="Versus" sub={VERSUS_READY ? "onchain · raid players" : "coming soon"} badge={day(onchain.saved)} busy={onchain.busy === "versus"} disabled={!ONCHAIN_READY || !VERSUS_READY || !!onchain.busy} onClick={() => onchain.play("versus")} />
-          <MenuButton icon="seedBag" label={practice ? "Continue" : "Practice"} sub={practice ? `practice · ${day(pg)}` : "offline · no transactions"} disabled={!!onchain.busy} onClick={() => playNew(true)} />
-          <MenuButton icon="lock" label="Verify" sub="a finished season · no wallet" busy={false} disabled={verifying || !ONCHAIN_READY} onClick={verifySample} />
+          <MenuButton icon="scarecrow" label="Solo" primary sub="Solo, onchain: raid neighbours whose beds are sealed by encrypted randomness" onHint={setHint} badge={day(onchain.saved)} busy={onchain.busy === "solo"} disabled={!ONCHAIN_READY || !!onchain.busy} onClick={() => onchain.play("solo")} />
+          <MenuButton icon="thief" label="Versus" sub={VERSUS_READY ? "Versus, onchain: raid real players, and they can raid you" : "Versus opens with the next deployment"} onHint={setHint} badge={day(onchain.saved)} busy={onchain.busy === "versus"} disabled={!ONCHAIN_READY || !VERSUS_READY || !!onchain.busy} onClick={() => onchain.play("versus")} />
+          <MenuButton icon="seedBag" label={practice ? "Continue" : "Practice"} sub={practice ? `Continue your practice farm (${day(pg)}), offline` : "Practice offline: the same rules in your browser, no transactions"} onHint={setHint} disabled={!!onchain.busy} onClick={() => playNew(true)} />
+          <MenuButton icon="lock" label="Verify" sub="Verify a finished season from Sepolia, with no wallet (about 30 seconds)" onHint={setHint} busy={false} disabled={verifying || !ONCHAIN_READY} onClick={verifySample} />
         </div>
-        <OnchainStatus busy={!!onchain.busy} />
+        <OnchainStatus busy={!!onchain.busy} hint={hint} />
         {practice && (
           <button className="link-btn" onClick={() => playNew(false)}>
             New practice farm
