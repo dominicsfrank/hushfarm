@@ -2,7 +2,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 /**
- * Cross-origin isolation lets the Zama relayer SDK run its WASM multithreaded (SharedArrayBuffer).
+ * Cross-origin isolation lets Zama's SDK (@zama-fhe/sdk) run its FHE WASM multithreaded (SharedArrayBuffer).
  * "credentialless" keeps third-party images and fonts loading without CORP headers.
  */
 const isolation = [

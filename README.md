@@ -176,16 +176,16 @@ sequenceDiagram
     participant Z as Zama coprocessor
     participant R as Zama relayer + KMS
 
-    B->>B: encrypt the crop (Relayer SDK, input proof)
+    B->>B: encrypt the crop (Zama SDK sdk.encrypt, input proof)
     B->>C: plant(bed, encCrop, proof)
     C->>Z: FHE.select / FHE.eq on ciphertext (golden-seed rule)
     B->>C: raid(neighbour, bed)
     C->>Z: FHE.randEuint8 seals the bed, the raid is resolved on ciphertext
     C->>G: mint the loot / burn the fine, encrypted
-    B->>R: user decrypt (EIP-712 permit): only you read the outcome
+    B->>R: sdk.decryption.decryptValues (EIP-712 permit): only you read the outcome
     B->>C: endDay() x 7
     C->>C: makePubliclyDecryptable(season + replay)
-    B->>R: public decrypt
+    B->>R: sdk.decryption.decryptPublicValues
     R-->>B: cleartexts + KMS signatures
     B->>C: finalize(player, cleartexts, proof)
     C->>C: FHE.checkSignatures, then the season counts, once
@@ -275,6 +275,15 @@ decrypt the answer for you. Moves go through one queue, so the game never waits:
 transaction live, in the game's words ("Secret seed · B2 🔐 encrypting") with its Etherscan link, and says so when the
 testnet relayer is busy.
 
+## Built with
+
+| Layer | What |
+| --- | --- |
+| Contracts | Solidity 0.8.27 with Zama's [`@fhevm/solidity`](https://github.com/zama-ai/fhevm) 0.11 (`FHE` library: `euint8`, `euint64`, `ebool`, `eaddress`, `FHE.select`, `FHE.randEuint8`, ACL, `FHE.checkSignatures`) and [OpenZeppelin Confidential Contracts](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts) 0.5 for the ERC-7984 purse |
+| Browser | Zama's SDK [`@zama-fhe/sdk`](https://github.com/zama-ai/sdk) 3.9 with the ethers adapter and the `web()` transport: `sdk.encrypt` for every secret move, `sdk.decryption.decryptValues` (one EIP-712 permit, signed by the burner) for what only you may read, `sdk.decryption.decryptPublicValues` for the festival and the Verify panel. The FHE WASM runs in a worker, multi-threaded under cross-origin isolation |
+| Tests and scripts | Hardhat with Zama's [`@fhevm/hardhat-plugin`](https://github.com/zama-ai/fhevm-hardhat-template) (the FHEVM mock for the tests, the real relayer for the Sepolia test and scripts) |
+| Game | Next.js 15, three.js through React Three Fiber, zustand; ethers 6 for the contracts |
+
 ## Repository
 
 | Path | What |
@@ -282,7 +291,7 @@ testnet relayer is busy.
 | [contracts/](contracts) | `HushfarmGame.sol` and `HushfarmGold.sol` (cGOLD), 44 tests on the FHEVM mock, a Sepolia end-to-end test, the keeper, the resident farms and two read-only checks, `verify-season.ts` and `peek.ts` ([details](contracts/README.md)) |
 | [frontend/](frontend) | the game: Next.js 15, three.js through React Three Fiber, zustand |
 | [frontend/src/game/](frontend/src/game) | the rules, the season clock, levels and upgrades, with tests that keep them equal to the contract's |
-| [frontend/src/web3/](frontend/src/web3) | `FarmChain` (Sepolia + Zama relayer), the burner wallet |
+| [frontend/src/web3/](frontend/src/web3) | `FarmChain`: the contracts on Sepolia through ethers, and every encryption and decryption through Zama's SDK (`@zama-fhe/sdk`); the burner wallet |
 | [frontend/src/app/api/fund/](frontend/src/app/api/fund/route.ts) | the sponsor that tops up burner wallets with test ETH, with per-address, per-IP and global limits |
 | [docs/](docs) | [RUBRIC](docs/RUBRIC.md) · [CONFIDENTIALITY](docs/CONFIDENTIALITY.md) · [FAIRNESS](docs/FAIRNESS.md) |
 | [.github/workflows/](.github/workflows) | CI (lint, tests, coverage, build) and the keeper |
@@ -319,7 +328,7 @@ still works.
 | festival | 7 | KMS-signed `finalize`, once; forged cleartexts and another player's signed season rejected; the replay matches the traps; sealed beds secret until then |
 | land and sealed auction | 6 | a failed purchase looks like a successful one; only the winning bid is revealed |
 | Sepolia end to end | 1 | the season above, on the real network |
-| frontend (Vitest) | 25 | Practice rules equal to the contract's (8); the Verify panel's checks equal the contract's rules for every crop and trap (5); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
+| frontend (Vitest) | 26 | Practice rules equal to the contract's (8); the Verify panel's checks equal the contract's rules for every crop and trap, a theft leaving the sealed bed empty included (6); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
 
 Controls: **WASD** move · **Shift** run · **click** a bed to walk there and act · **V** or the buttons switch camera ·
 **Q/E** or right-drag to rotate · **scroll** to zoom.

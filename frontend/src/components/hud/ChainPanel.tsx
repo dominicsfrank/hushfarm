@@ -4,7 +4,7 @@
  * the live list of transactions (encrypt → send → confirm → decrypt) with
  * Etherscan links, plus the encrypted purse the player can decrypt.
  */
-import { nightMatches, raidMatches } from "@/game/verify";
+import { nightMatches, raidMatches, sealedRaidMatches } from "@/game/verify";
 import { useEffect, useState } from "react";
 import { revealCusdt } from "@/game/life";
 import { applySave, autosave, readSave } from "@/game/save";
@@ -232,9 +232,9 @@ export function VerifyPanel() {
                 ) : (
                   <tr key={`r${i}`}>
                     <td>Raid · {neighbourName(r.farm)} {plotLabel(r.bed)}</td>
-                    <td>{r.trap ? `${TRAP_NAME[r.trap]} was hidden there` : `no trap, ${CROP_NAME[r.crop] ?? "nothing"} grew there`}</td>
+                    <td>{r.trap ? `${TRAP_NAME[r.trap]} was hidden there` : r.outcome >= 1 && r.outcome <= 3 ? `no trap: the ${CROP_NAME[r.outcome]} was taken, the bed is empty now` : "no trap, an empty bed"}</td>
                     <td>{RAID_RESULT[r.outcome] ?? "?"}</td>
-                    <td className="verify__ok">{raidMatches(r) ? "✓" : "✗"}</td>
+                    <td className="verify__ok">{sealedRaidMatches({ cropAfter: r.crop, trap: r.trap, outcome: r.outcome }) ? "✓" : "✗"}</td>
                   </tr>
                 ),
               )}

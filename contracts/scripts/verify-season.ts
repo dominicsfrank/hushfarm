@@ -87,11 +87,20 @@ async function main() {
       );
       continue;
     }
-    const expected = raidRule(v(r.sealedCrop), v(r.sealedTrap));
+    // raidReplay shows the sealed bed as it is AFTER the raid: a trap decides the outcome by itself, and with no trap
+    // the raider takes whatever grew, leaving the bed empty (so it must read empty now)
+    const trap = v(r.sealedTrap);
+    const cropAfter = v(r.sealedCrop);
+    const good = trap ? out === raidRule(0, trap) : cropAfter === 0 && out <= 3;
     checked++;
-    if (expected === out) ok++;
+    if (good) ok++;
+    const why = trap
+      ? `${TRAP[trap]} → rule says "${OUTCOME(raidRule(0, trap))}"`
+      : out >= 1 && out <= 3
+        ? `no trap → the ${CROP[out]} taken, the bed now ${CROP[cropAfter]}`
+        : `no trap, ${CROP[cropAfter]} bed`;
     console.log(
-      `  neighbour ${r.farm}, bed ${label(Number(r.bed))}: sealed ${CROP[v(r.sealedCrop)]} + ${TRAP[v(r.sealedTrap)]} → rule says "${OUTCOME(expected)}", recorded "${OUTCOME(out)}" ${expected === out ? "✓" : "✗"}`,
+      `  neighbour ${r.farm}, bed ${label(Number(r.bed))}: ${why}, recorded "${OUTCOME(out)}" ${good ? "✓" : "✗"}`,
     );
   }
   console.log("\nNights:");

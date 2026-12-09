@@ -75,8 +75,9 @@ FHEVM mock in the tests ("keeps the crop secret: the owner reads it, a neighbour
   bound to the contract and the sender.
 - **Range-safe inputs.** An out-of-range crop becomes a carrot, an out-of-range trap becomes none, both on ciphertext,
   so a malformed input reveals nothing and breaks nothing.
-- **Decryption is opt-in and scoped.** The player's browser signs one EIP-712 permit per session covering only the
-  game and the cGOLD token, and the relayer re-encrypts answers to a key that exists only in that browser.
+- **Decryption is opt-in and scoped.** Through Zama's SDK (`@zama-fhe/sdk`), the player's browser signs one EIP-712
+  permit covering only the game, the cGOLD token and Zama's cUSDT, valid for one day, and the relayer re-encrypts
+  answers to a transport key pair that exists only in that browser (also kept for one day).
 
 ## Threat model
 

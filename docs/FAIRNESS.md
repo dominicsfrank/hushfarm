@@ -29,7 +29,7 @@ the guard dog's fine, land and bids.
 
 | Result | Rule (same as the contract) |
 | --- | --- |
-| Raid outcome | guard dog → caught (4) · scarecrow → scared (5) · decoy → decoy (6) · no trap → the crop that was there (0–3), and that bed is empty afterwards |
+| Raid outcome | guard dog → caught (4) · scarecrow → scared (5) · decoy → decoy (6) · no trap → the crop that was there (0–3), and that bed is empty afterwards. `raidReplay` shows the sealed bed as it is after the raid, so after a theft it reads empty, and that is what the check expects |
 | Night report | your scarecrow or guard dog → scared off (1) · your decoy → fooled (2) · no trap → 10 + the crop taken, or 0 for an empty bed |
 | Harvest | carrot 3 nights / 80, pumpkin 4 / 140, Golden Crop 5 / 600; unripe or robbed → 0 |
 | Golden Seed | the second one sown in a season is a carrot |
@@ -62,7 +62,7 @@ finalize 0x4a47b60d…c2e5d1a2: status success in block 12276042
 Your field, secret all season, decrypted by anyone after the festival:
   A1: pumpkin, guard dog
 Raids:
-  neighbour 0, bed B2: sealed golden crop + guard dog → rule says "caught", recorded "caught" ✓
+  neighbour 0, bed B2: guard dog → rule says "caught", recorded "caught" ✓
   versus, 0x491Bc1Ce… bed A1: stole a pumpkin 🔒 (their bed is checked at their own festival, in visitReplay)
 Nights:
   night 1: nobody came
@@ -70,7 +70,16 @@ Nights:
 1/1 results reproduce from the public inputs and the rules.
 ```
 
-**In your own code:**
+A season with a theft reads like this (`FINALIZE_TX=0x161036611c6228622008cc2e10ecd1cd8fc4fff215653cbcf05567c5c5389d8d`,
+played on 9 December by the end-to-end test of Zama's SDK in the browser):
+
+```text
+Season 1 of 0x60061D808E68fA5443f0B5Ee7B8D5D5683D26BfB
+  neighbour 1, bed D1: no trap → the carrot taken, the bed now empty, recorded "stole a carrot" ✓
+1/1 results reproduce from the public inputs and the rules.
+```
+
+**In your own code** (a Hardhat script; in a browser, Zama's SDK does the same with `sdk.decryption.decryptPublicValues(handles)`, which returns the same `abiEncodedClearValues` and `decryptionProof`):
 
 ```ts
 // any address, any season that reached its festival

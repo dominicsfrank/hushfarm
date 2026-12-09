@@ -18,9 +18,6 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
-      // the Zama relayer SDK bundle, copied into public/ by scripts/copy-relayer-sdk.mjs
-      "public/relayer-sdk-js.js",
-      "public/workerHelpers.js",
     ],
   },
 ];

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NIGHT_DECOY, NIGHT_SCARED, NIGHT_STOLEN, nightMatches, nightReport, RAID_CAUGHT, RAID_DECOY, RAID_SCARED, raidMatches, raidOutcome } from "../verify";
+import { NIGHT_DECOY, NIGHT_SCARED, NIGHT_STOLEN, nightMatches, nightReport, RAID_CAUGHT, RAID_DECOY, RAID_SCARED, raidMatches, raidOutcome, sealedRaidMatches } from "../verify";
 
 const sol = readFileSync(join(__dirname, "../../../../contracts/contracts/HushfarmGame.sol"), "utf8");
 const constant = (name: string) => Number(sol.match(new RegExp(`constant ${name} = (\\d+);`))![1]);
@@ -35,6 +35,17 @@ describe("the Verify panel's rules match HushfarmGame.sol", () => {
     expect(raidMatches({ crop: PUMPKIN, trap: NONE, outcome: EMPTY })).toBe(false);
     // a guarded bed recorded as a theft
     expect(raidMatches({ crop: CARROT, trap: SCARECROW, outcome: CARROT })).toBe(false);
+  });
+
+  it("checks a raid on a sealed neighbour against the bed as it is after the raid (a theft leaves it empty)", () => {
+    // HushfarmGame.raid(): p.crop = FHE.select(stolen, 0, p.crop), and raidReplay returns p.crop
+    expect(sol).toMatch(/p\.crop = FHE\.select\(stolen, FHE\.asEuint8\(0\), p\.crop\)/);
+    expect(sealedRaidMatches({ cropAfter: EMPTY, trap: NONE, outcome: CARROT })).toBe(true); // a carrot stolen
+    expect(sealedRaidMatches({ cropAfter: EMPTY, trap: NONE, outcome: EMPTY })).toBe(true); // nothing there
+    expect(sealedRaidMatches({ cropAfter: PUMPKIN, trap: NONE, outcome: PUMPKIN })).toBe(false); // a theft leaves no crop behind
+    expect(sealedRaidMatches({ cropAfter: PUMPKIN, trap: NONE, outcome: EMPTY })).toBe(false); // an unguarded crop is always taken
+    expect(sealedRaidMatches({ cropAfter: GOLDEN, trap: DOG, outcome: RAID_CAUGHT })).toBe(true); // a trap leaves the crop
+    expect(sealedRaidMatches({ cropAfter: GOLDEN, trap: DOG, outcome: GOLDEN })).toBe(false);
   });
 
   it("reports every night as the contract does", () => {

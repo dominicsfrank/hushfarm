@@ -15,8 +15,19 @@ export const NIGHT_STOLEN = 10;
 /** raid() and raidPlayer(): a guard dog catches the raider, a scarecrow scares them, a decoy fools them, else the crop. */
 export const raidOutcome = (crop: number, trap: number) => (trap === 2 ? RAID_CAUGHT : trap === 1 ? RAID_SCARED : trap === 3 ? RAID_DECOY : crop);
 
-/** A raid checks out when its outcome is what the rule gives for the crop and trap sealed on that bed. */
+/**
+ * A versus visit checks out when its outcome is what the rule gives for the crop and trap on that bed at that moment
+ * (visitReplay keeps both as they were before the dig).
+ */
 export const raidMatches = (r: { crop: number; trap: number; outcome: number }) => r.outcome === raidOutcome(r.crop, r.trap);
+
+/**
+ * A raid on a sealed neighbour checks out against the bed as raidReplay shows it: AFTER the raid. A trap decides the
+ * outcome by itself; with no trap the raider takes whatever grew and the bed is left empty, so the bed must read
+ * empty now and the outcome is the crop taken (or 0 if it was empty all along).
+ */
+export const sealedRaidMatches = (r: { cropAfter: number; trap: number; outcome: number }) =>
+  r.trap ? r.outcome === raidOutcome(0, r.trap) : r.cropAfter === 0 && r.outcome >= 0 && r.outcome <= 3;
 
 /** endDay(): a scarecrow or a dog scares the thief off, a decoy fools them, else they take the crop (or nothing). */
 export const nightReport = (crop: number, trap: number) =>

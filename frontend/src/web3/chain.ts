@@ -1,5 +1,5 @@
 /**
- * The onchain side of Hushfarm: HushfarmGame.sol on Sepolia through the Zama relayer.
+ * The onchain side of Hushfarm: HushfarmGame.sol on Sepolia, with Zama's SDK (@zama-fhe/sdk) for the FHE side.
  *
  * Practice mode (the default) never loads any of this: the game plays exactly the
  * same rules locally, without a wallet or a single transaction. "Play onchain"
@@ -10,7 +10,8 @@
  * land onchain in the order you made them while the game itself never waits.
  */
 import { Contract, NonceManager, type Signer, type TransactionReceipt, Wallet } from "ethers";
-import type { FhevmInstance } from "@zama-fhe/relayer-sdk/web";
+import type { FheChain } from "@zama-fhe/sdk/chains";
+import type { ClearValue, ZamaSDK } from "@zama-fhe/sdk";
 import { create } from "zustand";
 import { FARMS, plotLabel } from "@/game/world";
 import deployment from "./deployment.json";
@@ -71,8 +72,8 @@ export interface VerifiedSeason {
   golden: boolean;
   /** every bed that held something this season: crop and trap codes, publicly decrypted after the festival */
   beds: { bed: number; crop: number; defense: number }[];
-  /** the season replayed: each raid's outcome with the trap that was really sealed on that bed (a rival's trap
-   *  stays theirs until their own festival: `trap` is -1) */
+  /** the season replayed: each raid's outcome with the trap that was really sealed on that bed and what is left of
+   *  its crop after the raid (a rival's bed stays theirs until their own festival: `crop` and `trap` are -1) */
   raids: { rival: string | null; farm: number; bed: number; outcome: number; crop: number; trap: number }[];
   /** versus: rivals' raids on your farm, with your crop and trap that night */
   visits: { raider: string; bed: number; outcome: number; crop: number; trap: number }[];
@@ -117,23 +118,38 @@ function track(label: string, fn: string, note: string): (patch: Partial<ChainTx
   return (patch) => useChain.setState((s) => ({ txs: s.txs.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
 }
 
-let sdk: Promise<FhevmInstance> | null = null;
-/** The WASM and the network keys, loaded once per page as soon as the player picks onchain. */
-export function loadFhevm(): Promise<FhevmInstance> {
+/**
+ * Zama's SDK, loaded once per page: a read-only instance (public decryption needs no wallet), the Sepolia chain
+ * pointed at the RPC that answers, and the FHE public key (about 50 MB). Fetching that key also loads the WASM, so
+ * the title screen starts it while the player reads the menu; each player's own SDK reuses it.
+ */
+/**
+ * The SDK waits up to an hour on a relayer request by default, retrying quietly through 429s and 503s: cap it, so a
+ * busy testnet relayer fails over to our own retry (and the "village is busy" notice) instead of a silent stall.
+ */
+const RELAYER_TIMEOUT = 60_000;
+type Fhe = { readonly base: ZamaSDK; readonly chain: FheChain; readonly key: Awaited<ReturnType<ZamaSDK["relayer"]["fetchFheEncryptionKeyBytes"]>> };
+let sdk: Promise<Fhe> | null = null;
+export function loadFhevm(): Promise<Fhe> {
   sdk ??= (async () => {
-    // loaded at runtime from public/ (scripts/copy-relayer-sdk.mjs), out of the bundler's reach on purpose
-    const load = new Function("url", "return import(url)") as (url: string) => Promise<typeof import("@zama-fhe/relayer-sdk/web")>;
-    const { initSDK, createInstance, SepoliaConfig } = await load("/relayer-sdk-js.js");
-    await initSDK();
+    const [{ ZamaSDK, createConfig }, { EthersProvider }, { web }, { sepolia }] = await Promise.all([
+      import("@zama-fhe/sdk"),
+      import("@zama-fhe/sdk/ethers"),
+      import("@zama-fhe/sdk/web"),
+      import("@zama-fhe/sdk/chains"),
+    ]);
     // the testnet relayer now and then drops the first connection, and a public RPC can stall for minutes: give
     // each try a deadline, and move to the next RPC when one fails
     await pickRpc();
     return retry(async () => {
       try {
-        return await Promise.race([
-          createInstance({ ...SepoliaConfig, network: RPC_URL }),
+        const chain = { ...sepolia, network: RPC_URL } as const satisfies FheChain;
+        const base = new ZamaSDK(createConfig({ chains: [chain], provider: new EthersProvider({ provider: provider() }), relayers: { [chain.id]: web({ timeout: RELAYER_TIMEOUT }) } }));
+        const key = await Promise.race([
+          base.relayer.fetchFheEncryptionKeyBytes(),
           new Promise<never>((_, reject) => setTimeout(() => reject(new Error("the Sepolia RPC is not answering")), 40000)),
         ]);
+        return { base, chain, key };
       } catch (e) {
         nextRpc();
         throw e;
@@ -145,6 +161,9 @@ export function loadFhevm(): Promise<FhevmInstance> {
   });
   return sdk;
 }
+
+/** Look a handle up in a decryption result, whatever case the hex came back in. */
+const clear = (values: Record<string, ClearValue>, handle: string) => values[handle] ?? values[handle.toLowerCase()];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let waiting = 0;
@@ -203,12 +222,15 @@ export class FarmChain {
   private readonly usdt: Contract;
   private readonly cusdtReader: Contract;
   private readonly signer: Signer;
-  #auth: Promise<{ publicKey: string; privateKey: string; signature: string; start: number; days: number }> | null = null;
+  /** The player's own Zama SDK: encryption bound to this address, and a decryption permit it signs (once, silently). */
+  #fhe: Promise<ZamaSDK> | null = null;
+  readonly #wallet: Signer;
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(player: Player) {
     // a burner sends several moves back to back: hand out nonces locally so they never collide
     this.signer = player.signer instanceof Wallet ? new NonceManager(player.signer) : player.signer;
+    this.#wallet = player.signer; // the SDK only signs the decryption permit, never a transaction
     this.address = player.address;
     this.game = new Contract(GAME_ADDRESS!, deployment.abi, this.signer);
     this.reader = new Contract(GAME_ADDRESS!, deployment.abi, provider());
@@ -285,52 +307,60 @@ export class FarmChain {
     return retry(() => (this.past[fn](...args, { blockTag: block }) as Promise<T>).catch(() => this.reader[fn](...args, { blockTag: block }) as Promise<T>));
   }
 
-  async #encrypt8(v: number) {
-    const fhe = await loadFhevm();
-    return retry(() => fhe.createEncryptedInput(GAME_ADDRESS!, this.address).add8(v).encrypt(), 10);
-  }
-
-  /** One EIP-712 signature per session lets the relayer decrypt this player's answers, for this contract only. */
-  #permit() {
-    this.#auth ??= (async () => {
-      const fhe = await loadFhevm();
-      const { publicKey, privateKey } = fhe.generateKeypair();
-      const start = Math.floor(Date.now() / 1000),
-        days = 1;
-      const eip = fhe.createEIP712(publicKey, this.#contracts, start, days);
-      const signature = await this.signer.signTypedData(eip.domain as never, { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification } as never, eip.message as never);
-      return { publicKey, privateKey, signature: signature.replace(/^0x/, ""), start, days };
+  #sdk() {
+    this.#fhe ??= (async () => {
+      const [{ ZamaSDK }, { createConfig }, { web }, f] = await Promise.all([import("@zama-fhe/sdk"), import("@zama-fhe/sdk/ethers"), import("@zama-fhe/sdk/web"), loadFhevm()]);
+      return new ZamaSDK(
+        createConfig({
+          chains: [f.chain],
+          signer: this.#wallet,
+          relayers: { [f.chain.id]: web({ fheEncryptionKey: f.key, timeout: RELAYER_TIMEOUT }) },
+          // the permit and the transport key pair last a day, as a game session does (the SDK's default is 30 days)
+          transportKeyPairTTL: 86_400,
+          permitTTL: 1,
+        }),
+      );
     })();
-    this.#auth.catch(() => {
-      this.#auth = null;
+    this.#fhe.catch(() => {
+      this.#fhe = null;
     });
-    return this.#auth;
+    return this.#fhe;
   }
 
-  /** The contracts this player's permit covers: the game, the cGOLD token that holds the purse, and Zama's cUSDT. */
+  /** Encrypt one value in the browser for `contract`, with the input proof that binds it to this player. */
+  async #encrypt(value: bigint, type: "euint8" | "euint64", contract: string) {
+    const fhe = await this.#sdk();
+    const r = await retry(() => fhe.encrypt({ values: [{ value, type }], contractAddress: contract as `0x${string}`, userAddress: this.address as `0x${string}` }), 10);
+    return { handles: r.encryptedValues, inputProof: r.inputProof };
+  }
+
+  #encrypt8(v: number) {
+    return this.#encrypt(BigInt(v), "euint8", GAME_ADDRESS!);
+  }
+
+  /** The contracts this player decrypts from: the game, the cGOLD token that holds the purse, and Zama's cUSDT. */
   get #contracts() {
-    return [GAME_ADDRESS!, ...(GOLD_ADDRESS ? [GOLD_ADDRESS] : []), CUSDT_ADDRESS];
+    return [GAME_ADDRESS!, ...(GOLD_ADDRESS ? [GOLD_ADDRESS] : []), CUSDT_ADDRESS] as `0x${string}`[];
   }
 
   /** Decrypt handles for this player alone (user decryption through the relayer), each held by `contract`. */
   async decrypt(handles: string[], contract = GAME_ADDRESS!): Promise<Record<string, bigint | boolean | string>> {
-    const fhe = await loadFhevm();
-    const a = await this.#permit();
+    const fhe = await this.#sdk();
+    await this.#permit();
     // the ACL grant reaches the gateway a few blocks after the transaction; until then the relayer says no
-    return retry(
-      () =>
-        fhe.userDecrypt(
-          handles.map((handle) => ({ handle, contractAddress: contract })),
-          a.privateKey,
-          a.publicKey,
-          a.signature,
-          this.#contracts,
-          this.address,
-          a.start,
-          a.days,
-        ) as Promise<Record<string, bigint | boolean | string>>,
-    );
+    const values = await retry(() => fhe.decryption.decryptValues(handles.map((h) => ({ encryptedValue: h as `0x${string}`, contractAddress: contract as `0x${string}` }))));
+    return Object.fromEntries(handles.map((h) => [h, clear(values as Record<string, ClearValue>, h) as bigint | boolean | string]));
   }
+
+  /** One EIP-712 decryption permit for the game, cGOLD and cUSDT, signed by this player once; the SDK keeps it. */
+  #permit() {
+    this.#permitted ??= this.#sdk().then((fhe) => fhe.permits.grantPermit(this.#contracts));
+    this.#permitted.catch(() => {
+      this.#permitted = null;
+    });
+    return this.#permitted;
+  }
+  #permitted: Promise<unknown> | null = null;
 
   // ------------------------------------------------------------ season
 
@@ -446,9 +476,9 @@ export class FarmChain {
     return this.enqueue(async () => {
       const t = track("Festival reveal", "finalize(cleartexts, proof)", "Zama KMS public decryption, FHE.checkSignatures");
       t({ state: "decrypting" });
-      const fhe = await loadFhevm();
+      const { base } = await loadFhevm();
       const handles = [...(await this.#read<string[]>("seasonHandles", [this.address]))];
-      const res = await retry(() => fhe.publicDecrypt(handles));
+      const res = await retry(() => base.decryption.decryptPublicValues(handles as `0x${string}`[]));
       const { receipt } = await this.#send("finalize(cleartexts, proof)", "FHE.checkSignatures", (o) => this.game.finalize(this.address, res.abiEncodedClearValues, res.decryptionProof, o), t);
       const [, earnings, golden] = await this.#read<[bigint, bigint, boolean]>("finalResult", [this.address], receipt.blockNumber);
       t({ state: "done" });
@@ -500,7 +530,7 @@ export class FarmChain {
    * neighbour's bed, each night's report. Read it all like any observer would, with public decryption.
    */
   async #reveal(block: number, who: string) {
-    const fhe = await loadFhevm();
+    const { base } = await loadFhevm();
     const zero = /^0x0+$/;
     const slots: { bed: number; crop?: string; defense?: string }[] = [];
     for (let bed = 0; bed < 16; bed++) {
@@ -526,8 +556,8 @@ export class FarmChain {
       ...visitRows.flatMap((v) => [v.outcome, v.crop, v.defense]),
       ...nightRows.filter((n) => Number(n.thiefBed) !== 255).map((n) => n.report),
     ];
-    const { clearValues } = handles.length ? await retry(() => fhe.publicDecrypt(handles), 20) : { clearValues: {} };
-    const value = (h?: string) => (h ? Number((clearValues as Record<string, bigint>)[h] ?? 0) : 0);
+    const { clearValues } = handles.length ? await retry(() => base.decryption.decryptPublicValues(handles as `0x${string}`[]), 20) : { clearValues: {} };
+    const value = (h?: string) => (h ? Number(clear(clearValues as Record<string, ClearValue>, h) ?? 0) : 0);
     return {
       beds: slots.map((x) => ({ bed: x.bed, crop: value(x.crop), defense: value(x.defense) })).filter((x) => x.crop || x.defense),
       raids: raidRows.map((r) => ({ rival: isRival(r) ? r.rival! : null, farm: Number(r.farm), bed: Number(r.bed), outcome: value(r.outcome), crop: isRival(r) ? -1 : value(r.sealedCrop), trap: isRival(r) ? -1 : value(r.sealedTrap) })),
@@ -623,8 +653,7 @@ export class FarmChain {
       if (!TILL) throw new Error("This deployment has no shop address");
       const note = "the amount is encrypted: only you and the shop can read it";
       const t = track(label, "confidentialTransfer(shop, encAmount)", note);
-      const fhe = await loadFhevm();
-      const e = await retry(() => fhe.createEncryptedInput(CUSDT_ADDRESS, this.address).add64(BigInt(amount) * CUSDT_UNIT).encrypt(), 10);
+      const e = await this.#encrypt(BigInt(amount) * CUSDT_UNIT, "euint64", CUSDT_ADDRESS);
       const { receipt } = await this.#send("confidentialTransfer(shop, encAmount)", note, (o) => this.cusdt.confidentialTransfer(TILL, e.handles[0], e.inputProof, o), t);
       t({ state: "decrypting" });
       const balance = await this.cusdtBalance(receipt.blockNumber);
