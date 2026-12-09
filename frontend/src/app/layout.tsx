@@ -4,6 +4,8 @@ import "./globals.css";
 
 // self-hosted (SIL Open Font License, see fonts/OFL.txt) so a build never depends on reaching Google Fonts
 const display = localFont({ src: "./fonts/PixelifySans-latin.woff2", weight: "700", variable: "--font-display", display: "swap" });
+// the same pixel font at a lighter weight for the title menu: in bold, its capitals C and Z read as O and 2
+const menu = localFont({ src: "./fonts/PixelifySans-latin.woff2", weight: "500", variable: "--font-menu", display: "swap" });
 const body = localFont({ src: "./fonts/Nunito-latin.woff2", weight: "600 800", variable: "--font-body", display: "swap" });
 
 const title = "Hushfarm: everyone sees the sprouts, nobody knows what grows";
@@ -25,7 +27,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${display.variable} ${body.variable}`}>{children}</body>
+      <body className={`${display.variable} ${menu.variable} ${body.variable}`}>{children}</body>
     </html>
   );
 }

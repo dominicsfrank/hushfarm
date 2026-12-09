@@ -3,7 +3,7 @@
  * Loading screen (while GLBs stream in) and title screen (over the live,
  * slowly orbiting 3D village). Both share the Hushfarm logo.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useProgress } from "@react-three/drei";
 import { useProgress as useFarm } from "@/game/progress";
 import { OnchainStatus, useOnchainPlay, verifySample } from "./ChainPanel";
@@ -42,29 +42,6 @@ const TIPS = [
   "At the Harvest Festival the season is decrypted, and anyone can check it against the KMS signatures.",
 ];
 
-/** One wooden plank of the title menu, as on Stardew Valley's: a big word with a small pixel icon under it. */
-function MenuButton(props: { icon: keyof typeof ICONS; label: string; sub: string; primary?: boolean; badge?: string; busy?: boolean; disabled?: boolean; onHint: (h: string | null) => void; onClick: () => void }) {
-  // the explanation shows under the menu while the button is pointed at, not inside it
-  const hint = { onMouseEnter: () => props.onHint(props.sub), onFocus: () => props.onHint(props.sub), onMouseLeave: () => props.onHint(null), onBlur: () => props.onHint(null) };
-  return (
-    <button className={`menu-btn ${props.primary ? "menu-btn--primary" : ""} ${props.busy ? "menu-btn--busy" : ""}`} disabled={props.disabled} onClick={props.onClick} aria-label={`${props.label}: ${props.sub}`} {...hint}>
-      {props.badge && <span className="menu-btn__badge">{props.badge}</span>}
-      <b>{props.busy ? "…" : props.label}</b>
-      <PixelIcon sprite={ICONS[props.icon]} size={26} />
-    </button>
-  );
-}
-
-/** Demo mode for judges: a 2-minute day, so levels and a full festival fit in ~15 minutes. */
-function FastSeasonToggle() {
-  const fast = useFarm((s) => s.fastSeason);
-  return (
-    <button className={`corner-btn ${fast ? "corner-btn--on" : ""}`} title="Fast Season: a day lasts 2 minutes instead of 7" aria-pressed={fast} onClick={() => useFarm.getState().setFastSeason(!fast)}>
-      ⚡ Fast Season <small>{fast ? "on · 2-min days" : "off"}</small>
-    </button>
-  );
-}
-
 const CREDITS = [
   "Models: BlockImagine, ZaddyFi & Felix Strefter (CC0)",
   "Music: Sirental",
@@ -101,13 +78,6 @@ export function LoadingScreen({ progress, label }: { progress: number; label?: s
 export function StartScreen() {
   const { progress, active } = useProgress();
   const [ready, setReady] = useState(false);
-  const [howTo, setHowTo] = useState(false);
-  const [credits, setCredits] = useState(false);
-  const [practice, setPractice] = useState<Save | null>(null);
-  useEffect(() => setPractice(readSave("practice")), []);
-  const onchain = useOnchainPlay();
-  const verifying = useChain((s) => s.verifying);
-  const [hint, setHint] = useState<string | null>(null);
   useEffect(() => {
     if (progress >= 100 && !active) {
       const id = setTimeout(() => setReady(true), 600); // let the first frames settle
@@ -118,10 +88,37 @@ export function StartScreen() {
   useEffect(() => {
     if (ready && ONCHAIN_READY) loadFhevm().catch(() => {});
   }, [ready]);
+  return ready ? <TitleScreen /> : <LoadingScreen progress={progress} />;
+}
 
-  if (!ready) return <LoadingScreen progress={progress} />;
+type MenuItem = { label: string; sub: string; disabled?: boolean; act: () => void };
+type Dialog = { who: string; pages: string[]; page: number };
 
-  const playNew = (resume: boolean) => {
+const HOW_TO: string[] = [
+  "Welcome to the valley, dear. Here everyone sees the sprouts, and nobody knows what grows.",
+  ...PHASES.map((p: Phase) => `${PHASE_INFO[p].title}: ${PHASE_INFO[p].hint}`),
+  "Your crops, your traps and every raid are encrypted onchain. At the Harvest Festival the season opens, and anyone can check it.",
+];
+
+/**
+ * A console-style title screen (A Short Hike, A Hat in Time): the live village fills the screen, the logo bobs,
+ * PRESS ENTER, then a short text menu with a cursor (arrows or mouse, Enter or click). Rules and credits are read
+ * out by Oma Hilde in a dialogue box.
+ */
+function TitleScreen() {
+  const [phase, setPhase] = useState<"press" | "menu">("press");
+  const [sel, setSel] = useState(0);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [practice, setPractice] = useState<Save | null>(null);
+  useEffect(() => setPractice(readSave("practice")), []);
+  const onchain = useOnchainPlay();
+  const verifying = useChain((s) => s.verifying);
+  const verified = useChain((s) => s.verified);
+  const fast = useFarm((s) => s.fastSeason);
+  const [touch, setTouch] = useState(false);
+  useEffect(() => setTouch(matchMedia("(pointer: coarse)").matches), []);
+
+  const playPractice = (resume: boolean) => {
     if (resume && practice) {
       applySave(practice);
       useGame.setState({ started: true, lastTick: Date.now() });
@@ -131,63 +128,108 @@ export function StartScreen() {
     }
     autosave("practice");
   };
+  const when = (g?: { season?: number; day?: number } | null) => (g ? `Season ${g.season} · Day ${g.day}` : "");
   const pg = practice?.game as { season?: number; day?: number } | undefined;
-  const day = (g?: { season?: number; day?: number } | null) => (g ? `Season ${g.season} · Day ${g.day}` : undefined);
+  const busy = !!onchain.busy;
+  const items: MenuItem[] = [
+    { label: onchain.busy === "solo" ? "Connecting…" : "Solo", sub: onchain.saved ? `onchain · continue ${when(onchain.saved)}` : "onchain · raid neighbours sealed by encrypted randomness", disabled: !ONCHAIN_READY || busy, act: () => onchain.play("solo") },
+    { label: onchain.busy === "versus" ? "Connecting…" : "Versus", sub: VERSUS_READY ? "onchain · raid real players, and they can raid you" : "opens with the next deployment", disabled: !ONCHAIN_READY || !VERSUS_READY || busy, act: () => onchain.play("versus") },
+    { label: practice ? "Continue practice" : "Practice", sub: practice ? `offline · ${when(pg)}` : "offline · the same rules, no transactions", disabled: busy, act: () => playPractice(true) },
+    ...(practice ? [{ label: "New practice farm", sub: "offline · start a fresh season", disabled: busy, act: () => playPractice(false) }] : []),
+    { label: verifying ? "Verifying…" : "Verify a season", sub: "a finished season from Sepolia, no wallet · about 30 s", disabled: !ONCHAIN_READY || verifying || busy, act: () => void verifySample() },
+    { label: "How to play", sub: "Oma Hilde explains the valley", act: () => setDialog({ who: "OMA HILDE", pages: HOW_TO, page: 0 }) },
+    { label: `Fast season: ${fast ? "on" : "off"}`, sub: "a day lasts 2 minutes instead of 7 · for a quick look", act: () => useFarm.getState().setFastSeason(!fast) },
+    { label: "Credits", sub: "the models, the music and the fonts", act: () => setDialog({ who: "CREDITS", pages: [CREDITS.join(" · ")], page: 0 }) },
+  ];
+
+  // the key handler reads the latest menu and cursor through refs, so it is installed once per screen
+  const latest = useRef({ items, sel, dialog });
+  latest.current = { items, sel, dialog };
+  const move = (d: number) =>
+    setSel((cur) => {
+      const list = latest.current.items;
+      for (let k = 1; k <= list.length; k++) {
+        const i = (cur + d * k + list.length) % list.length;
+        if (!list[i].disabled) return i;
+      }
+      return cur;
+    });
+  const advance = () => setDialog((dl) => (dl && dl.page + 1 < dl.pages.length ? { ...dl, page: dl.page + 1 } : null));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (verified) return; // the Verify panel is open over the title
+      const { items: list, sel: at, dialog: open } = latest.current;
+      if (phase === "press") {
+        if (e.code === "Enter" || e.code === "Space") {
+          e.preventDefault();
+          setPhase("menu");
+        }
+        return;
+      }
+      if (open) {
+        if (["Enter", "Space", "Escape"].includes(e.code)) {
+          e.preventDefault();
+          if (e.code === "Escape") setDialog(null);
+          else advance();
+        }
+        return;
+      }
+      if (e.code === "ArrowDown" || e.code === "KeyS") move(1);
+      else if (e.code === "ArrowUp" || e.code === "KeyW") move(-1);
+      else if (e.code === "Enter" || e.code === "Space") {
+        if (!list[at]?.disabled) list[at].act();
+      } else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, verified]);
 
   return (
-    <div className="title-screen">
-      <div className="title-screen__top">
+    <div className={`title-screen title-screen--${phase}`} onClick={() => phase === "press" && setPhase("menu")}>
+      <div className="title-logo">
         <Logo />
-        <p className="tagline">Plant in secret. Guard in secret. Steal in the dark.</p>
       </div>
 
-      {howTo && (
-        <div className="howto">
-          {PHASES.map((p: Phase, i) => (
-            <div key={p} className="howto__card">
-              <span className="howto__step">{i + 1}</span>
-              <b>{PHASE_INFO[p].title}</b>
-              <small>{PHASE_INFO[p].hint}</small>
-            </div>
-          ))}
+      {phase === "press" ? (
+        <div className="title-press">{touch ? "TAP TO START" : "PRESS ENTER"}</div>
+      ) : dialog ? null : (
+        <div className="title-menu">
+          <nav className="title-menu__list" aria-label="Main menu">
+            {items.map((it, i) => (
+              <button
+                key={it.label}
+                className={`title-item ${i === sel ? "title-item--sel" : ""}`}
+                disabled={it.disabled}
+                onMouseEnter={() => !it.disabled && setSel(i)}
+                onFocus={() => setSel(i)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSel(i);
+                  it.act();
+                }}
+              >
+                {it.label}
+                {i === sel && <small>{it.sub}</small>}
+              </button>
+            ))}
+          </nav>
+          <OnchainStatus busy={busy} quiet />
         </div>
       )}
 
-      <div className="title-menu">
-        <div className="title-menu__row">
-          <MenuButton icon="scarecrow" label="Solo" primary sub="Solo, onchain: raid neighbours whose beds are sealed by encrypted randomness" onHint={setHint} badge={day(onchain.saved)} busy={onchain.busy === "solo"} disabled={!ONCHAIN_READY || !!onchain.busy} onClick={() => onchain.play("solo")} />
-          <MenuButton icon="thief" label="Versus" sub={VERSUS_READY ? "Versus, onchain: raid real players, and they can raid you" : "Versus opens with the next deployment"} onHint={setHint} badge={day(onchain.saved)} busy={onchain.busy === "versus"} disabled={!ONCHAIN_READY || !VERSUS_READY || !!onchain.busy} onClick={() => onchain.play("versus")} />
-          <MenuButton icon="seedBag" label={practice ? "Continue" : "Practice"} sub={practice ? `Continue your practice farm (${day(pg)}), offline` : "Practice offline: the same rules in your browser, no transactions"} onHint={setHint} disabled={!!onchain.busy} onClick={() => playNew(true)} />
-          <MenuButton icon="lock" label="Verify" sub="Verify a finished season from Sepolia, with no wallet (about 30 seconds)" onHint={setHint} busy={false} disabled={verifying || !ONCHAIN_READY} onClick={verifySample} />
-        </div>
-        <OnchainStatus busy={!!onchain.busy} hint={hint} />
-        {practice && (
-          <button className="link-btn" onClick={() => playNew(false)}>
-            New practice farm
-          </button>
-        )}
-      </div>
-
-      <div className="title-corner">
-        <button className="corner-btn" onClick={() => setHowTo((v) => !v)}>
-          ? {howTo ? "Hide rules" : "How to Play"}
-        </button>
-        <FastSeasonToggle />
-        <button className="corner-btn" onClick={() => setCredits((v) => !v)}>
-          ⓘ Credits
-        </button>
-      </div>
-      {credits && (
-        <div className="credits-pop" onClick={() => setCredits(false)}>
-          {CREDITS.map((c) => (
-            <span key={c}>{c}</span>
-          ))}
+      {dialog && (
+        <div className="title-dialog" onClick={(e) => (e.stopPropagation(), advance())}>
+          <div className="title-dialog__who">{dialog.who}</div>
+          <p>{dialog.pages[dialog.page]}</p>
+          <span className="title-dialog__more">{dialog.page + 1 < dialog.pages.length ? "▼" : "✕"}</span>
         </div>
       )}
 
-      <div className="title-screen__foot">
-        <span>Season 5 · Confidential Gaming · Powered by <b>Zama FHEVM</b></span>
-        <span className="title-screen__disclaimer">This project is not audited, endorsed or operated by Zama. Use at your own risk.</span>
+      <div className="title-screen__corner">
+        <span>SEASON 5 · CONFIDENTIAL GAMING · POWERED BY ZAMA FHEVM</span>
+        <small>This project is not audited, endorsed or operated by Zama. Use at your own risk.</small>
       </div>
     </div>
   );

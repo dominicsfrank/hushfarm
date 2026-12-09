@@ -115,7 +115,7 @@ export function Videotron({ position, rotationY }: { position: [number, number, 
     ctx.fillRect(0, 0, W, H);
     if (which === 0) {
       center("HUSHFARM", 170, 92, HONEY);
-      center("A VALLEY OF SECRETS", 232, 32, CREAM);
+      center("A valley of secrets", 232, 30, CREAM, body);
     } else if (which === 1) {
       center("POWERED BY", 110, 30, CREAM);
       center("ZAMA FHEVM", 180, 64, HONEY);

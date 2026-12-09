@@ -80,7 +80,7 @@ export function useOnchainPlay() {
 }
 
 /** Under the title menu: the connect checklist while it runs, otherwise one line (an error, a check in progress, or how onchain play works). */
-export function OnchainStatus({ busy, hint }: { busy: boolean; hint?: string | null }) {
+export function OnchainStatus({ busy, hint, quiet }: { busy: boolean; hint?: string | null; quiet?: boolean }) {
   const stage = useChain((s) => s.stage);
   const error = useChain((s) => s.error);
   const verifying = useChain((s) => s.verifying);
@@ -98,6 +98,8 @@ export function OnchainStatus({ busy, hint }: { busy: boolean; hint?: string | n
         })}
       </ol>
     );
+  // quiet: say nothing until there is something to say (an error, a check in progress)
+  if (quiet && !error && !verifying) return null;
   return (
     <small className="onchain-entry__note">
       {error ??
