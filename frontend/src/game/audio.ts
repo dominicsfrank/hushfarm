@@ -12,7 +12,7 @@
  */
 export const SFX = [
   "seed-plant", "watering", "harvest-pop", "scythe-swish", "hoe-dig", "sell-coins", "buy",
-  "not-enough-money", "shop-bell", "ui-click", "ui-confirm", "ui-back", "ui-error", "menu-open", "menu-close", "notification",
+  "not-enough-money", "shop-bell", "ui-click", "ui-confirm", "ui-back", "ui-error", "ui-hover", "menu-open", "menu-close", "notification",
   "typing", "sleep", "jingle-new-day", "jingle-good-night", "jingle-festival", "jingle-fail", "jingle-quest-complete",
   "pickup-item", "pickup-rare", "place-item", "gate", "splash", "bush-rustle", "chest-open",
 ] as const;
@@ -79,8 +79,9 @@ export function unlockAudio() {
   if (wanted) playMusic(wanted); // a track was asked for before the first click
 }
 
-export function sfx(name: Sfx, opts: { volume?: number; rate?: number; jitter?: number } = {}, retries = 8) {
-  const { volume = 1, rate = 1, jitter = 0.06 } = opts;
+/** Play a clip once; with `duration` (seconds) it fades out and stops there, for a long clip used as a short sound. */
+export function sfx(name: Sfx, opts: { volume?: number; rate?: number; jitter?: number; duration?: number } = {}, retries = 8) {
+  const { volume = 1, rate = 1, jitter = 0.06, duration } = opts;
   if (!ctx || !sfxGain || muted) return;
   if (ctx.state !== "running") void ctx.resume(); // the browser may have put it to sleep
   const buf = buffers.get(name);
@@ -96,6 +97,12 @@ export function sfx(name: Sfx, opts: { volume?: number; rate?: number; jitter?: 
   g.gain.value = volume;
   src.connect(g).connect(sfxGain);
   src.start();
+  if (duration) {
+    const t = ctx.currentTime;
+    g.gain.setValueAtTime(volume, t + Math.max(0, duration - 0.1));
+    g.gain.linearRampToValueAtTime(0, t + duration);
+    src.stop(t + duration + 0.02);
+  }
 }
 
 /** Loop a clip until the returned `stop()` is called (it fades out). Used for typing under dialogue. */

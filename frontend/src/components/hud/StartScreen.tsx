@@ -11,6 +11,7 @@ import { loadFhevm, ONCHAIN_READY, useChain, VERSUS_READY } from "@/web3/chain";
 import { PHASE_INFO, PHASES, type Phase, useGame } from "@/game/store";
 import { ICONS, PixelIcon } from "./PixelIcon";
 import { applySave, autosave, clearSave, readSave, type Save } from "@/game/save";
+import { sfx, type Sfx, unlockAudio } from "@/game/audio";
 
 /**
  * Voxel "HUSHFARM" wordmark (grass-topped honey blocks, a padlock in the U, a
@@ -91,7 +92,7 @@ export function StartScreen() {
   return ready ? <TitleScreen /> : <LoadingScreen progress={progress} />;
 }
 
-type MenuItem = { label: string; sub: string; disabled?: boolean; act: () => void };
+type MenuItem = { label: string; sub: string; disabled?: boolean; sound?: Sfx; act: () => void };
 
 const CIPHER = "#%&$@*+=?/<>";
 /**
@@ -136,8 +137,13 @@ function TitleScreen() {
   // PRESS ENTER TO UNLOCK: the padlock springs open, then the menu decrypts
   const unlock = () => {
     if (unlocking) return;
+    unlockAudio(); // this press is the user gesture the browser waits for
+    sfx("chest-open", { volume: 0.9 });
     setUnlocking(true);
-    setTimeout(() => setPhase("menu"), 380);
+    setTimeout(() => {
+      setPhase("menu");
+      sfx("typing", { volume: 0.35, rate: 1.3, duration: 0.85 }); // the menu decrypting, as long as it takes
+    }, 380);
   };
   const [sel, setSel] = useState(0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -169,29 +175,45 @@ function TitleScreen() {
     { label: practice ? "Continue practice" : "Practice", sub: practice ? `offline · ${when(pg)}` : "offline · the same rules, no transactions", disabled: busy, act: () => playPractice(true) },
     ...(practice ? [{ label: "New practice farm", sub: "offline · start a fresh season", disabled: busy, act: () => playPractice(false) }] : []),
     { label: verifying ? "Verifying…" : "Verify a season", sub: "a finished season from Sepolia, no wallet · about 30 s", disabled: !ONCHAIN_READY || verifying || busy, act: () => void verifySample() },
-    { label: "How to play", sub: "Oma Hilde explains the valley", act: () => setDialog({ who: "OMA HILDE", pages: HOW_TO, page: 0 }) },
-    { label: `Fast season: ${fast ? "on" : "off"}`, sub: "a day lasts 2 minutes instead of 7 · for a quick look", act: () => useFarm.getState().setFastSeason(!fast) },
-    { label: "Credits", sub: "the models, the music and the fonts", act: () => setDialog({ who: "CREDITS", pages: [CREDITS.join(" · ")], page: 0 }) },
+    { label: "How to play", sub: "Oma Hilde explains the valley", sound: "menu-open", act: () => setDialog({ who: "OMA HILDE", pages: HOW_TO, page: 0 }) },
+    { label: `Fast season: ${fast ? "on" : "off"}`, sub: "a day lasts 2 minutes instead of 7 · for a quick look", sound: "ui-click", act: () => useFarm.getState().setFastSeason(!fast) },
+    { label: "Credits", sub: "the models, the music and the fonts", sound: "menu-open", act: () => setDialog({ who: "CREDITS", pages: [CREDITS.join(" · ")], page: 0 }) },
   ];
 
   // the key handler reads the latest menu and cursor through refs, so it is installed once per screen
   const latest = useRef({ items, sel, dialog });
   latest.current = { items, sel, dialog };
-  const move = (d: number) =>
-    setSel((cur) => {
-      const list = latest.current.items;
-      for (let k = 1; k <= list.length; k++) {
-        const i = (cur + d * k + list.length) % list.length;
-        if (!list[i].disabled) return i;
-      }
-      return cur;
-    });
-  const advance = () => setDialog((dl) => (dl && dl.page + 1 < dl.pages.length ? { ...dl, page: dl.page + 1 } : null));
+  const point = (i: number) => {
+    if (i === latest.current.sel) return;
+    setSel(i);
+    sfx("ui-hover", { volume: 0.6 });
+  };
+  const move = (d: number) => {
+    const { items: list, sel: cur } = latest.current;
+    for (let k = 1; k <= list.length; k++) {
+      const i = (cur + d * k + list.length) % list.length;
+      if (!list[i].disabled) return point(i);
+    }
+  };
+  const choose = (i: number) => {
+    const it = latest.current.items[i];
+    if (!it) return;
+    if (it.disabled) return sfx("ui-error", { volume: 0.7 });
+    sfx(it.sound ?? "ui-confirm", { volume: 0.8 });
+    it.act();
+  };
+  const advance = () => {
+    const dl = latest.current.dialog;
+    if (!dl) return;
+    const last = dl.page + 1 >= dl.pages.length;
+    sfx(last ? "menu-close" : "ui-click", { volume: 0.7 });
+    setDialog(last ? null : { ...dl, page: dl.page + 1 });
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (verified) return; // the Verify panel is open over the title
-      const { items: list, sel: at, dialog: open } = latest.current;
+      const { sel: at, dialog: open } = latest.current;
       if (phase === "press") {
         if (e.code === "Enter" || e.code === "Space") {
           e.preventDefault();
@@ -202,16 +224,17 @@ function TitleScreen() {
       if (open) {
         if (["Enter", "Space", "Escape"].includes(e.code)) {
           e.preventDefault();
-          if (e.code === "Escape") setDialog(null);
-          else advance();
+          if (e.code === "Escape") {
+            sfx("menu-close", { volume: 0.7 });
+            setDialog(null);
+          } else advance();
         }
         return;
       }
       if (e.code === "ArrowDown" || e.code === "KeyS") move(1);
       else if (e.code === "ArrowUp" || e.code === "KeyW") move(-1);
-      else if (e.code === "Enter" || e.code === "Space") {
-        if (!list[at]?.disabled) list[at].act();
-      } else return;
+      else if (e.code === "Enter" || e.code === "Space") choose(at);
+      else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -238,12 +261,12 @@ function TitleScreen() {
                 key={it.label}
                 className={`title-item ${i === sel ? "title-item--sel" : ""}`}
                 disabled={it.disabled}
-                onMouseEnter={() => !it.disabled && setSel(i)}
+                onMouseEnter={() => !it.disabled && point(i)}
                 onFocus={() => setSel(i)}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSel(i);
-                  it.act();
+                  choose(i);
                 }}
               >
                 {i === sel && (
