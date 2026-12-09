@@ -69,6 +69,19 @@ export const ICONS = {
     ],
     palette: { g: "#fff3c4", G: "#9a6b12", Y: "#ffc928", k: "#5d3a00" },
   },
+  // the same padlock with its shackle lifted (the title screen's PRESS ENTER TO UNLOCK)
+  lockOpen: {
+    rows: [
+      "..gggg....", "..g...g...", "..g.......", "..g.......", ".GGGGGGGG.", ".GYYYYYYG.",
+      ".GYYkkYYG.", ".GYYkkYYG.", ".GYYYkYYG.", ".GYYYYYYG.", ".GGGGGGGG.",
+    ],
+    palette: { g: "#fff3c4", G: "#9a6b12", Y: "#ffc928", k: "#5d3a00" },
+  },
+  // a two-leaf sprout in a little mound: the title menu's cursor
+  sprout: {
+    rows: ["........", "gg....gg", "gGg..gGg", ".gGggGg.", "..gGGg..", "...gg...", "...gg...", "..bbbb.."],
+    palette: { g: "#b8f07e", G: "#5fb83a", b: "#a0642c" },
+  },
   carrot: {
     rows: ["...g.g.g..", "....ggg...", ".....g....", "....ooo...", "....ooO...", "....oOo...", ".....oo...", ".....o...."],
     palette: { g: "#5fb246", o: "#f07f1d", O: "#c45e0f" },

@@ -92,6 +92,31 @@ export function StartScreen() {
 }
 
 type MenuItem = { label: string; sub: string; disabled?: boolean; act: () => void };
+
+const CIPHER = "#%&$@*+=?/<>";
+/**
+ * A label that arrives encrypted: random glyphs that resolve, left to right, into the word (the menu "decrypts" once
+ * when it opens). Later changes to the text, like Fast season on/off, show at once.
+ */
+function Decrypt({ text, delay = 0 }: { text: string; delay?: number }) {
+  const [shown, setShown] = useState(() => text.replace(/\S/g, () => CIPHER[Math.floor(Math.random() * CIPHER.length)]));
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return setShown(text);
+    const start = performance.now() + delay;
+    const id = setInterval(() => {
+      const p = Math.min(1, Math.max(0, (performance.now() - start) / 420));
+      const upTo = Math.floor(p * text.length);
+      setShown([...text].map((ch, i) => (i < upTo || ch === " " ? ch : CIPHER[Math.floor(Math.random() * CIPHER.length)])).join(""));
+      if (p >= 1) {
+        done.current = true;
+        clearInterval(id);
+      }
+    }, 35);
+    return () => clearInterval(id);
+  }, [text, delay]);
+  return <span aria-label={text}>{shown}</span>;
+}
 type Dialog = { who: string; pages: string[]; page: number };
 
 const HOW_TO: string[] = [
@@ -107,6 +132,13 @@ const HOW_TO: string[] = [
  */
 function TitleScreen() {
   const [phase, setPhase] = useState<"press" | "menu">("press");
+  const [unlocking, setUnlocking] = useState(false);
+  // PRESS ENTER TO UNLOCK: the padlock springs open, then the menu decrypts
+  const unlock = () => {
+    if (unlocking) return;
+    setUnlocking(true);
+    setTimeout(() => setPhase("menu"), 380);
+  };
   const [sel, setSel] = useState(0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [practice, setPractice] = useState<Save | null>(null);
@@ -163,7 +195,7 @@ function TitleScreen() {
       if (phase === "press") {
         if (e.code === "Enter" || e.code === "Space") {
           e.preventDefault();
-          setPhase("menu");
+          unlock();
         }
         return;
       }
@@ -184,16 +216,20 @@ function TitleScreen() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unlock and the menu are read fresh through state and refs
   }, [phase, verified]);
 
   return (
-    <div className={`title-screen title-screen--${phase}`} onClick={() => phase === "press" && setPhase("menu")}>
+    <div className={`title-screen title-screen--${phase}`} onClick={() => phase === "press" && unlock()}>
       <div className="title-logo">
         <Logo />
       </div>
 
       {phase === "press" ? (
-        <div className="title-press">{touch ? "TAP TO START" : "PRESS ENTER"}</div>
+        <div className={`title-press ${unlocking ? "title-press--open" : ""}`}>
+          <PixelIcon sprite={unlocking ? ICONS.lockOpen : ICONS.lock} size={30} className="title-press__lock" />
+          <span>{touch ? "TAP TO UNLOCK" : "PRESS ENTER TO UNLOCK"}</span>
+        </div>
       ) : dialog ? null : (
         <div className="title-menu">
           <nav className="title-menu__list" aria-label="Main menu">
@@ -210,7 +246,12 @@ function TitleScreen() {
                   it.act();
                 }}
               >
-                {it.label}
+                {i === sel && (
+                  <span key={sel} className="title-item__sprout">
+                    <PixelIcon sprite={ICONS.sprout} size={26} />
+                  </span>
+                )}
+                <Decrypt text={it.label} delay={i * 60} />
                 {i === sel && <small>{it.sub}</small>}
               </button>
             ))}
