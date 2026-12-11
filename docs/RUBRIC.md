@@ -15,7 +15,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | Confidentiality design | met | [a stranger and public decryption refused on a live crop](CONFIDENTIALITY.md#try-to-peek); a raid's gas is the same for every outcome | whether a bed ever had a `hideTrap` call is public |
 | Fairness | met | [a finished season verified in your browser](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), every ✓ recomputed from the rules | the night thief's bed uses `block.prevrandao` (the outcome doesn't) |
 | Functionality | met | [14 transactions of one season on Sepolia](../README.md#a-real-season-on-sepolia), from `startSeason` to a KMS-checked `finalize` | land and the sealed auction are contract-only |
-| Demo quality | met | the video: 2:54 on YouTube, 2:18 on X, real Sepolia footage at a true 60 fps, the builder's own voice | waiting time is cut, never sped up |
+| Demo quality | met | the video: 2:55 on YouTube, 2:18 on X, real Sepolia footage at a true 60 fps, the builder's own voice | waiting time is cut, never sped up |
 | Code quality | met | 44 contract tests in ~4 s, 100% line coverage, CI on every push | not audited |
 
 ## Gameplay and UX: is it fun and intuitive, does encrypted state feel simple?
@@ -82,7 +82,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 
 | What | Where |
 | --- | --- |
-| A 2:54 cut (YouTube) and a 2:18 cut (X, whole scenes left out), 1080p at a true 60 fps, filmed frame by frame from real Sepolia seasons (Solo and Versus): the problem, the one sharp mechanic, then proof it works (an encrypted plant, a hidden trap, a guard dog catching a raid, a Versus dig, the morning report, a harvest into the cGOLD purse, the festival checked with KMS signatures, the Verify link), and the farm life around it (levels, land, the tractor, the cUSDT shop) | `video/` (renders are not committed), script in [`video/VIDEO_SCRIPT.md`](../video/VIDEO_SCRIPT.md) |
+| A 2:55 cut ([YouTube](https://youtu.be/bz8lAUROv_U)) and a 2:18 cut (X, whole scenes left out), 1080p at a true 60 fps, filmed frame by frame from real Sepolia seasons (Solo and Versus): the problem, the one sharp mechanic, then proof it works (an encrypted plant, a hidden trap, a guard dog catching a raid, a Versus dig, the morning report, a harvest into the cGOLD purse, the festival checked with KMS signatures, the Verify link), and the farm life around it (levels, land, the tractor, the cUSDT shop) | `video/` (renders are not committed), script in [`video/VIDEO_SCRIPT.md`](../video/VIDEO_SCRIPT.md) |
 | The builder's own voice; one sentence per subtitle (Netflix and BBC timing rules, checked by a script), in [`video/hushfarm-demo.srt`](../video/hushfarm-demo.srt) | — |
 
 ## Code quality: clean, well tested, documented?
