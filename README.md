@@ -2,28 +2,36 @@
 
 **Everyone sees the sprouts. Nobody knows what grows.**
 
-A cozy voxel farming and bluffing game for the **Zama Developer Program, Mainnet Season 5: Confidential Gaming**.
-The crops and traps on your field, every raid's outcome and every coin in your purse are FHE ciphertexts on Sepolia.
+Every crop, trap and raid is encrypted onchain. Only you can see your field. Your neighbours' beds are sealed by
+onchain randomness, and the whole season is revealed and verified at the Harvest Festival.
+
+A cozy voxel farming and bluffing game, built for the **Zama Developer Program, Mainnet Season 5: Confidential
+Gaming**. The crops and traps on your field, every raid's outcome and every coin in your purse are FHE ciphertexts on
+Sepolia.
 
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
+[![Play](https://img.shields.io/badge/▶_play-hushfarm.vercel.app-7ccf4a)](https://hushfarm.vercel.app)
 ![CI](https://github.com/dominicsfrank/hushfarm/actions/workflows/ci.yml/badge.svg)
 ![Network](https://img.shields.io/badge/network-Sepolia-6b5bd6)
 ![Zama FHEVM](https://img.shields.io/badge/Zama-FHEVM-ffd208)
+![Contracts](https://img.shields.io/badge/contracts-2%20verified-2ea44f)
 ![ERC-7984](https://img.shields.io/badge/purse-ERC--7984%20cGOLD-d9a441)
-![Tests](https://img.shields.io/badge/contract%20tests-44%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-44%20contract%20·%2060%20game-2ea44f)
 ![Coverage](https://img.shields.io/badge/line%20coverage-100%25-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-<!-- before submit: ▶ Play now · 🎬 3-minute video · 🧵 X thread -->
+| | |
+| --- | --- |
+| ▶ **Play** | [hushfarm.vercel.app](https://hushfarm.vercel.app): any desktop browser, no wallet, no faucet |
+| 🎬 **Video** | [the 2:54 demo on YouTube](VIDEO_YOUTUBE) · [the 2:18 cut on X](THREAD_X) |
+| 🧵 **X thread** | [the thread](THREAD_X) |
+| ✅ **Verify a real season** | [one link, no wallet](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2): a finished Sepolia season, decrypted in your browser |
+| ⛓ **Contracts (Sepolia, verified)** | `HushfarmGame` [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A#code) · `HushfarmGold` (cGOLD, ERC-7984) [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f#code) |
+| 📋 **For judges** | [Judges start here](#judges-start-here) · [RUBRIC](docs/RUBRIC.md) · [CONFIDENTIALITY](docs/CONFIDENTIALITY.md) · [FAIRNESS](docs/FAIRNESS.md) · [Season 5 requirements](#season-5-requirements) |
 
 ![A night raid on a sealed neighbour's bed, then the festival Gazette replaying the season with a check per result](docs/media/hushfarm.gif)
 
-- **Play:** [hushfarm.vercel.app](https://hushfarm.vercel.app), in any desktop browser, no wallet needed.
-- **Contracts on Sepolia, both source-verified on Etherscan:** `HushfarmGame`
-  [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A#code)
-  and its purse token `HushfarmGold` (cGOLD, ERC-7984)
-  [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f#code)
 - **How to play:** on the title screen press **Enter** (or tap), then pick **Solo** (raid neighbours sealed by onchain randomness) or **Versus**
   (raid real players, who can raid you). Both play onchain: a wallet is made in your browser and topped up with test
   ETH, so you need no extension and no faucet. **Practice** plays the same rules offline, without transactions. Your farm is
@@ -32,7 +40,8 @@ The crops and traps on your field, every raid's outcome and every coin in your p
   ([the judge's path](#judge-a-full-season-in-about-ten-minutes)).
 - **For judges:** [docs/RUBRIC.md](docs/RUBRIC.md) maps every criterion to code, tests and transactions;
   [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md) lists every secret and shows a stranger being refused;
-  [docs/FAIRNESS.md](docs/FAIRNESS.md) shows how to verify a season yourself.
+  [docs/FAIRNESS.md](docs/FAIRNESS.md) shows how to verify a season yourself;
+  [Season 5 requirements](#season-5-requirements) maps each item of the brief to where it is met.
 
 ## Judges start here
 
@@ -76,6 +85,8 @@ is slow, the game says so and keeps playing; **Practice offline** runs the same 
 A farming game with thieves only works if your field is a secret. On a transparent chain anyone can read your beds
 and your traps: every raid would hit the unguarded pumpkin, nobody would ever dig up a decoy, and the one Golden Seed
 you hid would be the first thing stolen. The bluff is dead before the first night.
+
+![What you see on your bed, a ripe pumpkin under its padlock, next to what a neighbour sees on the same kind of bed: just a sprout](docs/media/you-see-they-see.jpg)
 
 Hushfarm keeps the field encrypted. Your neighbours see **that** you planted, never **what**. A thief sees **which**
 bed they dug up, never what was guarding it until it is too late. The sharpest consequence: **a guard dog, a
@@ -352,6 +363,23 @@ Controls: **WASD** move · **Shift** run · **click** a bed to walk there and ac
   visited, never the outcome.
 - **Burner wallets** live in the browser's localStorage and hold only test ETH.
 - **Trust in Zama.** Confidentiality relies on the Zama coprocessor and KMS threshold network, as with any FHEVM app.
+
+## Season 5 requirements
+
+| The brief asks for | Where Hushfarm meets it |
+| --- | --- |
+| A game built on the Zama Protocol, deployed on Sepolia | `HushfarmGame` and cGOLD, both [source-verified on Etherscan](#hushfarm); [14 transactions of one season](#a-real-season-on-sepolia) |
+| A game that could not exist on a transparent chain | [A farm of secrets needs FHE](#a-farm-of-secrets-needs-fhe): public traps would end the bluff before the first night |
+| Only the right players can decrypt the values relevant to them | [What stays secret, and from whom](#what-stays-secret-and-from-whom); a stranger and public decryption refused on Sepolia in [CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md#try-to-peek) |
+| Onchain randomness that players can verify | `FHE.randEuint8` seals the neighbours' beds; [the Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2) and [FAIRNESS.md](docs/FAIRNESS.md) |
+| A full round played and verified end to end | [Judge a full season in about ten minutes](#judge-a-full-season-in-about-ten-minutes); `finalize` checks the Zama KMS signatures |
+| ERC-7984 confidential tokens, where applicable | the cGOLD purse (`confidentialTransfer` between players) and the shop paid in Zama's own cUSDT |
+| A polished frontend that makes confidentiality feel effortless | no wallet and no faucet, a game that never waits for the chain, encryption shown as game moments ([RUBRIC](docs/RUBRIC.md#gameplay-and-ux-is-it-fun-and-intuitive-does-encrypted-state-feel-simple)) |
+| Features for gameplay, accessibility and replayability | Versus, Practice offline, Fast season, How to play cards, 5 levels, land, a tractor, farmhands, the cUSDT shop, three camera modes |
+| A demo website | [hushfarm.vercel.app](https://hushfarm.vercel.app) |
+| A video of at most 3 minutes, a real person's voice | [YouTube, 2:54](VIDEO_YOUTUBE) · [X, 2:18](THREAD_X) |
+| The disclaimer in the app and the README | the title screen and the onchain panel; the top of this README |
+| No "Zama" in the project name | Hushfarm |
 
 ## Credits and license
 
