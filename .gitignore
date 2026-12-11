@@ -22,4 +22,5 @@ video/*
 
 # raw screen and webcam recordings (large, and they show a face)
 *.mov
+*.m4a
 .scratch-docs-review/
