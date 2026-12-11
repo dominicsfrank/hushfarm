@@ -24,7 +24,8 @@ Sepolia.
 | | |
 | --- | --- |
 | ▶ **Play** | [hushfarm.vercel.app](https://hushfarm.vercel.app): any desktop browser, no wallet, no faucet |
-| 🎬 **Video** | [the 2:55 demo on YouTube](https://youtu.be/bz8lAUROv_U): real Sepolia play, the builder's voice |
+| 🎬 **Video** | [the 2:55 demo on YouTube](https://youtu.be/bz8lAUROv_U) · [the 2:18 cut on X](https://x.com/dominicsfrank/status/2131455491863896490): real Sepolia play, the builder's voice |
+| 🧵 **X thread** | [eight posts, from the problem to a verified season](https://x.com/dominicsfrank/status/2131455491863896490) |
 | ✅ **Verify a real season** | [one link, no wallet](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2): a finished Sepolia season, decrypted in your browser |
 | ⛓ **Contracts (Sepolia, verified)** | `HushfarmGame` [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A#code) · `HushfarmGold` (cGOLD, ERC-7984) [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f#code) |
 | 📋 **For judges** | [Judges start here](#judges-start-here) · [RUBRIC](docs/RUBRIC.md) · [CONFIDENTIALITY](docs/CONFIDENTIALITY.md) · [FAIRNESS](docs/FAIRNESS.md) · [Season 5 requirements](#season-5-requirements) |
@@ -376,7 +377,7 @@ Controls: **WASD** move · **Shift** run · **click** a bed to walk there and ac
 | A polished frontend that makes confidentiality feel effortless | no wallet and no faucet, a game that never waits for the chain, encryption shown as game moments ([RUBRIC](docs/RUBRIC.md#gameplay-and-ux-is-it-fun-and-intuitive-does-encrypted-state-feel-simple)) |
 | Features for gameplay, accessibility and replayability | Versus, Practice offline, Fast season, How to play cards, 5 levels, land, a tractor, farmhands, the cUSDT shop, three camera modes |
 | A demo website | [hushfarm.vercel.app](https://hushfarm.vercel.app) |
-| A video of at most 3 minutes, a real person's voice | [YouTube, 2:55](https://youtu.be/bz8lAUROv_U) |
+| A video of at most 3 minutes, a real person's voice | [YouTube, 2:55](https://youtu.be/bz8lAUROv_U) · [X, 2:18](https://x.com/dominicsfrank/status/2131455491863896490) |
 | The disclaimer in the app and the README | the title screen and the onchain panel; the top of this README |
 | No "Zama" in the project name | Hushfarm |
 
