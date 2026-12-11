@@ -1,18 +1,40 @@
-# Hushfarm demo: voice-over script
+# Hushfarm demo: voice-over script (v5)
 
-Length **2:57.2**, 1080p at 60 fps. Read each line inside its window, at a calm pace (about 2.5 words a second). The subtitles follow these exact words.
+Length **2:54.6**, 1080p at a true 60 fps. One line = one sentence = one subtitle.
+Record with `hushfarm-teleprompter.mp4`: each line comes up a moment early and stays until the next one,
+with the next line shown underneath, so you never have to stop mid-sentence. About 150 words a minute.
 
-| # | Window | Scene | Say |
+| # | Time | Scene | Say |
 |---|---|---|---|
-| 1 | 00:00–00:15 | intro | On a public blockchain, a farming game with thieves is broken: anyone can read your field. This is Hushfarm. Everyone sees the sprouts. Nobody knows what grows, because every crop, trap and coin is encrypted with Zama's FHEVM. |
-| 2 | 00:16–00:28 | connect | I press Play onchain and pick Versus. No extension, no faucet: a wallet is made in my browser, topped up with test ETH, and my season opens on Sepolia. |
-| 3 | 00:30–00:50 | plant | Day one. I plant my only Golden Seed, worth six hundred gold, then two pumpkins and a carrot. Each crop is encrypted in my browser before it leaves. On the right, every move becomes a real transaction. Even the one Golden Seed rule is checked on ciphertext. |
-| 4 | 00:51–01:01 | traps | At dusk, a scarecrow guards the golden bed and a decoy sits on an empty one. On Etherscan, both moves are just ciphertext. |
-| 5 | 01:03–01:16 | raid | At night I sneak onto Oma Hilde's farm. Her beds were sealed by Zama's onchain randomness, so nobody knew what was there. A hidden guard dog! I'm caught, and only I know. |
-| 6 | 01:18–01:31 | versus | In Versus I can raid a real farmer instead. Their crop and trap are their own ciphertexts. I learn only what my dig found, and they get a report in the morning. |
-| 7 | 01:31–01:41 | night | While I sleep, a thief may visit. Which bed is public, like boot prints in the mud. Whether my trap stopped them stays encrypted. |
-| 8 | 01:42–01:49 | harvest | But my Golden Crop, guarded by the scarecrow, ripened. Six hundred gold, straight into my encrypted purse. |
-| 9 | 01:51–01:55 | cameras | Play it from above, over the shoulder, or in first person. |
-| 10 | 01:56–02:08 | life | Between the secrets, it's a real farm life: milk the cows, level up, plough new land, get married and send money home, paid in Zama's own confidential USDT. |
-| 11 | 02:16–02:37 | festival | After seven nights comes the Harvest Festival. Every secret of the season becomes publicly decryptable, and finalize only accepts results signed by Zama's KMS. The Gazette replays every raid and every night against the trap that decided it. And my purse is cGOLD, an ERC-7984 confidential token: only I can read it. |
-| 12 | 02:45–02:55 | end | Solo or Versus, a full season is about twenty transactions on Sepolia, open source and live today. Hushfarm: everyone sees the sprouts. Nobody knows what grows. |
+| 1 | 0:00.6 | hook | Put a farming game with thieves on a public blockchain. |
+| 2 | 0:05.2 | hook | Anyone can read your field, so every thief digs up your best crop. |
+| 3 | 0:11.4 | title | This is Hushfarm. Everyone sees the sprouts. Nobody knows what grows. |
+| 4 | 0:16.4 | title | Every crop, trap and coin is encrypted with Zama's FHEVM. |
+| 5 | 0:21.7 | howto | New players get six animated cards: what you do, and who sees what. |
+| 6 | 0:28.0 | start | I press Solo. No extension, no faucet. |
+| 7 | 0:31.4 | start | A wallet is made in my browser, and my season opens on Sepolia. |
+| 8 | 0:37.6 | plant | Day one. I plant my only Golden Seed, worth six hundred gold. |
+| 9 | 0:43.0 | plant | Each crop is encrypted in my browser before it leaves. |
+| 10 | 0:47.6 | plant | Every move is a real Sepolia transaction. |
+| 11 | 0:51.4 | traps | At dusk, a scarecrow guards the golden bed, and a decoy sits on an empty one. |
+| 12 | 0:58.4 | traps | Onchain, a trap and no trap look exactly the same. |
+| 13 | 1:03.4 | raid | At night, I sneak onto Oma Hilde's farm and dig one bed. |
+| 14 | 1:08.8 | raid | Her beds were sealed by onchain randomness. |
+| 15 | 1:12.2 | raid | A guard dog! I'm caught, and only I know it. |
+| 16 | 1:17.2 | versus | In Versus, I raid another player's real farm. |
+| 17 | 1:21.0 | versus | I learn only what my dig found. They get a report in the morning. |
+| 18 | 1:27.6 | morning | Thieves come for me too. Which bed they dug is public. |
+| 19 | 1:32.6 | morning | What they took is my secret: last night, a pumpkin. |
+| 20 | 1:37.6 | harvest | My Golden Crop ripened. Six hundred gold, into my encrypted purse. |
+| 21 | 1:43.2 | life1 | Between the secrets, it's a real farm game: harvests level me up. |
+| 22 | 1:48.6 | life1 | At level two I buy land, and at three I plough it with the tractor. |
+| 23 | 1:55.6 | life2 | A farmhand waters the beds, and the cows give me milk. |
+| 24 | 2:00.6 | life2 | In the cUSDT shop, every purchase is a confidential transfer. |
+| 25 | 2:05.6 | life3 | I paint the house, ride a scooter, get married, and send money home. |
+| 26 | 2:12.4 | cams | Play it from above, over the shoulder, or in first person. |
+| 27 | 2:18.9 | festival | After seven nights comes the Harvest Festival. |
+| 28 | 2:22.3 | festival | Every secret opens at once, and finalize only accepts what Zama's KMS signed. |
+| 29 | 2:28.1 | festival | The Gazette replays every raid and every night, and anyone can check it. |
+| 30 | 2:34.3 | verifylink | Anyone can re-check a finished season with one link, no wallet needed. |
+| 31 | 2:40.8 | proof | Both contracts are verified on Etherscan, with over a hundred tests. |
+| 32 | 2:48.0 | end | Hushfarm is live today. Everyone sees the sprouts. Nobody knows what grows. |

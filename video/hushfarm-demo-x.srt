@@ -1,0 +1,128 @@
+1
+00:00:00,965 --> 00:00:04,810
+Put a farming game with thieves
+on a public blockchain.
+
+2
+00:00:04,850 --> 00:00:10,727
+Anyone can read your field,
+so every thief digs up your best crop.
+
+3
+00:00:10,767 --> 00:00:16,227
+This is Hushfarm. Everyone sees
+the sprouts. Nobody knows what grows.
+
+4
+00:00:18,236 --> 00:00:21,690
+Every crop, trap and coin
+is encrypted with Zama's FHEVM.
+
+5
+00:00:22,382 --> 00:00:25,050
+I press Solo. No extension, no faucet.
+
+6
+00:00:25,606 --> 00:00:30,636
+A wallet is made in my browser,
+and my season opens on Sepolia.
+
+7
+00:00:30,676 --> 00:00:35,940
+Day one. I plant my only Golden
+Seed, worth six hundred gold.
+
+8
+00:00:36,449 --> 00:00:40,416
+Each crop is encrypted
+in my browser before it leaves.
+
+9
+00:00:41,014 --> 00:00:44,737
+Every move is a real Sepolia transaction.
+
+10
+00:00:44,777 --> 00:00:51,728
+At dusk, a scarecrow guards the golden
+bed, and a decoy sits on an empty one.
+
+11
+00:00:51,768 --> 00:00:56,727
+Onchain, a trap and no trap
+look exactly the same.
+
+12
+00:00:56,767 --> 00:01:02,119
+At night, I sneak onto Oma
+Hilde's farm and dig one bed.
+
+13
+00:01:02,159 --> 00:01:05,457
+Her beds were sealed
+by onchain randomness.
+
+14
+00:01:05,497 --> 00:01:10,412
+A guard dog! I'm caught,
+and only I know it.
+
+15
+00:01:10,452 --> 00:01:13,841
+In Versus, I raid another
+player's real farm.
+
+16
+00:01:14,529 --> 00:01:18,869
+I learn only what my dig found.
+They get a report in the morning.
+
+17
+00:01:21,649 --> 00:01:26,058
+Thieves come for me too.
+Which bed they dug is public.
+
+18
+00:01:26,203 --> 00:01:29,836
+What they took is my secret:
+last night, a pumpkin.
+
+19
+00:01:31,001 --> 00:01:36,490
+My Golden Crop ripened. Six hundred
+gold, into my encrypted purse.
+
+20
+00:01:37,074 --> 00:01:41,930
+Between the secrets, it's a real
+farm game: harvests level me up.
+
+21
+00:01:41,970 --> 00:01:47,144
+At level two I buy land,
+and at three I plough it with the tractor.
+
+22
+00:01:49,297 --> 00:01:56,050
+I paint the house, ride a scooter,
+get married, and send money home.
+
+23
+00:01:56,347 --> 00:01:59,450
+After seven nights comes
+the Harvest Festival.
+
+24
+00:02:00,028 --> 00:02:05,250
+Every secret opens at once, and finalize
+only accepts what Zama's KMS signed.
+
+25
+00:02:05,984 --> 00:02:10,876
+The Gazette replays every raid
+and every night, and anyone can check it.
+
+26
+00:02:10,916 --> 00:02:18,000
+Hushfarm is live today. Everyone sees
+the sprouts. Nobody knows what grows.
+

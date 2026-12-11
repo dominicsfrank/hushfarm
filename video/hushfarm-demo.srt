@@ -1,172 +1,158 @@
 1
-00:00:00,300 --> 00:00:04,382
-On a public blockchain, a farming game with thieves is
+00:00:00,000 --> 00:00:04,810
+Put a farming game with thieves
+on a public blockchain.
 
 2
-00:00:04,382 --> 00:00:06,831
-broken: anyone can read your field.
+00:00:04,850 --> 00:00:10,727
+Anyone can read your field,
+so every thief digs up your best crop.
 
 3
-00:00:06,831 --> 00:00:09,688
-This is Hushfarm. Everyone sees the sprouts.
+00:00:10,767 --> 00:00:16,227
+This is Hushfarm. Everyone sees
+the sprouts. Nobody knows what grows.
 
 4
-00:00:09,688 --> 00:00:13,769
-Nobody knows what grows, because every crop, trap and coin
-
-5
-00:00:13,769 --> 00:00:15,810
+00:00:18,237 --> 00:00:21,691
+Every crop, trap and coin
 is encrypted with Zama's FHEVM.
 
+5
+00:00:22,438 --> 00:00:26,934
+New players get six animated cards:
+what you do, and who sees what.
+
 6
-00:00:16,775 --> 00:00:19,632
-I press Play onchain and pick Versus.
+00:00:27,760 --> 00:00:30,864
+I press Solo. No extension, no faucet.
 
 7
-00:00:19,632 --> 00:00:24,122
-No extension, no faucet: a wallet is made in my browser,
+00:00:31,478 --> 00:00:36,936
+A wallet is made in my browser,
+and my season opens on Sepolia.
 
 8
-00:00:24,122 --> 00:00:28,612
-topped up with test ETH, and my season opens on Sepolia.
+00:00:36,976 --> 00:00:42,240
+Day one. I plant my only Golden
+Seed, worth six hundred gold.
 
 9
-00:00:30,825 --> 00:00:35,315
-Day one. I plant my only Golden Seed, worth six hundred
+00:00:42,749 --> 00:00:46,716
+Each crop is encrypted
+in my browser before it leaves.
 
 10
-00:00:35,315 --> 00:00:38,172
-gold, then two pumpkins and a carrot.
+00:00:47,314 --> 00:00:51,037
+Every move is a real Sepolia transaction.
 
 11
-00:00:38,172 --> 00:00:42,254
-Each crop is encrypted in my browser before it leaves.
+00:00:51,077 --> 00:00:58,029
+At dusk, a scarecrow guards the golden
+bed, and a decoy sits on an empty one.
 
 12
-00:00:42,254 --> 00:00:45,927
-On the right, every move becomes a real transaction.
+00:00:58,069 --> 00:01:03,027
+Onchain, a trap and no trap
+look exactly the same.
 
 13
-00:00:45,927 --> 00:00:50,009
-Even the one Golden Seed rule is checked on ciphertext.
+00:01:03,067 --> 00:01:08,420
+At night, I sneak onto Oma
+Hilde's farm and dig one bed.
 
 14
-00:00:51,915 --> 00:00:56,405
-At dusk, a scarecrow guards the golden bed and a decoy
+00:01:08,460 --> 00:01:11,757
+Her beds were sealed
+by onchain randomness.
 
 15
-00:00:56,405 --> 00:01:00,895
-sits on an empty one. On Etherscan, both moves are just
+00:01:11,797 --> 00:01:16,713
+A guard dog! I'm caught,
+and only I know it.
 
 16
-00:01:00,895 --> 00:01:01,303
-ciphertext.
+00:01:16,753 --> 00:01:20,142
+In Versus, I raid another
+player's real farm.
 
 17
-00:01:03,365 --> 00:01:06,630
-At night I sneak onto Oma Hilde's farm.
+00:01:20,830 --> 00:01:25,170
+I learn only what my dig found.
+They get a report in the morning.
 
 18
-00:01:06,630 --> 00:01:10,304
-Her beds were sealed by Zama's onchain randomness, so
+00:01:27,950 --> 00:01:32,359
+Thieves come for me too.
+Which bed they dug is public.
 
 19
-00:01:10,304 --> 00:01:12,345
-nobody knew what was there.
+00:01:32,503 --> 00:01:36,136
+What they took is my secret:
+last night, a pumpkin.
 
 20
-00:01:12,345 --> 00:01:16,426
-A hidden guard dog! I'm caught, and only I know.
+00:01:37,302 --> 00:01:42,791
+My Golden Crop ripened. Six hundred
+gold, into my encrypted purse.
 
 21
-00:01:18,715 --> 00:01:22,239
-In Versus I can raid a real farmer instead.
+00:01:43,375 --> 00:01:48,207
+Between the secrets, it's a real
+farm game: harvests level me up.
 
 22
-00:01:22,239 --> 00:01:25,372
-Their crop and trap are their own ciphertexts.
+00:01:48,247 --> 00:01:54,675
+At level two I buy land,
+and at three I plough it with the tractor.
 
 23
-00:01:25,372 --> 00:01:30,462
-I learn only what my dig found, and they get a report in
+00:01:54,715 --> 00:02:00,239
+A farmhand waters the beds,
+and the cows give me milk.
 
 24
-00:01:30,462 --> 00:01:31,245
-the morning.
+00:02:00,664 --> 00:02:05,070
+In the cUSDT shop, every purchase
+is a confidential transfer.
 
 25
-00:01:31,795 --> 00:01:34,652
-While I sleep, a thief may visit.
+00:02:05,598 --> 00:02:12,350
+I paint the house, ride a scooter,
+get married, and send money home.
 
 26
-00:01:34,652 --> 00:01:38,734
-Which bed is public, like boot prints in the mud.
+00:02:12,719 --> 00:02:18,484
+Play it from above, over the shoulder,
+or in first person.
 
 27
-00:01:38,734 --> 00:01:41,591
-Whether my trap stopped them stays encrypted.
+00:02:18,524 --> 00:02:22,084
+After seven nights comes
+the Harvest Festival.
 
 28
-00:01:42,645 --> 00:01:46,318
-But my Golden Crop, guarded by the scarecrow, ripened.
+00:02:22,494 --> 00:02:28,050
+Every secret opens at once, and finalize
+only accepts what Zama's KMS signed.
 
 29
-00:01:46,318 --> 00:01:49,584
-Six hundred gold, straight into my encrypted purse.
+00:02:28,666 --> 00:02:33,478
+The Gazette replays every raid
+and every night, and anyone can check it.
 
 30
-00:01:51,325 --> 00:01:55,815
-Play it from above, over the shoulder, or in first person.
+00:02:34,117 --> 00:02:38,598
+Anyone can re-check a finished season
+with one link, no wallet needed.
 
 31
-00:01:56,575 --> 00:01:59,840
-Between the secrets, it's a real farm life:
+00:02:40,569 --> 00:02:47,276
+Both contracts are verified on Etherscan,
+with over a hundred tests.
 
 32
-00:01:59,840 --> 00:02:04,330
-milk the cows, level up, plough new land, get married and
-
-33
-00:02:04,330 --> 00:02:08,004
-send money home, paid in Zama's own confidential USDT.
-
-34
-00:02:16,425 --> 00:02:19,282
-After seven nights comes the Harvest Festival.
-
-35
-00:02:19,282 --> 00:02:22,547
-Every secret of the season becomes publicly decryptable,
-
-36
-00:02:22,547 --> 00:02:26,221
-and finalize only accepts results signed by Zama's KMS.
-
-37
-00:02:26,221 --> 00:02:30,303
-The Gazette replays every raid and every night against the
-
-38
-00:02:30,303 --> 00:02:34,792
-trap that decided it. And my purse is cGOLD, an ERC-7984
-
-39
-00:02:34,792 --> 00:02:37,649
-confidential token: only I can read it.
-
-40
-00:02:45,245 --> 00:02:49,327
-Solo or Versus, a full season is about twenty transactions
-
-41
-00:02:49,327 --> 00:02:52,184
-on Sepolia, open source and live today.
-
-42
-00:02:52,184 --> 00:02:54,225
-Hushfarm: everyone sees the sprouts.
-
-43
-00:02:54,225 --> 00:02:55,857
-Nobody knows what grows.
+00:02:47,316 --> 00:02:54,500
+Hushfarm is live today. Everyone sees
+the sprouts. Nobody knows what grows.
 
