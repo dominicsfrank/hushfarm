@@ -1,8 +1,12 @@
-# Hushfarm demo: voice-over script (v5)
+# Hushfarm pitch video: the narration
 
-Length **2:54.6**, 1080p at a true 60 fps. One line = one sentence = one subtitle.
-Record with `hushfarm-teleprompter.mp4`: each line comes up a moment early and stays until the next one,
-with the next line shown underneath, so you never have to stop mid-sentence. About 150 words a minute.
+The narration of the [2:55 pitch video on YouTube](https://youtu.be/bz8lAUROv_U), read by the builder. The
+[2:18 cut on X](https://x.com/dominicsfrank/status/2131455491863896490) keeps the same recording and leaves out whole
+scenes (How to play, the farmhand and the cUSDT shop, the camera modes, the Verify link and the proof card).
+
+Every line is one sentence and one subtitle ([`hushfarm-demo.srt`](hushfarm-demo.srt),
+[`hushfarm-demo-x.srt`](hushfarm-demo-x.srt)). The footage is real Sepolia play filmed frame by frame at 60 fps;
+waiting time is cut, never sped up. Times are where each line is planned in the YouTube cut.
 
 | # | Time | Scene | Say |
 |---|---|---|---|
