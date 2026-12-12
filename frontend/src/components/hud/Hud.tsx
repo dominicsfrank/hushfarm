@@ -41,6 +41,7 @@ export function Hud() {
       <Hint />
       <Crosshair />
       <WhispersBar />
+      <RaidProgress />
       <ContextPanel />
       <MilkingPanel />
       <PinChip />
@@ -76,6 +77,7 @@ function useNear() {
 function StatusCard() {
   const season = useGame((s) => s.season);
   const day = useGame((s) => s.day);
+  const festival = useGame((s) => !!s.festival);
   const gold = useGame((s) => s.gold);
   const phase = useGame((s) => s.phase);
   const clock = useGame((s) => Math.floor(s.clock / 10) * 10); // re-render every 10 in-game minutes
@@ -108,7 +110,71 @@ function StatusCard() {
           🛏 Sleep
         </button>
       </div>
+      {day <= DAYS_PER_SEASON && !festival && <ToFestival day={day} />}
     </div>
+  );
+}
+
+/**
+ * A night raid's one real wait (about 15 s on Sepolia), shown as what is happening: the dig queues behind your
+ * earlier moves, goes out, lands in a block where Zama resolves it on ciphertext, then is decrypted for you alone.
+ */
+const RAID_STEPS = [
+  { icon: "⏳", label: "Queued", note: "behind your earlier moves" },
+  { icon: "📨", label: "Sent", note: "your dig leaves the browser" },
+  { icon: "🧮", label: "In a block", note: "Zama resolves it on ciphertext" },
+  { icon: "🔓", label: "Decrypting", note: "for your key alone" },
+];
+function RaidProgress() {
+  const waiting = useGame((s) => s.raidWaiting);
+  const mode = useChain((s) => s.mode);
+  const tx = useChain((s) => s.txs.find((t) => t.label.startsWith("Raid")));
+  const [since, setSince] = useState(0);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!waiting) return;
+    setSince(Date.now());
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [waiting]);
+  if (!waiting || mode !== "onchain") return null;
+  const at = !tx || tx.state === "encrypting" ? 0 : tx.state === "sending" ? (tx.hash ? 2 : 1) : tx.state === "confirmed" || tx.state === "decrypting" ? 3 : 4;
+  return (
+    <div className="panel raid-progress" role="status" aria-live="polite">
+      <div className="raid-progress__head">
+        <span>⛏ Digging in the dark</span>
+        <span className="raid-progress__secs">{since ? Math.max(0, Math.round((Date.now() - since) / 1000)) : 0}s</span>
+      </div>
+      <ol className="raid-progress__steps">
+        {RAID_STEPS.map((st, i) => (
+          <li key={st.label} className={i < at ? "done" : i === at ? "now" : ""}>
+            <b>{i < at ? "✓" : st.icon}</b>
+            <span>{st.label}</span>
+            <small>{st.note}</small>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** Sleep through the rest of the week to the festival (two clicks, so it never happens by accident). */
+function ToFestival({ day }: { day: number }) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const t = setTimeout(() => setSure(false), 4000);
+    return () => clearTimeout(t);
+  }, [sure]);
+  const nights = DAYS_PER_SEASON - day + 1;
+  return (
+    <button
+      className={`mini-btn mini-btn--festival ${sure ? "mini-btn--sure" : ""}`}
+      title="Sleep through the rest of the week: each night still runs (onchain, a real transaction), your field is tended, and the Harvest Festival opens"
+      onClick={() => (sure ? useGame.getState().skipToFestival() : setSure(true))}
+    >
+      {sure ? `⏩ Sleep ${nights} night${nights > 1 ? "s" : ""}? Click again` : "🎉 Skip to the festival"}
+    </button>
   );
 }
 

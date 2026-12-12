@@ -18,6 +18,7 @@ jobs:
     steps:
       - name: Skip without a keeper key
         if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY == ''
+        working-directory: .  # before checkout, contracts/ does not exist yet
         run: echo "No HUSHFARM_PRIVATE_KEY secret set; nothing to do."
       - uses: actions/checkout@v4
         if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''

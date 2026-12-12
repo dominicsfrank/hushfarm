@@ -243,3 +243,29 @@ describe("the Harvest Festival", () => {
     expect(useProgress.getState()).toMatchObject({ xp: XP.festival[0], seasonStartGold: 1000, ribbons: [{ season: 3, rank: 1 }] });
   });
 });
+
+describe("skip to the festival", () => {
+  it("sleeps through the rest of the week in one go: the field is tended, the papers folded, the festival opens", () => {
+    game().setSeed(Crop.Carrot);
+    click(0); // plant on day 1, not watered yet
+    game().skipToFestival();
+    vi.runAllTimers();
+    expect(game().day).toBe(7); // the 7th night ends at the festival, not on an 8th morning
+    expect(game().festival).not.toBeNull();
+    expect(game().cutscene).toBe("festival");
+    expect(game().gazette).toBeNull();
+    // watered every morning, the carrot ripened after 3 nights and was harvested on the way
+    expect(game().bag[Crop.Carrot]).toBe(1);
+    expect(game().plots[0].crop).toBe(Crop.Empty);
+    expect(game().whispers.some((w) => /sleep through the rest of the week/.test(w.text))).toBe(true);
+  });
+
+  it("does nothing once the festival has opened, or in a cutscene", () => {
+    useGame.setState({ day: 8, festival: { season: 1, standings: [], reveals: [], winner: { id: "player", name: "FarmerNeo", gold: 0 } } });
+    game().skipToFestival();
+    expect(game().day).toBe(8);
+    useGame.setState({ day: 3, festival: null, cutscene: "cart" });
+    game().skipToFestival();
+    expect(game().day).toBe(3);
+  });
+});

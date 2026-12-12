@@ -1,0 +1,37 @@
+name: Sepolia season (daily)
+
+# Plays one whole season on the deployed contracts every day (contracts/test/HushfarmGameSepolia.ts): real input
+# proofs, user and public decryption through Zama's relayer, a versus raid, and finalize checking the KMS signatures.
+# Needs the repository secret HUSHFARM_PRIVATE_KEY: a funded Sepolia test key, never a real one.
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  season:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: contracts
+    env:
+      HARDHAT_VAR_HUSHFARM_PRIVATE_KEY: ${{ secrets.HUSHFARM_PRIVATE_KEY }}
+    steps:
+      - name: Skip without a test key
+        if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY == ''
+        working-directory: .  # before checkout, contracts/ does not exist yet
+        run: echo "No HUSHFARM_PRIVATE_KEY secret set; nothing to do."
+      - uses: actions/checkout@v4
+        if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''
+      - uses: actions/setup-node@v4
+        if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''
+        run: npm ci && npm run compile
+      - name: One season on Sepolia (a busy testnet relayer gets a second try)
+        if: env.HARDHAT_VAR_HUSHFARM_PRIVATE_KEY != ''
+        run: npx hardhat test --network sepolia test/HushfarmGameSepolia.ts || (sleep 60 && npx hardhat test --network sepolia test/HushfarmGameSepolia.ts)

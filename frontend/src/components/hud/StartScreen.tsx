@@ -301,9 +301,28 @@ function TitleScreen() {
       )}
 
       <div className="title-screen__corner">
+        <SeasonsProof />
         <span>SEASON 5 · CONFIDENTIAL GAMING · POWERED BY ZAMA FHEVM</span>
         <small>This project is not audited, endorsed or operated by Zama. Use at your own risk.</small>
       </div>
     </div>
+  );
+}
+
+/** Proof that people really play: seasons finalized on Sepolia, read from the contract's events (links to /verify). */
+function SeasonsProof() {
+  const [n, setN] = useState<{ finalized: number; started: number } | null>(null);
+  useEffect(() => {
+    if (!ONCHAIN_READY) return;
+    fetch("/api/seasons")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && typeof d.finalized === "number" && setN(d))
+      .catch(() => {});
+  }, []);
+  if (!n || !n.finalized) return null;
+  return (
+    <a className="title-proof" href="/verify" onClick={(e) => e.stopPropagation()}>
+      ✓ {n.finalized} seasons verified onchain · {n.started} played · check one →
+    </a>
   );
 }

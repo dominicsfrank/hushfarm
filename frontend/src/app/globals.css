@@ -509,6 +509,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* ------------------------------------------------------- levels + office */
 .status__row--level { gap: 6px; margin-top: 4px; }
+.mini-btn--festival { display: block; width: 100%; height: 24px; margin-top: 6px; font-family: var(--font-display); font-size: 11.5px; color: var(--gold-300); white-space: nowrap; }
+.mini-btn--festival.mini-btn--sure { background: var(--gold-600); color: var(--wood-900, #1a0f05); }
 .mini-btn--office { width: auto; padding: 0 7px; font-family: var(--font-display); font-size: 11.5px; color: var(--gold-300); white-space: nowrap; }
 .level-chip { flex: 1; display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .level-chip b { font-family: var(--font-display); font-size: 12.5px; color: var(--gold-300); }
@@ -708,3 +710,46 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .ht-char { width: 62px; height: 62px; }
   .ht-flow li { margin-right: 14px; padding: 2px 6px; font-size: 11px; }
 }
+
+/* a night raid's wait, step by step (top centre, while the outcome is computed and decrypted) */
+.raid-progress { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: min(560px, calc(100vw - 2 * 300px)); min-width: 340px; padding: 9px 12px 10px; pointer-events: none; animation: fade-in 0.3s ease; }
+.raid-progress__head { display: flex; justify-content: space-between; font-family: var(--font-display); font-size: 14px; color: var(--gold-300); margin-bottom: 7px; }
+.raid-progress__secs { font-variant-numeric: tabular-nums; color: var(--cream); }
+.raid-progress__steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.raid-progress__steps li { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 4px; border-radius: 7px; background: rgba(30, 18, 10, 0.45); border: 1px solid rgba(217, 164, 65, 0.25); opacity: 0.55; text-align: center; }
+.raid-progress__steps li b { font-size: 15px; }
+.raid-progress__steps li span { font-size: 12px; font-weight: 800; color: var(--cream); }
+.raid-progress__steps li small { font-size: 10px; color: #e8d6a8; line-height: 1.15; }
+.raid-progress__steps li.done { opacity: 0.85; border-color: rgba(124, 207, 74, 0.6); }
+.raid-progress__steps li.done b { color: #7ccf4a; }
+.raid-progress__steps li.now { opacity: 1; border-color: var(--gold-600); box-shadow: 0 0 0 1px var(--gold-600), 0 0 14px rgba(255, 201, 60, 0.35); animation: raid-pulse 1.2s ease-in-out infinite; }
+@keyframes raid-pulse { 50% { box-shadow: 0 0 0 1px var(--gold-600), 0 0 22px rgba(255, 201, 60, 0.6); } }
+@media (max-width: 900px) { .raid-progress { min-width: 0; width: calc(100vw - 24px); } .raid-progress__steps li small { display: none; } }
+
+/* /verify: the list of finalized seasons (its own scrolling page; the game page itself never scrolls) */
+.verify-page { position: fixed; inset: 0; overflow-y: auto; background: radial-gradient(ellipse at 50% 0%, #2f4a2c 0%, #1d2c1b 55%, #141d12 100%); color: var(--cream); }
+.verify-page__inner { max-width: 940px; margin: 0 auto; padding: 28px 18px 56px; }
+.verify-page__home { font-weight: 800; font-size: 14px; color: var(--gold-300); text-decoration: none; }
+.verify-page h1 { margin: 14px 0 8px; font-family: var(--font-display); font-size: clamp(30px, 5vw, 46px); color: var(--gold-300); text-shadow: 0 3px 0 var(--wood-900); }
+.verify-page__lead { max-width: 720px; margin: 0 0 16px; font-size: 15px; line-height: 1.5; }
+.verify-page code { font-size: 0.92em; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.3); }
+.verify-page__stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.verify-page__stats span { padding: 6px 12px; border-radius: 999px; background: rgba(30, 18, 10, 0.55); border: 1px solid var(--gold-600); font-size: 13px; }
+.verify-page__stats b { font: 800 16px var(--font-body); color: var(--gold-300); margin-right: 4px; }
+.verify-page__paste { margin-bottom: 16px; }
+.verify-page__paste label { display: block; font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+.verify-page__paste div { display: flex; gap: 8px; }
+.verify-page__paste input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 6px; border: 2px solid var(--wood-900); background: #f6e7c4; color: #2b1d10; font: 700 13px ui-monospace, monospace; }
+.verify-page__list { margin-bottom: 16px; overflow-x: auto; }
+.verify-page__list table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.verify-page__list th { text-align: left; font-family: var(--font-display); font-size: 13px; color: var(--gold-300); padding: 4px 8px 8px; }
+.verify-page__list td { padding: 8px; border-top: 1px dashed rgba(255, 231, 163, 0.25); white-space: nowrap; }
+.verify-page__list a, .verify-page__muted a { color: var(--gold-300); }
+.verify-page__muted { font-size: 13px; line-height: 1.5; color: #e8d6a8; }
+.verify-page__disclaimer { margin-top: 18px; opacity: 0.8; }
+.vp-btn { padding: 8px 16px; border-radius: 7px; border: 2px solid var(--wood-900); background: var(--gold-300); color: #2b1d10; font: 700 15px var(--font-display); cursor: pointer; text-decoration: none; display: inline-block; box-shadow: 0 3px 0 var(--wood-900); }
+.vp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.vp-btn--small { padding: 4px 12px; font-size: 13px; }
+.verify-page .vp-btn--small { color: #2b1d10; }
+.title-proof { display: inline-block; margin-bottom: 5px; font-weight: 800; font-size: 13.5px; color: var(--gold-300); text-decoration: none; pointer-events: auto; text-shadow: 0 1px 0 #2a160a, 0 0 6px rgba(0, 0, 0, 0.6); }
+.title-proof:hover { text-decoration: underline; }

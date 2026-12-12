@@ -17,7 +17,7 @@ Sepolia.
 ![Zama FHEVM](https://img.shields.io/badge/Zama-FHEVM-ffd208)
 ![Contracts](https://img.shields.io/badge/contracts-2%20verified-2ea44f)
 ![ERC-7984](https://img.shields.io/badge/purse-ERC--7984%20cGOLD-d9a441)
-![Tests](https://img.shields.io/badge/tests-44%20contract%20·%2060%20game-2ea44f)
+![Tests](https://img.shields.io/badge/tests-44%20contract%20·%2062%20game-2ea44f)
 ![Coverage](https://img.shields.io/badge/line%20coverage-100%25-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -26,7 +26,7 @@ Sepolia.
 | ▶ **Play** | [hushfarm.vercel.app](https://hushfarm.vercel.app): any desktop browser, no wallet, no faucet |
 | 🎬 **Video** | [the 2:55 demo on YouTube](https://youtu.be/bz8lAUROv_U) · [the 2:18 cut on X](https://x.com/dominicsfrank/status/2131455491863896490): real Sepolia play, the builder's voice |
 | 🧵 **X thread** | [eight posts, from the problem to a verified season](https://x.com/dominicsfrank/status/2131455491863896490) |
-| ✅ **Verify a real season** | [one link, no wallet](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2): a finished Sepolia season, decrypted in your browser |
+| ✅ **Verify a real season** | [one link, no wallet](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2): a finished Sepolia season, decrypted in your browser · [every finalized season](https://hushfarm.vercel.app/verify) |
 | ⛓ **Contracts (Sepolia, verified)** | `HushfarmGame` [`0xD63d4835D275395AeeD73dD934dcbD28F571e43A`](https://sepolia.etherscan.io/address/0xD63d4835D275395AeeD73dD934dcbD28F571e43A#code) · `HushfarmGold` (cGOLD, ERC-7984) [`0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f`](https://sepolia.etherscan.io/address/0xdD607c3717f81fcbfF3318CdD9a6e886dd95169f#code) |
 | 📋 **For judges** | [Judges start here](#judges-start-here) · [RUBRIC](docs/RUBRIC.md) · [CONFIDENTIALITY](docs/CONFIDENTIALITY.md) · [FAIRNESS](docs/FAIRNESS.md) · [Season 5 requirements](#season-5-requirements) |
 
@@ -36,8 +36,9 @@ Sepolia.
   (raid real players, who can raid you). Both play onchain: a wallet is made in your browser and topped up with test
   ETH, so you need no extension and no faucet. **Practice** plays the same rules offline, without transactions. Your farm is
   saved in the browser, so **Continue** picks up where you left off. **Fast season** squeezes a day into two
-  minutes; going to bed early ends a day at once, so a whole season and its festival fit in about ten minutes
-  ([the judge's path](#judge-a-full-season-in-about-ten-minutes)).
+  minutes, and **🎉 Skip to the festival** sleeps through the rest of the week in one click (every night is still its
+  own transaction), so a whole season and its verified festival fit in about three minutes
+  ([the judge's path](#judge-a-full-season-in-about-three-minutes)).
 - **For judges:** [docs/RUBRIC.md](docs/RUBRIC.md) maps every criterion to code, tests and transactions;
   [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md) lists every secret and shows a stranger being refused;
   [docs/FAIRNESS.md](docs/FAIRNESS.md) shows how to verify a season yourself;
@@ -47,34 +48,35 @@ Sepolia.
 
 | You have | Do this | You will see |
 | --- | --- | --- |
-| **1 minute** | Open [a finished season's Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), or pick **Verify a season** on the title screen | A real Sepolia season, read as it stood at `finalize` and publicly decrypted **in your browser**: the field that was secret all season, each raid next to the trap that decided it with a ✓ recomputed from the rules, the `finalize` transaction. No wallet, no ETH; about 30 seconds to load. |
-| **10 minutes** | Title screen: **Enter** → **Fast season: on** → **Solo**, then the [five steps below](#judge-a-full-season-in-about-ten-minutes) | Your own season: secret seeds, a hidden trap, a raid on a bed sealed by `FHE.randEuint8`, seven nights, and your festival verified with the Zama KMS signatures. |
+| **1 minute** | Open [a finished season's Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), pick any season on [hushfarm.vercel.app/verify](https://hushfarm.vercel.app/verify) (every season finalized on Sepolia, read from the contract's events), or **Verify a season** on the title screen | A real Sepolia season, read as it stood at `finalize` and publicly decrypted **in your browser**: the field that was secret all season, each raid next to the trap that decided it with a ✓ recomputed from the rules, the `finalize` transaction. No wallet, no ETH; about 30 seconds to load. |
+| **3 minutes** | Title screen: **Enter** → **Solo**, then the [four steps below](#judge-a-full-season-in-about-three-minutes) | Your own season: secret seeds, a hidden trap, a raid on a bed sealed by `FHE.randEuint8`, seven nights, and your festival verified with the Zama KMS signatures. |
 | **5 more minutes** | Title screen → **Versus** | A raid on another player's bed (or a labelled resident farm): you learn your outcome, they get a report, neither sees the other's field. |
 | **A terminal** | `cd contracts && npm ci && npm test` (44 tests, ~4 s) · `FINALIZE_TX=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2 npx hardhat run scripts/verify-season.ts --network sepolia` | Every rule on the FHEVM mock, with HCU per transaction; then the same season re-checked from the chain alone, with no key ([output](docs/FAIRNESS.md#check-a-season-yourself)). |
 
-## Judge a full season in about ten minutes
+## Judge a full season in about three minutes
 
-One complete round onchain, from a fresh browser to a season verified with the Zama KMS signatures. Every step shows
-up in the **Onchain** panel on the right, in the game's words, with its Etherscan link. **The game never waits for the
-chain:** planting, watering and traps show at once while their transactions land in the background. Only a raid's
-outcome takes a moment (about 15 seconds on Sepolia), because it is computed on ciphertext and then decrypted for you
-alone: the bed reads *DIGGING… WHAT'S HIDDEN HERE?* until it does.
+One complete round onchain, from a fresh browser to a season verified with the Zama KMS signatures: **179 seconds**
+from pressing Solo, measured on 12 December on Sepolia. Every step shows up in the **Onchain** panel on the right, in
+the game's words, with its Etherscan link. **The game never waits for the chain:** planting, watering and traps show
+at once while their transactions land in the background. Only a raid's outcome takes a moment (about 15 seconds on
+Sepolia, longer while earlier moves are still landing), because it is computed on ciphertext and then decrypted for
+you alone: a panel shows each step (queued, sent, in a block, decrypting for you) with a seconds counter.
 
-1. **Title screen:** press **Enter**, switch **Fast season** on, then pick **Solo**. A burner wallet is created and
-   topped up (20 to 30 seconds; a checklist shows each step, and the Zama keys load while you read the title).
+1. **Title screen:** press **Enter**, then pick **Solo**. A burner wallet is created and topped up (20 to 30
+   seconds; a checklist shows each step, and the Zama keys load while you read the title).
 2. **Day 1, on your field:** with **Farm Work**, click an empty bed twice: the first click plants a secret seed
    (`plant`, encrypted in your browser), the second waters it. Pick **Hide a Trap** and click the same bed
    (`hideTrap`). The sprout is public; what grows and what guards it are not.
-3. **Night (20:00, about a minute and a half in Fast Season, or press ⏩):** open a neighbour from the
-   **Neighbours** list, pick **Night Raid** and dig one bed (`raid`). That bed is sealed by `FHE.randEuint8` at
-   this moment; only you decrypt the outcome. Then **Back home** and walk up to your front yard.
-4. **Sleep:** press **🛏 Sleep** (`endDay`: a thief may visit, and your hidden trap decides on ciphertext). Each
-   morning you wake up in your front yard: close the morning paper, water the carrot (one click on its bed, so it
-   keeps growing) and press **🛏 Sleep** again. On day 4 the carrot is ripe: click it to harvest it into your
-   encrypted **cGOLD** purse (`harvest`), then keep sleeping.
-5. **After the 7th night: the Harvest Festival.** The season is publicly decrypted and `finalize` checks the KMS
-   signatures. The **Verify** panel opens: the revealed board, and every raid and night replayed with ✓ against the
-   trap that decided it.
+3. **Night (press ⏩ to reach 20:00):** open a neighbour from the **Neighbours** list, pick **Night Raid** and dig one
+   bed (`raid`). That bed is sealed by `FHE.randEuint8` at this moment; only you decrypt the outcome.
+4. **🎉 Skip to the festival** (click it twice): the other nights pass one by one, each its own `endDay` transaction
+   (a thief may visit, and your hidden trap decides on ciphertext). Your beds are watered every morning and the
+   carrot is harvested into your encrypted **cGOLD** purse when it ripens (`harvest`). After the 7th night the season
+   is publicly decrypted, `finalize` checks the KMS signatures, and the **Verify** panel opens: the revealed board,
+   and every raid and night replayed with ✓ against the trap that decided it.
+
+To play a season day by day instead, press **🛏 Sleep** at your front door each evening (**Fast season** on the title
+screen makes a day two minutes).
 
 Optional: **Versus** (step 1) raids a real farmer's beds instead (three labelled resident farms are always growing);
 the **Shop** pays in Zama's confidential cUSDT (+200 from the test faucet, then buy an outfit). If the testnet relayer
@@ -105,6 +107,9 @@ sides (once a bed has had a `hideTrap` call, see [Public on purpose](#public-on-
 
 And it works today: both contracts are live on Sepolia and a full season has been played onchain from the first seed
 to a festival verified with Zama KMS signatures and replayed in public ([transactions below](#a-real-season-on-sepolia)).
+By 12 December, **39 seasons had been started by 32 wallets, with 22 raids, and 11 seasons finalized**, each one
+checkable at [hushfarm.vercel.app/verify](https://hushfarm.vercel.app/verify) (the page reads the contract's events,
+so the count stays current; many of these wallets are our own test runs).
 
 ## A season in 60 seconds
 
@@ -339,7 +344,7 @@ still works.
 | festival | 7 | KMS-signed `finalize`, once; forged cleartexts and another player's signed season rejected; the replay matches the traps; sealed beds secret until then |
 | land and sealed auction | 6 | a failed purchase looks like a successful one; only the winning bid is revealed |
 | Sepolia end to end | 1 | the season above, on the real network |
-| frontend (Vitest) | 60 | Practice rules equal to the contract's (8); a Practice season move by move: plant, water, grow, harvest, the Golden Seed, the store, traps, every raid outcome, a thief at night, the shipping bin, the festival and the new season (17); levels, goals and co-op contracts, land, Market Day, the sealed auction, the Fast season clock (11); the cUSDT faucet, shop, wedding and money sent home (5); the Verify panel's checks equal the contract's rules for every crop and trap, a theft leaving the sealed bed empty and a trap changed after its night included (7); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
+| frontend (Vitest) | 62 | Practice rules equal to the contract's (8); a Practice season move by move: plant, water, grow, harvest, the Golden Seed, the store, traps, every raid outcome, a thief at night, the shipping bin, the festival and the new season (17); skipping to the festival in one go, with the field tended on the way (2); levels, goals and co-op contracts, land, Market Day, the sealed auction, the Fast season clock (11); the cUSDT faucet, shop, wedding and money sent home (5); the Verify panel's checks equal the contract's rules for every crop and trap, a theft leaving the sealed bed empty and a trap changed after its night included (7); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
 
 Controls: **WASD** move · **Shift** run · **click** a bed to walk there and act · **V** or the buttons switch camera ·
 **Q/E** or right-drag to rotate · **scroll** to zoom.
@@ -372,7 +377,7 @@ Controls: **WASD** move · **Shift** run · **click** a bed to walk there and ac
 | A game that could not exist on a transparent chain | [A farm of secrets needs FHE](#a-farm-of-secrets-needs-fhe): public traps would end the bluff before the first night |
 | Only the right players can decrypt the values relevant to them | [What stays secret, and from whom](#what-stays-secret-and-from-whom); a stranger and public decryption refused on Sepolia in [CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md#try-to-peek) |
 | Onchain randomness that players can verify | `FHE.randEuint8` seals the neighbours' beds; [the Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2) and [FAIRNESS.md](docs/FAIRNESS.md) |
-| A full round played and verified end to end | [Judge a full season in about ten minutes](#judge-a-full-season-in-about-ten-minutes); `finalize` checks the Zama KMS signatures |
+| A full round played and verified end to end | [Judge a full season in about three minutes](#judge-a-full-season-in-about-three-minutes); `finalize` checks the Zama KMS signatures |
 | ERC-7984 confidential tokens, where applicable | the cGOLD purse (`confidentialTransfer` between players) and the shop paid in Zama's own cUSDT |
 | A polished frontend that makes confidentiality feel effortless | no wallet and no faucet, a game that never waits for the chain, encryption shown as game moments ([RUBRIC](docs/RUBRIC.md#gameplay-and-ux-is-it-fun-and-intuitive-does-encrypted-state-feel-simple)) |
 | Features for gameplay, accessibility and replayability | Versus, Practice offline, Fast season, How to play cards, 5 levels, land, a tractor, farmhands, the cUSDT shop, three camera modes |

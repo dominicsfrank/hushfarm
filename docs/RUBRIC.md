@@ -11,12 +11,12 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 
 | Criterion | Status | Fastest proof | Limit, written down |
 | --- | --- | --- | --- |
-| Gameplay and UX | met | [hushfarm.vercel.app](https://hushfarm.vercel.app): Solo → playing in ~28 s, no wallet | the life between seasons runs in the browser |
+| Gameplay and UX | met | [hushfarm.vercel.app](https://hushfarm.vercel.app): Solo → playing in ~28 s, no wallet; a full season verified with the KMS in ~3 min (🎉 Skip to the festival) | the life between seasons runs in the browser |
 | Confidentiality design | met | [a stranger and public decryption refused on a live crop](CONFIDENTIALITY.md#try-to-peek); a raid's gas is the same for every outcome | whether a bed ever had a `hideTrap` call is public |
 | Fairness | met | [a finished season verified in your browser](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), every ✓ recomputed from the rules | the night thief's bed uses `block.prevrandao` (the outcome doesn't) |
 | Functionality | met | [14 transactions of one season on Sepolia](../README.md#a-real-season-on-sepolia), from `startSeason` to a KMS-checked `finalize` | land and the sealed auction are contract-only |
 | Demo quality | met | the video: 2:55 on YouTube, 2:18 on X, real Sepolia footage at a true 60 fps, the builder's own voice | waiting time is cut, never sped up |
-| Code quality | met | 44 contract tests in ~4 s, 100% line coverage, CI on every push | not audited |
+| Code quality | met | 44 contract tests in ~4 s, 100% line coverage held by a CI gate, Slither on every push | not audited |
 
 ## Gameplay and UX: is it fun and intuitive, does encrypted state feel simple?
 
@@ -27,7 +27,8 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | One click to play onchain: a burner wallet topped up by a sponsor, no extension, no faucet | `frontend/src/web3/wallet.ts`, `frontend/src/app/api/fund/route.ts` | title screen → **Solo** or **Versus** |
 | Encryption as game moments: "ENCRYPTING…" over the bed, padlocks on sprouts, game-language transaction panel ("Secret seed · B2 🔐 encrypting"), a "village is busy" notice instead of a stuck screen | `frontend/src/components/hud/ChainPanel.tsx`, `frontend/src/web3/chain.ts` | the video |
 | Moves never wait for the chain: one ordered queue sends them while you keep playing | `FarmChain.enqueue` in `chain.ts` | — |
-| The one real wait is a game moment: while a raid is resolved on ciphertext and decrypted for you, the bed reads *DIGGING… WHAT'S HIDDEN HERE?* | `raidWaiting` in `store.ts`, `Plot.tsx` | the video (raid and versus scenes) |
+| The one real wait is a game moment: while a raid is resolved on ciphertext and decrypted for you, the bed reads *DIGGING… WHAT'S HIDDEN HERE?* and a panel shows each step (queued behind your earlier moves, sent, in a block where Zama resolves it, decrypting for your key alone) with a seconds counter | `raidWaiting` in `store.ts`, `Plot.tsx`, `RaidProgress` in `Hud.tsx` | the video (raid and versus scenes) |
+| **🎉 Skip to the festival**: one click (two, so never by accident) sleeps through the rest of the week; each night is still its own `endDay` transaction, beds are watered and ripe crops harvested on the way, and the festival opens verified: **179 s from pressing Solo to a KMS-checked `finalize`**, measured on Sepolia on 12 December | `skipToFestival` in `store.ts`, `ToFestival` in `Hud.tsx` | Vitest "sleeps through the rest of the week in one go…" |
 | Practice mode with the same rules, offline; ⚡ Fast Season (2-minute days) for a quick look | `frontend/src/game/`, rule tests in `frontend/src/game/__tests__/rules.test.ts` | 8 Vitest tests keep the browser rules equal to the contract's |
 | **Versus**: raid real players, who can raid you back; a Real farmers panel, the mill farm becomes the rival's for the night, a morning report of visitors | `raidPlayer`, `visitReplay`; `RivalList` in `Hud.tsx`, `chain.ts` | tests "steals an unguarded crop: the raider learns the outcome, the owner learns what happened, nobody else", "pays the guard dog's fine to the dog's owner", "is scared off by a scarecrow and fooled by a decoy…" |
 | Solo stays one click away, and resident test farms keep Versus playable alone | `contracts/scripts/residents.ts` | — |
@@ -64,6 +65,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | A **Verify** panel in the game: the revealed board, the replay with ✓ per result (🔒 for a rival's bed until their festival), the `finalize` transaction | `VerifyPanel` in `ChainPanel.tsx` | — |
 | The replay survives a busy relayer: retried, then "Load the replay again" | `#showVerified`, `verifySeason` in `chain.ts` | — |
 | Any finished season can be verified **with no wallet**: `?verify=<finalize tx>` or a title-screen button; the player is read from the transaction and the contract is read at that block through an archive node | `verifyFromLink`, `#readAt` in `chain.ts` | [the README season](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2) opens in ~30 s in a clean browser |
+| Every season played on the contract is listed at [hushfarm.vercel.app/verify](https://hushfarm.vercel.app/verify), read from its events (39 started by 32 wallets, 11 finalized, by 12 December); each opens in the Verify panel, and the title screen shows the count | `app/api/seasons/route.ts`, `app/verify/page.tsx` | — |
 | The same check from a terminal, with no key, recomputing each result with the rules | [`scripts/verify-season.ts`](../contracts/scripts/verify-season.ts) | output in [FAIRNESS.md](FAIRNESS.md#check-a-season-yourself): "1/1 results reproduce" |
 | How to check a season yourself | [FAIRNESS.md](FAIRNESS.md) | — |
 
@@ -91,8 +93,8 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | --- | --- |
 | 44 contract tests on the FHEVM mock, **100% statement, line and function coverage** (87% branches); HCU per transaction printed and asserted under the limits ([costs](../README.md#cost-and-speed), [tests per suite](../README.md#run-it)) | `contracts/test/HushfarmGame.ts`, `npm run coverage` |
 | A Sepolia end-to-end test | `contracts/test/HushfarmGameSepolia.ts` |
-| 60 frontend tests: the Practice rules and the Verify panel's checks stay identical to the contract's, a whole Practice season plays out move by move (farming, traps, raids, thieves, the bin, the festival, levels, land, the auction, the cUSDT shop), the sponsor's limits hold, and saves come back intact | `frontend/src/game/__tests__/` |
+| 62 frontend tests: the Practice rules and the Verify panel's checks stay identical to the contract's, a whole Practice season plays out move by move (farming, traps, raids, thieves, the bin, the festival, skipping to it, levels, land, the auction, the cUSDT shop), the sponsor's limits hold, and saves come back intact | `frontend/src/game/__tests__/` |
 | Built on Zama's current SDK, `@zama-fhe/sdk` 3.9 (the successor of the legacy relayer-sdk): ethers adapter, `web()` transport with the FHE WASM in a worker, one scoped EIP-712 permit; every encrypt and decrypt path tested end to end on Sepolia | `frontend/src/web3/chain.ts` |
-| CI on every push: solhint, ESLint, Prettier, contract tests and coverage; frontend lint, types, tests and production build | `.github/workflows/ci.yml` |
+| CI on every push: solhint, ESLint, Prettier, contract tests and a coverage gate (statements and functions ≥ 98%, branches ≥ 80%); Slither static analysis (medium and high findings, reported in the run summary); frontend lint, types, tests and production build. A scheduled workflow plays one whole season on Sepolia each day once the `HUSHFARM_PRIVATE_KEY` test-key secret is set | `.github/workflows/ci.yml`, `.github/workflows/sepolia-season.yml` |
 | NatSpec on the contracts, custom errors, mapped to plain messages in the game | `HushfarmGame.sol`, `chain.ts` (`#named`) |
 | Honest limits | [CONFIDENTIALITY.md § Limits](CONFIDENTIALITY.md#limits-written-down), README "What isn't onchain yet, and other honest notes" |

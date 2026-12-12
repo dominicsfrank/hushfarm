@@ -217,6 +217,9 @@ export interface GameState {
   /** Demo helper: jump the clock forward one hour. */
   skipHour: () => void;
   sleep: () => void;
+  /** Sleep through the rest of the week to the Harvest Festival: every night is still its own move (onchain, a real
+   *  endDay transaction), the home field is tended each morning, and the morning papers are folded into one note. */
+  skipToFestival: () => void;
   closeGazette: () => void;
   setCameraMode: (m: CameraMode) => void;
   cycleCamera: () => void;
@@ -413,6 +416,24 @@ export const useGame = create<GameState>((set, get) => ({
     overnight();
   },
 
+  skipToFestival: () => {
+    const s = get();
+    if (!s.started || s.cutscene || s.festival || s.day > DAYS_PER_SEASON) return;
+    useProgress.setState({ driving: false });
+    const nights = DAYS_PER_SEASON - s.day + 1;
+    set({ gazette: null, paused: false, milking: null, pendingMilk: null });
+    s.whisper(`⏩ You sleep through the rest of the week: **${nights} night${nights > 1 ? "s" : ""}** pass, thieves try their luck against your hidden traps, then the **Harvest Festival** opens.${onchain() ? " Every night is still a real transaction." : ""}`, "system");
+    for (let k = 0; k < nights; k++) {
+      tendHomeField();
+      overnight();
+      if (get().festival) break;
+      // the morning paper is folded into one line: who came at night
+      const paper = get().gazette;
+      const news = paper?.lines.find((l) => /thief|scared off|decoy|Footsteps|quiet night|computed onchain/.test(l));
+      if (news) s.whisper(`Day ${paper!.day}: ${news}`, "system");
+      set({ gazette: null });
+    }
+  },
   closeGazette: () => set({ gazette: null, lastTick: Date.now() }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
   cycleCamera: () => set((s) => ({ cameraMode: CAMERA_MODES[(CAMERA_MODES.indexOf(s.cameraMode) + 1) % CAMERA_MODES.length] })),
@@ -692,6 +713,15 @@ function nightReport({ bed, report }: { bed: number; report: number }) {
 }
 
 /** Going to bed: growth, sales, a neighbour's raid, new prices, then the Gazette (or the festival). */
+/** While you sleep through the week: ripe beds are harvested (onchain, a real harvest) and the rest are watered. */
+function tendHomeField() {
+  const s = useGame.getState();
+  s.plots.forEach((p, i) => {
+    if (ownsBed(i) && !p.wild && !p.pending && isRipe(p)) farmPlot(i);
+  });
+  useGame.setState((st) => ({ plots: st.plots.map((p, i) => (ownsBed(i) && p.crop !== Crop.Empty && !p.wild ? { ...p, watered: true } : p)) }));
+}
+
 function overnight() {
   const s = useGame.getState();
   const lines: string[] = [];

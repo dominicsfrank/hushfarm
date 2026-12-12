@@ -26,14 +26,45 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run coverage
-      - name: Coverage summary
+      - name: Coverage summary and gate
         run: |
           node -e '
           const c = require("./coverage.json");
+          const all = { s: [], b: [], f: [] };
+          const pct = (v) => (v.length ? (100 * v.filter((x) => x > 0).length) / v.length : 100);
           for (const [f, d] of Object.entries(c)) {
-            const pct = (o) => { const v = Object.values(o).flat(); return v.length ? (100 * v.filter((x) => x > 0).length / v.length).toFixed(1) : "n/a"; };
-            console.log(`${f.split("/").pop()}: statements ${pct(d.s)}%, branches ${pct(d.b)}%, functions ${pct(d.f)}%`);
-          }' | tee -a "$GITHUB_STEP_SUMMARY"
+            const s = Object.values(d.s), b = Object.values(d.b).flat(), fn = Object.values(d.f);
+            all.s.push(...s); all.b.push(...b); all.f.push(...fn);
+            console.log(`${f.split("/").pop()}: statements ${pct(s).toFixed(1)}%, branches ${pct(b).toFixed(1)}%, functions ${pct(fn).toFixed(1)}%`);
+          }
+          // the floor every push must keep: every statement and function run by a test, most branches too
+          const gate = { s: 98, f: 98, b: 80 };
+          const low = Object.entries(gate).filter(([k, min]) => pct(all[k]) < min);
+          console.log(`total: statements ${pct(all.s).toFixed(1)}%, branches ${pct(all.b).toFixed(1)}%, functions ${pct(all.f).toFixed(1)}% (gate: ${gate.s}/${gate.b}/${gate.f})`);
+          if (low.length) { console.error("Coverage fell below the gate: " + low.map(([k]) => k).join(", ")); process.exit(1); }
+          ' | tee -a "$GITHUB_STEP_SUMMARY"
+          test "${PIPESTATUS[0]}" -eq 0
+
+  slither:
+    name: Contracts (Slither static analysis, report only)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - name: Build the contracts
+        working-directory: contracts
+        run: npm ci && npm run compile
+      - name: Slither
+        working-directory: contracts
+        run: |
+          pip3 install --quiet slither-analyzer==0.10.4
+          slither . --ignore-compile --filter-paths "node_modules|test|mocks" --exclude-informational --exclude-low --fail-none 2>&1 | tee slither.txt || true
+          { echo "### Slither (medium and high only)"; echo '```'; grep -E "^(INFO:Detectors|[A-Za-z]+\(|Reference)|result" slither.txt | tail -60; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   frontend:
     name: Frontend (lint, types, tests, build)
