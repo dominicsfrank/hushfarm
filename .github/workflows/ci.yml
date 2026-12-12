@@ -59,12 +59,33 @@ jobs:
       - name: Build the contracts
         working-directory: contracts
         run: npm ci && npm run compile
+      - name: Match the sources on disk to what was compiled
+        working-directory: contracts
+        # the FHEVM Hardhat plugin compiles a patched ZamaConfig.sol; Slither maps findings onto the files on disk,
+        # so write the sources the compiler really saw (from Hardhat's build-info) over them
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          for f in glob.glob("artifacts/build-info/*.json"):
+              for path, src in json.load(open(f))["input"]["sources"].items():
+                  disk = path if os.path.exists(path) else os.path.join("node_modules", path)
+                  if os.path.exists(disk) and open(disk).read() != src["content"]:
+                      open(disk, "w").write(src["content"])
+                      print("synced", disk)
+          PY
       - name: Slither
         working-directory: contracts
         run: |
           pip3 install --quiet slither-analyzer==0.10.4
-          slither . --ignore-compile --filter-paths "node_modules|test|mocks" --exclude-informational --exclude-low --fail-none 2>&1 | tee slither.txt || true
-          { echo "### Slither (medium and high only)"; echo '```'; grep -E "^(INFO:Detectors|[A-Za-z]+\(|Reference)|result" slither.txt | tail -60; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          slither . --ignore-compile --filter-paths "node_modules|test|mocks" --exclude-informational --exclude-low --fail-none --json slither.json
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import collections, json
+          found = json.load(open("slither.json"))["results"].get("detectors", [])
+          print("### Slither: medium and high findings")
+          for (check, impact), n in collections.Counter((r["check"], r["impact"]) for r in found).most_common():
+              print(f"- {n} × {impact} `{check}`")
+          print("\n`unused-return` flags FHE.allow / makePubliclyDecryptable, whose returned handle is not needed; the external calls behind `reentrancy-no-eth` go to Zama's FHE executor and KMS verifier, which never call back.")
+          PY
 
   frontend:
     name: Frontend (lint, types, tests, build)

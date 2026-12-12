@@ -15,6 +15,7 @@ import { OUTFITS, revealCusdt, RIDES, useLife } from "@/game/life";
 import { cropPrice, PEDDLER, useProgress } from "@/game/progress";
 import { FarmOffice, LevelChip, LevelUpCard } from "./FarmOffice";
 import { ChainPanel, VerifyPanel } from "./ChainPanel";
+import { RAID_STEPS, raidStep } from "./raidSteps";
 import { Logo } from "./StartScreen";
 
 /** Head-and-shoulders crop of the BlockImagine preview render, so portraits match the 3D model. */
@@ -115,35 +116,25 @@ function StatusCard() {
   );
 }
 
-/**
- * A night raid's one real wait (about 15 s on Sepolia), shown as what is happening: the dig queues behind your
- * earlier moves, goes out, lands in a block where Zama resolves it on ciphertext, then is decrypted for you alone.
- */
-const RAID_STEPS = [
-  { icon: "⏳", label: "Queued", note: "behind your earlier moves" },
-  { icon: "📨", label: "Sent", note: "your dig leaves the browser" },
-  { icon: "🧮", label: "In a block", note: "Zama resolves it on ciphertext" },
-  { icon: "🔓", label: "Decrypting", note: "for your key alone" },
-];
 function RaidProgress() {
   const waiting = useGame((s) => s.raidWaiting);
   const mode = useChain((s) => s.mode);
-  const tx = useChain((s) => s.txs.find((t) => t.label.startsWith("Raid")));
-  const [since, setSince] = useState(0);
+  const txs = useChain((s) => s.txs);
+  const [start, setStart] = useState({ at: 0, after: 0 });
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!waiting) return;
-    setSince(Date.now());
+    setStart({ at: Date.now(), after: Math.max(0, ...useChain.getState().txs.map((t) => t.id)) });
     const t = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [waiting]);
   if (!waiting || mode !== "onchain") return null;
-  const at = !tx || tx.state === "encrypting" ? 0 : tx.state === "sending" ? (tx.hash ? 2 : 1) : tx.state === "confirmed" || tx.state === "decrypting" ? 3 : 4;
+  const at = raidStep(txs, start.after);
   return (
     <div className="panel raid-progress" role="status" aria-live="polite">
       <div className="raid-progress__head">
         <span>⛏ Digging in the dark</span>
-        <span className="raid-progress__secs">{since ? Math.max(0, Math.round((Date.now() - since) / 1000)) : 0}s</span>
+        <span className="raid-progress__secs">{start.at ? Math.max(0, Math.round((Date.now() - start.at) / 1000)) : 0}s</span>
       </div>
       <ol className="raid-progress__steps">
         {RAID_STEPS.map((st, i) => (

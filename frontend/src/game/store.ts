@@ -430,7 +430,8 @@ export const useGame = create<GameState>((set, get) => ({
       // the morning paper is folded into one line: who came at night
       const paper = get().gazette;
       const news = paper?.lines.find((l) => /thief|scared off|decoy|Footsteps|quiet night|computed onchain/.test(l));
-      if (news) s.whisper(`Day ${paper!.day}: ${news}`, "system");
+      // (onchain, the decrypted night report follows each endDay on its own)
+      if (news && !onchain()) s.whisper(`Day ${paper!.day}: ${news}`, "system");
       set({ gazette: null });
     }
   },

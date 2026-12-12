@@ -17,7 +17,7 @@ Sepolia.
 ![Zama FHEVM](https://img.shields.io/badge/Zama-FHEVM-ffd208)
 ![Contracts](https://img.shields.io/badge/contracts-2%20verified-2ea44f)
 ![ERC-7984](https://img.shields.io/badge/purse-ERC--7984%20cGOLD-d9a441)
-![Tests](https://img.shields.io/badge/tests-44%20contract%20·%2062%20game-2ea44f)
+![Tests](https://img.shields.io/badge/tests-44%20contract%20·%2065%20game-2ea44f)
 ![Coverage](https://img.shields.io/badge/line%20coverage-100%25-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -344,7 +344,7 @@ still works.
 | festival | 7 | KMS-signed `finalize`, once; forged cleartexts and another player's signed season rejected; the replay matches the traps; sealed beds secret until then |
 | land and sealed auction | 6 | a failed purchase looks like a successful one; only the winning bid is revealed |
 | Sepolia end to end | 1 | the season above, on the real network |
-| frontend (Vitest) | 62 | Practice rules equal to the contract's (8); a Practice season move by move: plant, water, grow, harvest, the Golden Seed, the store, traps, every raid outcome, a thief at night, the shipping bin, the festival and the new season (17); skipping to the festival in one go, with the field tended on the way (2); levels, goals and co-op contracts, land, Market Day, the sealed auction, the Fast season clock (11); the cUSDT faucet, shop, wedding and money sent home (5); the Verify panel's checks equal the contract's rules for every crop and trap, a theft leaving the sealed bed empty and a trap changed after its night included (7); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
+| frontend (Vitest) | 65 | Practice rules equal to the contract's (8); a Practice season move by move: plant, water, grow, harvest, the Golden Seed, the store, traps, every raid outcome, a thief at night, the shipping bin, the festival and the new season (17); skipping to the festival in one go, with the field tended on the way (2); the raid panel follows tonight's dig step by step, never last night's (3); levels, goals and co-op contracts, land, Market Day, the sealed auction, the Fast season clock (11); the cUSDT faucet, shop, wedding and money sent home (5); the Verify panel's checks equal the contract's rules for every crop and trap, a theft leaving the sealed bed empty and a trap changed after its night included (7); the sponsor can't be drained: per address, per IP, per hour, a reserve, a stalled RPC, shared counters (10); saves come back intact (2) |
 
 Controls: **WASD** move · **Shift** run · **click** a bed to walk there and act · **V** or the buttons switch camera ·
 **Q/E** or right-drag to rotate · **scroll** to zoom.
