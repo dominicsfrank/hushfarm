@@ -92,7 +92,7 @@ FHEVM mock in the tests ("keeps the crop secret: the owner reads it, a neighbour
 | A player | to harvest early | ripeness is checked on ciphertext; an unripe harvest pays 0 |
 | A player | to buy land or bid without the gold | the cGOLD burn moves nothing; the parcel or the bid is worth 0 |
 | A player or anyone | to fake a festival score | `finalize` accepts only cleartexts signed by the Zama KMS (`FHE.checkSignatures`), once per season (phase guard) |
-| A player | to stall a lost season | anyone may call `finalize`; the keeper ([`keeper.ts`](../contracts/scripts/keeper.ts)) does it on a schedule |
+| A player | to stall a lost season | anyone may call `finalize`; the keeper ([`keeper.ts`](../contracts/scripts/keeper.ts)) finalizes every open festival, and a scheduled workflow runs it once a test-key secret is set |
 | A thief | to pick the richest bed at night | the bed is drawn from `block.prevrandao`, not chosen; what happens there is decided by your hidden trap |
 
 ## Limits, written down

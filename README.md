@@ -216,8 +216,8 @@ sequenceDiagram
 - **No reverts on secrets.** Rules that depend on encrypted values (the Golden Seed limit, ripeness, the fine, land,
   bids) use `FHE.select` or a cGOLD burn that moves nothing, so a transaction never fails because of a secret.
 - **Verifiable outcome.** `finalize` only accepts cleartexts signed by the KMS (`FHE.checkSignatures`), runs once per
-  season (phase guard) and can be called by anyone; a [keeper](contracts/scripts/keeper.ts) finalizes festivals left
-  open. The public **replay** lets anyone recheck every raid and night against the trap that decided it
+  season (phase guard) and can be called by anyone; a [keeper](contracts/scripts/keeper.ts) script finalizes any
+  festival left open. The public **replay** lets anyone recheck every raid and night against the trap that decided it
   ([docs/FAIRNESS.md](docs/FAIRNESS.md)).
 - **Nothing leaks through gas.** A raid costs the same gas whether it is caught by a dog, scared off, fooled or
   steals a pumpkin (test "costs the same gas whatever the outcome…").
@@ -261,7 +261,7 @@ the `finalize` block, decrypts the replay and recomputes each result (see [docs/
 | `startSeason` | 0.22M | 2.35M (the first one opens the cGOLD purse) | about 15 s, once |
 | `plant` | 0.35M | 0.98M | nothing: it lands in the background |
 | `hideTrap` | 0.11M | 0.64M | nothing |
-| `raid` (Solo) | 2.40M | 3.89M | about 15 s for the outcome; the bed reads *DIGGING…* |
+| `raid` (Solo) | 2.40M | 3.89M | about 15 s for the outcome; a panel shows each step with a timer |
 | `raidPlayer` (Versus) | 3.10M | 5.10M | about 15 s |
 | `endDay` | 0.57M | 0.47–0.76M (2.36M on the 7th night, which opens the festival) | nothing |
 | `harvest` | 1.49M | 1.92M | nothing |
@@ -289,7 +289,8 @@ Zama computes on encrypted data asynchronously. On Sepolia an encrypted move tak
 in the browser and getting the input proof, one block for the transaction, then a few seconds for the relayer to
 decrypt the answer for you. Moves go through one queue, so the game never waits: the panel on the right lists every
 transaction live, in the game's words ("Secret seed · B2 🔐 encrypting") with its Etherscan link, and says so when the
-testnet relayer is busy.
+testnet relayer is busy. The one wait you feel, a raid's outcome, gets its own panel: queued behind your earlier moves,
+sent, in a block where Zama resolves it on ciphertext, then decrypting for your key alone, with a seconds counter.
 
 ## Built with
 
@@ -309,8 +310,9 @@ testnet relayer is busy.
 | [frontend/src/game/](frontend/src/game) | the rules, the season clock, levels and upgrades, with tests that keep them equal to the contract's |
 | [frontend/src/web3/](frontend/src/web3) | `FarmChain`: the contracts on Sepolia through ethers, and every encryption and decryption through Zama's SDK (`@zama-fhe/sdk`); the burner wallet |
 | [frontend/src/app/api/fund/](frontend/src/app/api/fund/route.ts) | the sponsor that tops up burner wallets with test ETH, with per-address, per-IP and global limits |
+| [frontend/src/app/verify/](frontend/src/app/verify/page.tsx), [api/seasons/](frontend/src/app/api/seasons/route.ts) | the `/verify` page: every season finalized on the contract, read from its events through an archive node |
 | [docs/](docs) | [RUBRIC](docs/RUBRIC.md) · [CONFIDENTIALITY](docs/CONFIDENTIALITY.md) · [FAIRNESS](docs/FAIRNESS.md) |
-| [.github/workflows/](.github/workflows) | CI (lint, tests, coverage, build) and the keeper |
+| [.github/workflows/](.github/workflows) | CI (lint, tests, a coverage gate, Slither, build), the keeper and a daily Sepolia season (both scheduled once a test-key secret is set) |
 
 ## Run it
 
@@ -376,11 +378,11 @@ Controls: **WASD** move · **Shift** run · **click** a bed to walk there and ac
 | A game built on the Zama Protocol, deployed on Sepolia | `HushfarmGame` and cGOLD, both [source-verified on Etherscan](#hushfarm); [14 transactions of one season](#a-real-season-on-sepolia) |
 | A game that could not exist on a transparent chain | [A farm of secrets needs FHE](#a-farm-of-secrets-needs-fhe): public traps would end the bluff before the first night |
 | Only the right players can decrypt the values relevant to them | [What stays secret, and from whom](#what-stays-secret-and-from-whom); a stranger and public decryption refused on Sepolia in [CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md#try-to-peek) |
-| Onchain randomness that players can verify | `FHE.randEuint8` seals the neighbours' beds; [the Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2) and [FAIRNESS.md](docs/FAIRNESS.md) |
+| Onchain randomness that players can verify | `FHE.randEuint8` seals the neighbours' beds; [the Verify link](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2), [every finalized season](https://hushfarm.vercel.app/verify) and [FAIRNESS.md](docs/FAIRNESS.md) |
 | A full round played and verified end to end | [Judge a full season in about three minutes](#judge-a-full-season-in-about-three-minutes); `finalize` checks the Zama KMS signatures |
 | ERC-7984 confidential tokens, where applicable | the cGOLD purse (`confidentialTransfer` between players) and the shop paid in Zama's own cUSDT |
 | A polished frontend that makes confidentiality feel effortless | no wallet and no faucet, a game that never waits for the chain, encryption shown as game moments ([RUBRIC](docs/RUBRIC.md#gameplay-and-ux-is-it-fun-and-intuitive-does-encrypted-state-feel-simple)) |
-| Features for gameplay, accessibility and replayability | Versus, Practice offline, Fast season, How to play cards, 5 levels, land, a tractor, farmhands, the cUSDT shop, three camera modes |
+| Features for gameplay, accessibility and replayability | Versus, Practice offline, Fast season, Skip to the festival, How to play cards, 5 levels, land, a tractor, farmhands, the cUSDT shop, three camera modes |
 | A demo website | [hushfarm.vercel.app](https://hushfarm.vercel.app) |
 | A video of at most 3 minutes, a real person's voice | [YouTube, 2:55](https://youtu.be/bz8lAUROv_U) · [X, 2:18](https://x.com/dominicsfrank/status/2131455491863896490) |
 | The disclaimer in the app and the README | the title screen and the onchain panel; the top of this README |

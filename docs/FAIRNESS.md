@@ -24,7 +24,7 @@ the guard dog's fine, land and bids.
    trap that were sealed on the neighbour's bed, and each night's report.
 3. **`finalize(player, cleartexts, proof)`** accepts the earnings and the Golden Crop flag only if the Zama KMS signed
    them (`FHE.checkSignatures`), and only once (phase guard). Anyone may call it; the [keeper](../contracts/scripts/keeper.ts)
-   does it for seasons a player left open.
+   script does it for every season a player left open (scheduled in GitHub Actions once a test-key secret is set).
 4. **Anyone can re-check every result** against the rules, because the inputs of every rule are now public:
 
 | Result | Rule (same as the contract) |
@@ -50,7 +50,9 @@ the board and the replay like any observer would, shows each raid and night next
 
 ## Check a season yourself
 
-**In the browser, no wallet:** open `https://hushfarm.vercel.app/?verify=<finalize tx>`, for example
+**In the browser, no wallet:** pick any season on [hushfarm.vercel.app/verify](https://hushfarm.vercel.app/verify),
+which lists every season finalized on the contract (read from its `SeasonFinalized` events), or open
+`https://hushfarm.vercel.app/?verify=<finalize tx>`, for example
 [the season in the README](https://hushfarm.vercel.app/?verify=0x4a47b60d9335f3e5967edd494e0ccb06fe90b83b85dd6abb059e70e5c2e5d1a2).
 The game reads the player from the transaction, reads the contract as it stood at that block through an archive node,
 public-decrypts the board and the replay, and opens the Verify panel.

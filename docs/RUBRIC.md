@@ -77,7 +77,7 @@ Contract links point to [`HushfarmGame.sol`](../contracts/contracts/HushfarmGame
 | A full season played on Sepolia by the project's test wallet: plant, trap, raid, 7 nights, harvest, cGOLD purse, festival, `finalize`, public raid replay | `HushfarmGameSepolia.ts` | README "A real season on Sepolia" (every transaction linked) |
 | Robust against a lagging RPC and a busy relayer: reads pinned to the transaction's block, retries, fixed gas for `endDay` | `chain.ts`, `HushfarmGameSepolia.ts` | — |
 | A stalled public RPC can't hold the game: it uses the first RPC that answers within 4 s (configured, publicnode, Tenderly), gives each key fetch a 40 s deadline and moves on; the sponsor does the same | `pickRpc`, `nextRpc` in `wallet.ts`; `api/fund/route.ts` | key loading ~1 s from the title preload (148 s when a stalled RPC was waited on) |
-| No season stays stuck: a keeper finalizes festivals players left open | [`keeper.ts`](../contracts/scripts/keeper.ts), `.github/workflows/keeper.yml` | — |
+| No season stays stuck: anyone may call `finalize`, and a keeper script finalizes every festival players left open (the workflow runs it every six hours once the `HUSHFARM_PRIVATE_KEY` test-key secret is set) | [`keeper.ts`](../contracts/scripts/keeper.ts), `.github/workflows/keeper.yml` | — |
 | The sponsor can't be drained: per address, per IP and global limits and a reserve, shared through Upstash when configured | `frontend/src/app/api/fund/route.ts` | 10 Vitest tests in `api/fund/__tests__/route.test.ts`, against a fake Sepolia |
 
 ## Demo quality: how well does the 3-minute video communicate the game?
